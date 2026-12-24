@@ -17,3 +17,7 @@ jobs:
         with:
           name: MejorEquipo-apk
           path: app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FaunaGol-apk
+          path: juego/build/outputs/apk/release/juego-release.apk

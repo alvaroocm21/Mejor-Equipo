@@ -1,0 +1,59 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const M = require('../src/main/assets/engine.js');
+
+test('cada cuenta se queda un equipo distinto de la misma liga', () => {
+  const m = M.nuevoMundo(1);
+  const a = M.crearPerfil(m, 'Uno', '#000000', '1234').equipo;
+  const b = M.crearPerfil(m, 'Dos', '#ffffff', '').equipo;
+  assert.notStrictEqual(a.id, b.id);
+  assert.ok(M.crearPerfil(m, 'uno', '#000000', '').error);
+  assert.ok(M.crearPerfil(m, 'Tres', '#000000', '12').error);
+});
+
+test('la jornada espera a que todas las cuentas estén listas', () => {
+  const m = M.nuevoMundo(2);
+  const a = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const b = M.crearPerfil(m, 'Dos', '#000000', '').equipo;
+  a.listo = true;
+  assert.strictEqual(M.jugarJornada(m), null);
+  b.listo = true;
+  assert.strictEqual(M.jugarJornada(m).length, m.equipos.length / 2);
+  assert.strictEqual(m.jornada, 1);
+  assert.strictEqual(a.listo, false);
+});
+
+test('varias temporadas completas sin romper la partida', () => {
+  const m = M.nuevoMundo(3);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  let goles = 0, partidos = 0;
+  for (let i = 0; i < 18 * 6; i++) {
+    M.resolverEvento(m, e, 0);
+    e.listo = true;
+    M.autoAlinear(e);
+    M.jugarJornada(m).forEach(r => { goles += r.goles[0] + r.goles[1]; partidos++; });
+  }
+  assert.strictEqual(m.temporada, 7);
+  assert.strictEqual(m.historial.length, 6);
+  assert.ok(goles / partidos > 1.2 && goles / partidos < 5, 'goles por partido: ' + goles / partidos);
+  assert.ok(m.equipos.every(x => M.once(x).length === 7));
+  assert.ok(e.plantilla.every(b => b.media >= 30 && b.media <= 99));
+});
+
+test('el calendario enfrenta a todos dos veces', () => {
+  const m = M.nuevoMundo(4);
+  const cruces = new Set(m.calendario.flat().map(p => p.join('-')));
+  assert.strictEqual(cruces.size, 90);
+  m.calendario.forEach(j => assert.strictEqual(new Set(j.flat()).size, 10));
+});
+
+test('fichar y vender mueven el dinero', () => {
+  const m = M.nuevoMundo(5);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const b = m.mercado[0];
+  e.dinero = 100000;
+  assert.strictEqual(M.fichar(m, e, b.id), '');
+  assert.strictEqual(e.dinero, 100000 - M.valor(b));
+  assert.strictEqual(M.vender(m, e, b.id), '');
+  assert.ok(e.dinero < 100000);
+});
