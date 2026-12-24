@@ -11,3 +11,5 @@ comparten una liga de 10 equipos; los que no son de una cuenta los lleva la máq
 node --test juego/test/engine.test.js      # pruebas de las reglas
 ./gradlew :juego:assembleRelease           # APK en juego/build/outputs/apk/release/
 ```
+
+APK listo para instalar: `dist/FaunaGol.apk` (Android 7.0+).
