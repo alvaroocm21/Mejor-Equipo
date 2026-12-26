@@ -157,3 +157,14 @@ test('preevolución elegida por el usuario', () => {
   assert.strictEqual(p.a, 0);
   assert.strictEqual(x.de, 0);
 });
+
+test('evolución elegida por el usuario', () => {
+  const D = require('../src/main/assets/dex.js');
+  const [p, x, q] = D.especies.filter(e => !e.de && !e.a);
+  D.ajustes({ [x.id]: { de: p.id, a: q.id } });
+  assert.deepStrictEqual([p.a, x.de, x.a, q.de], [x.id, p.id, q.id, x.id]);
+  D.ajustes({ [x.id]: { a: 0 } });
+  assert.strictEqual(x.a, 0);
+  D.ajustes({});
+  assert.deepStrictEqual([p.a, x.de, x.a, q.de], [0, 0, 0, 0]);
+});

@@ -21,7 +21,7 @@ Previa y resumen de cada jornada, minuto a minuto con estadísticas, lesiones y 
 
 ## Editor
 
-Para cualquier criatura se puede fijar la media mínima y máxima, el precio y la preevolución.
+Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.
 
 En «Editor» se crean criaturas propias (nombre, tipo, posición, media, evolución y dibujo) y en la ficha de cada jugador se le cambia el nombre.
 

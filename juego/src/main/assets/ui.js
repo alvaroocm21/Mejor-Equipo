@@ -275,9 +275,9 @@
       `<div class="fila"><div class="crece"><label>Mínima (30-99)</label><input id="ajMin" type="number" inputmode="numeric" value="${a.min || ''}" placeholder="auto"></div>` +
       `<div class="crece"><label>Máxima (30-99)</label><input id="ajMax" type="number" inputmode="numeric" value="${a.max || ''}" placeholder="auto"></div></div>` +
       `<label>Precio en € (vacío = según su media)</label><input id="ajPrecio" type="number" inputmode="numeric" value="${a.precio === undefined || a.precio === null ? '' : a.precio}" placeholder="auto">` +
-      `<label>Preevolución (de qué criatura evoluciona)</label><select id="ajDe">` +
-      `<option value="">Como venga de serie</option><option value="0" ${a.de === 0 ? 'selected' : ''}>Ninguna</option>` +
-      lista.filter(y => y.id !== x.id).map(y => `<option value="${y.id}" ${a.de === y.id ? 'selected' : ''}>${esc(y.nombre)}</option>`).join('') + '</select>' +
+      [['ajDe', 'Preevolución (de qué criatura evoluciona)', a.de], ['ajA', 'Evolución (a qué criatura evoluciona)', a.a]].map(([campo, rotulo, actual]) =>
+        `<label>${rotulo}</label><select id="${campo}"><option value="">Como venga de serie</option><option value="0" ${actual === 0 ? 'selected' : ''}>Ninguna</option>` +
+        lista.filter(y => y.id !== x.id).map(y => `<option value="${y.id}" ${actual === y.id ? 'selected' : ''}>${esc(y.nombre)}</option>`).join('') + '</select>').join('') +
       `<div class="suave">${cadenaDe(x)}</div>` +
       boton('Guardar', 'guardarAjuste', x.id, 'verde ancho') + (ajustes[x.id] ? boton('Volver a lo automático', 'quitarAjuste', x.id, 'ancho') : '') + '</div>';
   }
@@ -299,12 +299,26 @@
       if (!(min >= 30 && max <= 99 && min <= max)) return 'La media va de 30 a 99, y la mínima no puede pasar a la máxima.';
     }
     if (precio !== null && !(precio >= 0)) return 'El precio no puede ser negativo.';
-    const de = valorDe('ajDe') === '' ? null : Number(valorDe('ajDe'));
-    for (let y = D.especie(de), n = 0; y && n < 600; y = D.especie(y.de), n++) if (y.id === id) return 'Esa preevolución haría un círculo.';
-    if (min === null && precio === null && de === null) delete ajustes[id];
-    else ajustes[id] = { min, max, precio, de };
+    const elegido = k => valorDe(k) === '' ? null : Number(valorDe(k));
+    const de = elegido('ajDe'), a = elegido('ajA');
+    const nuevos = JSON.parse(JSON.stringify(ajustes));
+    // Lo último que se guarda manda: se olvidan las elecciones de otras criaturas que lo contradigan.
+    Object.entries(nuevos).forEach(([k, f]) => {
+      const otra = Number(k);
+      if (otra === id) return;
+      if (f.a === id && de !== null && de !== otra) f.a = null;
+      if (f.de === id && a !== null && a !== otra) f.de = null;
+      if (a && f.a === a) f.a = null;
+      if (de && f.de === de) f.de = null;
+      if (otra === a && f.de !== id) f.de = null;
+      if (otra === de && f.a !== id) f.a = null;
+    });
+    nuevos[id] = { min, max, precio, de, a };
+    Object.keys(nuevos).forEach(k => { if (Object.values(nuevos[k]).every(v => v === null || v === undefined)) delete nuevos[k]; });
+    D.ajustes(nuevos);
+    if ((de && D.especie(id).de !== de) || (a && D.especie(id).a !== a)) { D.ajustes(ajustes); return 'Esa evolución haría un círculo.'; }
+    ajustes = nuevos;
     localStorage.setItem(AJUSTES, JSON.stringify(ajustes));
-    D.ajustes(ajustes);
     M.aplicarAjuste(mundo, id);
     return '';
   }

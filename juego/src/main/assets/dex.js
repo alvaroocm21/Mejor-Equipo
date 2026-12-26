@@ -77,18 +77,14 @@
   /* Aplica las preevoluciones elegidas por el usuario sobre las cadenas de serie. */
   function enlazar() {
     especies.forEach(e => { if (e.de0 === undefined) { e.de0 = e.de; e.a0 = e.a; } e.de = e.de0; e.a = e.a0; });
-    Object.entries(fijados).forEach(([id, f]) => {
-      const x = porId.get(Number(id));
-      if (!x || f.de === undefined || f.de === null) return;
-      const p = porId.get(f.de);
-      especies.forEach(e => { if (e.a === x.id) e.a = 0; });
-      x.de = 0;
-      if (!p || p === x) return;
-      const otra = porId.get(p.a);
-      if (otra) otra.de = 0;
-      p.a = x.id;
-      x.de = p.id;
-    });
+    const puesto = v => v !== undefined && v !== null;
+    const cortarDe = x => { especies.forEach(e => { if (e.a === x.id) e.a = 0; }); x.de = 0; };
+    const cortarA = x => { especies.forEach(e => { if (e.de === x.id) e.de = 0; }); x.a = 0; };
+    const unir = (p, x) => { if (p && x && p !== x) { cortarA(p); cortarDe(x); p.a = x.id; x.de = p.id; } };
+    const lista = Object.entries(fijados).map(([id, f]) => [porId.get(Number(id)), f]).filter(([x]) => x);
+    // Primero se cortan los «Ninguna» y después se unen las parejas elegidas.
+    lista.forEach(([x, f]) => { if (f.de === 0) cortarDe(x); if (f.a === 0) cortarA(x); });
+    lista.forEach(([x, f]) => { if (puesto(f.de) && f.de) unir(porId.get(f.de), x); if (puesto(f.a) && f.a) unir(x, porId.get(f.a)); });
     // Ninguna cadena puede dar la vuelta.
     especies.forEach(e => {
       const vistas = new Set([e.id]);
