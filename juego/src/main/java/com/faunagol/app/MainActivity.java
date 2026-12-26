@@ -23,22 +23,31 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         // Sin esto el WebView no abre el selector de imágenes del editor.
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> respuesta, FileChooserParams params) {
-                if (pendiente != null) pendiente.onReceiveValue(null);
-                pendiente = respuesta;
-                try {
-                    startActivityForResult(params.createIntent(), ELEGIR_IMAGEN);
-                } catch (android.content.ActivityNotFoundException e) {
-                    pendiente = null;
-                    return false;
-                }
-                return true;
-            }
-        });
+        web.setWebChromeClient(new Selector(this));
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /* Clase con nombre y estática: la herramienta d8 falla con la clase anónima. */
+    private static final class Selector extends WebChromeClient {
+        private final MainActivity app;
+
+        Selector(MainActivity app) {
+            this.app = app;
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> respuesta, FileChooserParams params) {
+            if (app.pendiente != null) app.pendiente.onReceiveValue(null);
+            app.pendiente = respuesta;
+            try {
+                app.startActivityForResult(params.createIntent(), ELEGIR_IMAGEN);
+            } catch (android.content.ActivityNotFoundException e) {
+                app.pendiente = null;
+                return false;
+            }
+            return true;
+        }
     }
 
     @Override
