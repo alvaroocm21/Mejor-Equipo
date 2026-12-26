@@ -275,7 +275,18 @@
       `<div class="fila"><div class="crece"><label>Mínima (30-99)</label><input id="ajMin" type="number" inputmode="numeric" value="${a.min || ''}" placeholder="auto"></div>` +
       `<div class="crece"><label>Máxima (30-99)</label><input id="ajMax" type="number" inputmode="numeric" value="${a.max || ''}" placeholder="auto"></div></div>` +
       `<label>Precio en € (vacío = según su media)</label><input id="ajPrecio" type="number" inputmode="numeric" value="${a.precio === undefined || a.precio === null ? '' : a.precio}" placeholder="auto">` +
+      `<label>Preevolución (de qué criatura evoluciona)</label><select id="ajDe">` +
+      `<option value="">Como venga de serie</option><option value="0" ${a.de === 0 ? 'selected' : ''}>Ninguna</option>` +
+      lista.filter(y => y.id !== x.id).map(y => `<option value="${y.id}" ${a.de === y.id ? 'selected' : ''}>${esc(y.nombre)}</option>`).join('') + '</select>' +
+      `<div class="suave">${cadenaDe(x)}</div>` +
       boton('Guardar', 'guardarAjuste', x.id, 'verde ancho') + (ajustes[x.id] ? boton('Volver a lo automático', 'quitarAjuste', x.id, 'ancho') : '') + '</div>';
+  }
+
+  function cadenaDe(x) {
+    while (x.de) x = D.especie(x.de);
+    const nombres = [];
+    for (; x; x = D.especie(x.a)) nombres.push(esc(x.nombre));
+    return nombres.length > 1 ? 'Cadena: ' + nombres.join(' ▶ ') : 'No evoluciona.';
   }
 
   function guardarAjuste(id) {
@@ -288,9 +299,12 @@
       if (!(min >= 30 && max <= 99 && min <= max)) return 'La media va de 30 a 99, y la mínima no puede pasar a la máxima.';
     }
     if (precio !== null && !(precio >= 0)) return 'El precio no puede ser negativo.';
-    if (min === null && precio === null) delete ajustes[id];
-    else ajustes[id] = { min, max, precio };
+    const de = valorDe('ajDe') === '' ? null : Number(valorDe('ajDe'));
+    for (let y = D.especie(de), n = 0; y && n < 600; y = D.especie(y.de), n++) if (y.id === id) return 'Esa preevolución haría un círculo.';
+    if (min === null && precio === null && de === null) delete ajustes[id];
+    else ajustes[id] = { min, max, precio, de };
     localStorage.setItem(AJUSTES, JSON.stringify(ajustes));
+    D.ajustes(ajustes);
     M.aplicarAjuste(mundo, id);
     return '';
   }
@@ -584,7 +598,7 @@
       }
       case 'sub': sub = d; break;
       case 'guardarAjuste': error = guardarAjuste(id); if (!error) avisar('Guardado.'); break;
-      case 'quitarAjuste': delete ajustes[id]; localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); break;
+      case 'quitarAjuste': delete ajustes[id]; localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); D.ajustes(ajustes); break;
       case 'ajustar': ajustando = id; cerrarModal(); pantalla = 'editor'; arriba = true; break;
       case 'guardarCriatura': error = guardarCriatura(); if (!error) avisar('Guardada.'); break;
       case 'nuevaCriatura': borrador = null; break;

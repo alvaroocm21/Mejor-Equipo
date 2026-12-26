@@ -135,3 +135,25 @@ test('rango de media y precio fijados por el usuario', () => {
   D.ajustes({});
   assert.ok(M.valor(b) > 0);
 });
+
+test('preevolución elegida por el usuario', () => {
+  const D = require('../src/main/assets/dex.js');
+  const solas = D.especies.filter(e => !e.de && !e.a);
+  const [p, x] = solas;
+  D.ajustes({ [x.id]: { de: p.id } });
+  assert.strictEqual(p.a, x.id);
+  assert.strictEqual(x.de, p.id);
+  const m = M.nuevoMundo(11);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.anadirPropia(m, e, p.id);
+  const b = e.plantilla[e.plantilla.length - 1];
+  assert.ok(M.evolucionar(b, true));
+  assert.strictEqual(b.especie, x.id);
+  D.ajustes({ [x.id]: { de: p.id }, [p.id]: { de: x.id } });          // círculo: se corta
+  let n = 0;
+  for (let y = p; y && n < 10; y = D.especie(y.a)) n++;
+  assert.ok(n <= 2);
+  D.ajustes({});
+  assert.strictEqual(p.a, 0);
+  assert.strictEqual(x.de, 0);
+});

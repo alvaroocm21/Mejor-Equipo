@@ -69,10 +69,36 @@
       especies.push(esp);
       porId.set(esp.id, esp);
     });
+    enlazar();
   }
   /* Rango de media y precio que fija el usuario, por id de especie. */
   let fijados = {};
-  const ajustes = x => { fijados = x || {}; };
+  const ajustes = x => { fijados = x || {}; enlazar(); };
+  /* Aplica las preevoluciones elegidas por el usuario sobre las cadenas de serie. */
+  function enlazar() {
+    especies.forEach(e => { if (e.de0 === undefined) { e.de0 = e.de; e.a0 = e.a; } e.de = e.de0; e.a = e.a0; });
+    Object.entries(fijados).forEach(([id, f]) => {
+      const x = porId.get(Number(id));
+      if (!x || f.de === undefined || f.de === null) return;
+      const p = porId.get(f.de);
+      especies.forEach(e => { if (e.a === x.id) e.a = 0; });
+      x.de = 0;
+      if (!p || p === x) return;
+      const otra = porId.get(p.a);
+      if (otra) otra.de = 0;
+      p.a = x.id;
+      x.de = p.id;
+    });
+    // Ninguna cadena puede dar la vuelta.
+    especies.forEach(e => {
+      const vistas = new Set([e.id]);
+      for (let y = e; y.a; y = porId.get(y.a)) {
+        if (!porId.get(y.a) || vistas.has(y.a)) { y.a = 0; break; }
+        vistas.add(y.a);
+      }
+    });
+    especies.forEach(e => { if (e.de && (!porId.get(e.de) || porId.get(e.de).a !== e.id)) e.de = 0; });
+  }
   const ajuste = id => fijados[id];
   const api = { especies, RAREZAS, propias, ajustes, ajuste, especie: id => porId.get(id) };
   if (typeof module !== 'undefined') module.exports = api; else root.Dex = api;
