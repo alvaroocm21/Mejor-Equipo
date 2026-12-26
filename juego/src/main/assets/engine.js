@@ -196,8 +196,33 @@
   }
   const nacionales = m => m.equipos.filter(e => !e.extranjero);
 
-  /* Equipo suelto para torneos que no son la liga. */
-  const crearSeleccion = (m, nombre, base) => crearEquipo(m, nombre, base);
+  /* Equipo suelto para un evento; «filtro» limita las especies que puede usar. */
+  function crearEspecial(m, nombre, media, filtro) {
+    const r = crearEquipo(m, nombre, media);
+    const lista = filtro ? D.especies.filter(x => !x.oculta && filtro(x)).sort((a, b) => Math.abs(a.base - media) - Math.abs(b.base - media)).slice(0, 24) : [];
+    if (lista.length) r.plantilla.forEach(b => poner(b, elegir(m, lista)));
+    r.plantilla.forEach(b => { b.media = acotar(media + entero(m, -4, 4), 30, 99); b.potencial = Math.max(b.potencial, b.media); });
+    autoAlinear(r);
+    return r;
+  }
+
+  /* Convierte un club de la máquina en un grande lleno de estrellas. */
+  function hacerGrande(m, id) {
+    const r = m.equipos[id];
+    if (!r || r.humano) return 'Solo se puede con clubes de la máquina.';
+    r.plantilla = huecos(r).map(h => h.puesto).concat(BANQUILLO).map(p => crearBicho(m, p, 88));
+    autoAlinear(r);
+    return '';
+  }
+  function renombrarClub(m, id, nombre) {
+    const r = m.equipos[id];
+    nombre = String(nombre).trim().slice(0, 24);
+    if (!r || r.humano) return 'Solo se puede con clubes de la máquina.';
+    if (!nombre) return 'Ponle un nombre.';
+    if (m.equipos.some(q => q !== r && q.nombre.toLowerCase() === nombre.toLowerCase())) return 'Ese nombre ya existe.';
+    r.nombre = nombre;
+    return '';
+  }
 
   /* Metas de «me gusta»: cada una da un premio al recogerla. */
   const METAS = [[500, 'un sobre', e => { e.sobres++; }], [1500, '1000 €', e => { e.dinero += 1000; }], [3000, 'un sobre', e => { e.sobres++; }],
@@ -254,7 +279,7 @@
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
     const e = m.equipos.find(x => !x.humano && !x.extranjero);
     if (!e) return { error: 'No quedan plazas en la liga.' };
-    Object.assign(e, { likes: 0, metas: 0, mundial: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
+    Object.assign(e, { likes: 0, metas: 0, suerte: 10, eventos: {}, rival: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
     prepararClub(m, e);
     carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
     return { equipo: e };
@@ -347,8 +372,9 @@
     e.sobres--;
     const cartas = [];
     for (let i = 0; i < 3; i++) {
-      const suerte = azar(m);
-      cartas.push(crearBicho(m, elegir(m, Object.keys(PUESTOS)), suerte > 0.985 ? 93 : suerte > 0.9 ? 78 : suerte > 0.65 ? 66 : 54, 0.04));
+      // «suerte» es el porcentaje de cartas buenas; una de cada cinco buenas es una estrella.
+      const buena = azar(m) * 100 < (e.suerte === undefined ? 10 : e.suerte), tirada = azar(m);
+      cartas.push(crearBicho(m, elegir(m, Object.keys(PUESTOS)), buena ? (tirada < 0.2 ? 93 : 84) : (tirada < 0.28 ? 66 : 54), 0.04));
     }
     e.porVer = (e.porVer || []).concat(cartas);
     return { cartas, bicho: cartas[0] };
@@ -847,6 +873,12 @@
         const movimientos = copa
           ? [['Taquilla', taquilla], ['Camisetas', camisetas], [copa.nombre + ': premio', gana ? (campeonCopa === e.id ? datos.titulo : datos.ronda) : 0]]
           : [['Taquilla', taquilla], ['Premio del partido', prima], ['Patrocinador ' + marca, paga], ['Camisetas', camisetas], ['Sueldos', -nomina]];
+        const clasico = !copa && rival.id === e.rival;
+        if (clasico) {
+          movimientos.push(['Taquilla extra del Clásico', taquilla]);
+          e.aficion = acotar(e.aficion + (dif > 0 ? 8 : dif < 0 ? -6 : 0), 0, 100);
+          H.avisar(e, dif > 0 ? 'clasicoGanado' : dif < 0 ? 'clasicoPerdido' : 'clasicoEmpate', { rival: rival.nombre });
+        }
         movimientos.filter(x => x[1]).forEach(([c, n]) => apunte(m, e, c, n));
         const total = movimientos.reduce((s, x) => s + x[1], 0);
         e.dinero = Math.max(0, e.dinero + total);
@@ -895,6 +927,9 @@
         else if (e.humano && m.ronda.copa === 'champions' && m.ronda.fase === 'Cuartos de final') H.avisar(e, 'debutCampeones');
       });
     } else if (m.jornada >= m.calendario.length) finTemporada(m);
+    else m.equipos.filter(e => e.humano && e.rival !== null && e.rival !== undefined).forEach(e => {
+      if (rivalDe(m, e.id).rival === e.rival) H.avisar(e, 'clasico', { rival: m.equipos[e.rival].nombre });
+    });
     return partidos;
   }
 
@@ -972,7 +1007,7 @@
     m.resultados = [];
   }
 
-  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, crearSeleccion, simularPartido, METAS, metaLikes, cobrarMeta, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,

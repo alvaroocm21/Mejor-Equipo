@@ -57,6 +57,15 @@
     consejo: { de: 'La presidencia', texto: () => 'La junta quiere saber sus prioridades para lo que queda de temporada.',
       opciones: [op('Ganar títulos', 'Aprueban una partida extra.', { dinero: 600, aficion: 4 }), op('Formar jóvenes', 'Le envían material de scouting.', { sobres: 1 })] },
 
+    clasico: { de: 'cap', texto: c => `Semana de Clásico, míster. El ${c.rival} viene a por nosotros. ¿Cómo lo preparamos?`,
+      opciones: [op('A morder desde el inicio', '¡El vestuario arde!', { moralTodos: 8, energiaTodos: -8 }), op('Descanso y cabeza fría', 'Llegaremos frescos.', { energiaTodos: 18 }), op('Concentración en un hotel (500 €)', 'Nadie piensa en otra cosa.', { dinero: -500, moralTodos: 8, energiaTodos: 10 })] },
+    clasicoGanado: { de: 'cap', texto: c => `¡Hemos ganado el Clásico al ${c.rival}! La ciudad no duerme.`,
+      opciones: [op('¡Celebradlo!', 'Fiesta hasta el amanecer.', { moralTodos: 12, aficion: 6, energiaTodos: -10 }), op('Vender camisetas conmemorativas', 'Se agotan en una hora.', { dinero: 1200 })] },
+    clasicoPerdido: { de: 'cap', texto: c => `Duele perder contra el ${c.rival}. La afición está que trina.`,
+      opciones: [op('Dar la cara en rueda de prensa', 'La grada valora el gesto.', { aficion: 5 }), op('Entrenamiento extra', 'Nadie protesta. Hoy no.', { energiaTodos: -15, moralTodos: 6 })] },
+    clasicoEmpate: { de: 'Periodista', texto: c => `Tablas ante el ${c.rival}. ¿Punto ganado o perdido?`,
+      opciones: [op('Ganado', 'El equipo se lo cree.', { moralTodos: 5 }), op('Perdido: queríamos más', 'La afición aplaude la ambición.', { aficion: 5 })] },
+
     clausulas: { de: 'cap', texto: () => 'Ya llevamos 5 jornadas. Recuerde que en Liga puede pagar la cláusula de un jugador rival, aunque su club no quiera venderlo.',
       opciones: [op('Entendido', 'Cuando quiera, míster.')] },
 

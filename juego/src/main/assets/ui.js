@@ -26,7 +26,7 @@
   let enJuego = null;     // partido que se está jugando a mano
   let sub = '';           // pestaña o filtro dentro de un apartado
   let entrenoId = null, entrenoStat = 'atq', barraEntreno = null;
-  const W = window.Mundial, D = window.Dex, H = window.Historias, C = window.Copas, N = window.Mini;
+  const E = window.Eventos, D = window.Dex, H = window.Historias, C = window.Copas, N = window.Mini;
   let porRestaurar = null;              // copia leída, pendiente de confirmar
   let pestana = 'partidos';             // pestaña del calendario
 
@@ -269,7 +269,7 @@
   function vistaTienda(e) {
     const producto = (nombre, efecto, precio, clase, k, tienes) => `<div class="panel fila"><div class="crece"><b>${nombre}</b><div class="suave">${efecto}${tienes ? ` · tienes ${tienes}` : ''}</div></div>` +
       boton(eur(precio), 'comprar', clase + ':' + k, 'amarillo', e.dinero < precio) + '</div>';
-    return titulo('tienda', 'Tienda') + `<div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
+    return titulo('tienda', 'Tienda') + `<div class="panel"><h2>Suerte en los sobres</h2><div class="suave">Porcentaje de cartas buenas (media alta). Lo normal es 10.</div><input id="porcentaje" type="number" min="0" max="100" inputmode="numeric" value="${e.suerte === undefined ? 10 : e.suerte}">${boton('Guardar', 'suerte', '', 'verde ancho')}</div><div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
       '<h2 class="suelto">Medicinas</h2>' + Object.entries(M.MEDICINAS).map(([k, x]) => producto(x[0], x[1], x[2], 'medicina', k, e.medicinas[k])).join('') +
       '<h2 class="suelto">Objetos</h2>' + Object.entries(M.OBJETOS).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k])).join('') +
       '<h2 class="suelto">Especiales</h2>' + producto('Piedra lunar', 'Hace evolucionar a un jugador', M.PRECIO_PIEDRA, 'piedra', '', e.piedras) +
@@ -315,28 +315,24 @@
       ((mundo.premios || []).length ? `<div class="panel"><h2>Gala de premios</h2>${mundo.premios.map(p => `<div class="linea">T${p.temporada}: Balón Dorado ${esc(p.balon)} · Bota de Oro ${esc(p.bota)} (${p.goles})</div>`).join('')}</div>` : '');
   }
 
-  function vistaMundial(e) {
-    const w = e.mundial;
-    if (!w) {
-      return titulo('liga', 'Mundial') + `<div class="gala-panel"><span class="rotulo">Mundial de selecciones</span><h1>Elige tu selección</h1>` +
-        `<p>Grupos de cuatro, pasan dos y luego eliminatorias. Tu club no se toca. Ganarlo da ${eur(W.PREMIO.dinero)} y ${W.PREMIO.sobres} sobres, una vez por temporada.</p><div class="selecciones">` +
-        W.PAISES.map(([n, color, media]) => boton(`<span class="bandera" style="background:${color}"></span><b>${n}</b><small>Media ${media}</small>`, 'irMundial', n, 'sinmarco')).join('') + '</div></div>';
-    }
-    const nom = id => `<span class="${id === w.mio ? 'mio' : ''}">${esc(w.equipos[id].nombre)}</span>`;
-    const fila = r => `<div class="fila linea"><span class="crece">${nom(r.local)} - ${nom(r.visitante)}</span><b>${r.goles ? r.goles.join(' - ') + (r.penaltis ? ` (${r.penaltis.join('-')} p.)` : '') : ''}</b></div>`;
-    const p = W.miPartido(w);
-    let h = titulo('liga', 'Mundial') + `<div class="gala-panel"><span class="rotulo">${W.FASES[w.fase]}${w.fase === 0 ? ` · jornada ${Math.min(3, w.jornada + 1)}` : ''}</span>`;
-    if (w.campeon !== null) h += `<h1>${w.campeon === w.mio ? '¡CAMPEONES DEL MUNDO!' : 'Campeón: ' + esc(w.equipos[w.campeon].nombre)}</h1>` + boton('Nuevo Mundial', 'dejarMundial', '', 'amarillo ancho');
-    else if (p) h += `<h1>${esc(w.equipos[p[0]].nombre)} - ${esc(w.equipos[p[1]].nombre)}</h1>` + boton('⚽ Jugar', 'jugarMundial', '', 'amarillo ancho') + boton('Simular', 'simularMundial', '', 'verde ancho');
-    else h += '<h1>Estás eliminado</h1>' + boton('Ver cómo acaba', 'simularMundial', '', 'verde ancho') + boton('Nuevo Mundial', 'dejarMundial', '', 'ancho');
-    h += '</div>';
-    if (w.fase > 0 && w.campeon === null) h += `<div class="panel"><h2>${W.FASES[w.fase]}</h2>${w.llave.map(([a, b]) => fila({ local: a, visitante: b })).join('')}</div>`;
-    for (let f = w.fase; f >= 1; f--) {
-      const l = w.resultados.filter(r => r.fase === f);
-      if (l.length) h += `<div class="panel"><h2>${W.FASES[f]}</h2>${l.map(fila).join('')}</div>`;
-    }
-    h += w.grupos.map((g, i) => `<div class="panel"><h2>Grupo ${'ABCD'[i]}</h2><table><tr><th class="nom-t">Selección</th><th>PJ</th><th>DG</th><th>Pts</th></tr>${W.tabla(w, g).map(x => `<tr class="${x.id === w.mio ? 'humano' : ''}"><td class="nom-t">${esc(w.equipos[x.id].nombre)}</td><td>${x.pj}</td><td>${x.gf - x.gc}</td><td><b>${x.pts}</b></td></tr>`).join('')}</table></div>`).join('');
-    return h + (w.campeon === null ? boton('Abandonar el Mundial', 'dejarMundial', '', 'ancho') : '');
+  function premio(r, goles) {
+    if (r.error) { avisar(r.error); return; }
+    const partes = [r.dinero ? eur(r.dinero) : '', r.sobres ? `${r.sobres} sobre(s)` : ''].filter(Boolean);
+    avisar(`${goles ? goles.join(' - ') + ' · ' : ''}${r.dif > 0 ? '¡Ganado!' : r.dif < 0 ? 'Perdido' : 'Empate'}${partes.length ? ' Premio: ' + partes.join(' y ') : ''}`);
+  }
+
+  function vistaEventos(e) {
+    const r = E.elegirRival(mundo, e);
+    const clubes = mundo.equipos.filter(q => !q.humano && !q.extranjero);
+    return titulo('liga', 'Eventos') +
+      `<div class="panel"><h2>Tu gran rival</h2><div class="suave">Contra él juegas el Clásico, también en liga (taquilla doble).</div>` +
+      `<select id="granRival">${clubes.map(q => `<option value="${q.id}" ${q.id === r.id ? 'selected' : ''}>${esc(q.nombre)} · media ${M.fuerza(q).media}</option>`).join('')}</select>` +
+      `<input id="nombreClub" maxlength="24" placeholder="Cambiarle el nombre" value="${esc(r.nombre)}">` +
+      boton('Cambiar nombre', 'nombreRival', '', 'ancho') + boton('⭐ Llenarlo de estrellas', 'granRival', '', 'amarillo ancho') + '</div>' +
+      E.disponibles(mundo, e).map(x => `<div class="gala-panel"><span class="rotulo">${x.nombre}</span><h1>${esc(x.equipo)}</h1><p>${x.texto}</p>` +
+        `<p>Premio: ${eur(x.dinero)}${x.sobres ? ` y ${x.sobres} sobre(s)` : ''}${x.media ? ` · media ${x.media}` : ''}</p>` +
+        (x.hecho ? `<p><b>Jugado: ${x.hecho.goles.join(' - ')}</b></p>` : boton('⚽ Jugar', 'jugarEvento', x.id, 'amarillo ancho') + boton('Simular', 'simularEvento', x.id, 'verde ancho')) + '</div>').join('') +
+      '<div class="panel suave">Cada jornada salen eventos distintos.</div>';
   }
 
   function vistaCantera(e) {
@@ -549,7 +545,8 @@
   }
 
   const NOTAS = [
-    ['21.0', 'Mundial de selecciones, poderes en el partido y meta de me gusta.'],
+    ['22.0', 'Eventos especiales, Clásico contra tu gran rival y suerte de los sobres a tu gusto. Se va el Mundial.'],
+    ['21.0', 'Poderes en el partido y meta de me gusta.'],
     ['20.0', 'Los 18 tipos clásicos, con resistencias e inmunidades.'],
     ['19.0', '18 tipos con su tabla de ventajas.'],
     ['18.0', 'Pon tu propia imagen como escudo.'],
@@ -626,7 +623,7 @@
 
   const VISTAS = {
     inicio: ['Inicio', vistaInicio], formacion: ['Formación', vistaFormacion], plantilla: ['Plantilla', vistaPlantilla], entreno: ['Entreno', vistaEntreno],
-    calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], copas: ['Copas', vistaCopas], mundial: ['Mundial', vistaMundial], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
+    calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], copas: ['Copas', vistaCopas], eventos: ['Eventos', vistaEventos], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
     estadio: ['Estadio', vistaEstadio], finanzas: ['Finanzas', vistaFinanzas], cantera: ['Cantera', vistaCantera], album: ['Álbum', vistaAlbum],
     redes: ['Redes', vistaRedes], correo: ['Correo', vistaCorreo], novedades: ['Novedades', vistaNovedades], editor: ['Editor', vistaEditor]
   };
@@ -644,7 +641,7 @@
     else {
       const sinLeer = e.correo.filter(x => !x.leido).length;
       h = cabecera(e) + VISTAS[pantalla][1](e) + guia(e) + '<nav>' + Object.entries(VISTAS).map(([k, [t]]) =>
-        boton(A.icono({ editor: 'album', copas: 'liga', mundial: 'liga', novedades: 'correo' }[k] || k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
+        boton(A.icono({ editor: 'album', copas: 'liga', eventos: 'liga', novedades: 'correo' }[k] || k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
     }
     const nav = app.querySelector('nav'), desliz = nav ? nav.scrollLeft : 0;
     app.innerHTML = h;
@@ -788,18 +785,23 @@
       case 'seguirEscena': cerrarModal(); if (!escenaModal(e)) pintar(); return;
       case 'jugarMio': cerrarModal(); enJuego = { id: yo, rival: M.rivalDe(mundo, yo).rival }; pantalla = 'jugando'; arriba = true; break;
       case 'acabar':
-        if (enJuego.mundial) { W.jugar(mundo, e, enJuego.final.goles); pantalla = 'mundial'; }
+        if (enJuego.evento) { premio(E.resolver(mundo, e, enJuego.evento, enJuego.final.goles)); pantalla = 'eventos'; }
         else { M.registrarPartido(mundo, enJuego.id, enJuego.final.goles, enJuego.final.cronica); pantalla = 'inicio'; }
         arriba = true; break;
-      case 'irMundial': W.crear(mundo, e, d); arriba = true; break;
-      case 'simularMundial': { const r = W.jugar(mundo, e); if (r) avisar(`${e.mundial.equipos[r.local].nombre} ${r.goles[0]} - ${r.goles[1]} ${e.mundial.equipos[r.visitante].nombre}${r.penaltis ? ` (penaltis ${r.penaltis.join('-')})` : ''}`); break; }
-      case 'jugarMundial': {
-        const x = e.mundial, p = W.miPartido(x);
-        if (!p) return;
-        enJuego = { mundial: true, mundo: { equipos: x.equipos }, id: x.mio, rival: p[0] === x.mio ? p[1] : p[0] };
+      case 'simularEvento': { const r = E.simular(mundo, e, d); if (r.error) error = r.error; else premio(r, r.goles); break; }
+      case 'jugarEvento': {
+        const x = E.disponibles(mundo, e).find(y => y.id === d);
+        if (!x || x.hecho) return;
+        enJuego = { evento: d, mundo: { equipos: [e, E.rival(mundo, e, x)] }, id: 0, rival: 1 };
         pantalla = 'jugando'; arriba = true; break;
       }
-      case 'dejarMundial': e.mundial = null; break;
+      case 'nombreRival': error = M.renombrarClub(mundo, E.elegirRival(mundo, e).id, valorDe('nombreClub')); if (!error) avisar('Nombre cambiado.'); break;
+      case 'granRival': error = M.hacerGrande(mundo, E.elegirRival(mundo, e).id); if (!error) avisar('¡Ha fichado a las estrellas!'); break;
+      case 'suerte': {
+        const v = Math.round(Number(valorDe('porcentaje')));
+        if (valorDe('porcentaje').trim() === '' || !(v >= 0 && v <= 100)) { error = 'Pon un número entre 0 y 100.'; break; }
+        e.suerte = v; avisar(`Ahora el ${v} % de las cartas serán buenas.`); break;
+      }
       case 'meta': { const r = M.cobrarMeta(e); if (r.error) error = r.error; else avisar('¡Has ganado ' + r.premio + '!'); break; }
       case 'cerrar': cerrarModal(); return;
       case 'rapido': b.textContent = control.acelerar() === 4 ? 'Normal' : 'Rápido x4'; return;
@@ -957,6 +959,7 @@
     else if (t.id === 'prisma') { const id = Number(t.dataset.b); if (M.usarPrisma(e, id, t.value)) return; fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else if (t.id === 'capitan') e.capitan = Number(t.value);
     else if (t.id === 'stat') entrenoStat = t.value;
+    else if (t.id === 'granRival') e.rival = Number(t.value);
     else if (t.id === 'especie') ajustando = Number(t.value);
     else if (t.id === 'objeto') { const id = Number(t.dataset.b); M.equipar(e, id, t.value); fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else return;
