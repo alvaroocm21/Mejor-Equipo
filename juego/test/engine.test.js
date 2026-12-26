@@ -58,6 +58,29 @@ test('fichar y vender mueven el dinero', () => {
   assert.ok(e.dinero < 100000);
 });
 
+test('líneas, cofre y códigos', () => {
+  const m = M.nuevoMundo(14);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const def = e.plantilla.filter(b => b.puesto === 'DEF'), antes = def.map(b => b.mas.def);
+  assert.strictEqual(M.entrenarLinea(m, e, 'DEF', 1).puntos, 3);
+  def.forEach((b, i) => assert.strictEqual(b.mas.def, antes[i] + 3));
+  assert.ok(M.entrenarLinea(m, e, 'DEF', 1).error);
+  const n = e.plantilla.length, id = e.plantilla[n - 1].id;
+  assert.strictEqual(M.alCofre(e, id), '');
+  assert.strictEqual(e.plantilla.length, n - 1);
+  assert.strictEqual(M.delCofre(e, id), '');
+  e.sobres = 9;
+  while (e.plantilla.length < M.MAX_PLANTILLA) { if (!(e.porVer || []).length) M.abrirSobre(m, e); M.decidirCarta(m, e, true); }
+  if (!e.porVer.length) M.abrirSobre(m, e);
+  assert.strictEqual(M.decidirCarta(m, e, true), '');
+  assert.strictEqual(e.cofre.length, 1);
+  const caja = e.dinero;
+  assert.ok(M.canjear(e, ' vestuario ').premio);
+  assert.strictEqual(e.dinero, caja + 1000);
+  assert.ok(M.canjear(e, 'VESTUARIO').error);
+  assert.ok(M.canjear(e, 'nada').error);
+});
+
 test('sobre gratis cada 6 horas, sin acumularse', () => {
   const m = M.nuevoMundo(13);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;

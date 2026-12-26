@@ -171,6 +171,12 @@ nav button { flex: 0 0 74px; position: relative; }
 .deslizable .carta .nom { font-size: 19px; } .deslizable .carta .precio { font-size: 15px; }
 .vacio-sobres { padding-top: 22vh; } .cuenta { font: 700 30px Pixel; margin: 8px 0 16px; }
 .aviso-sobre { color: var(--amarillo); font-weight: 800; }
+/* minijuegos y guía */
+.mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; border: 3px solid var(--tinta); background: #3a9a4a; }
+.mini button { height: 64px; font-size: 26px; margin: 0; } .mini button.luz { background: var(--amarillo); }
+.mini.porteria { border-width: 6px 6px 0; border-color: #fff; }
+.guia { position: fixed; left: 8px; right: 8px; bottom: 86px; max-width: 480px; margin: 0 auto; display: flex; gap: 8px; background: var(--crema); border: 3px solid var(--tinta); box-shadow: 0 4px 0 rgba(0,0,0,.35); padding: 8px; font-weight: 800; font-size: 13px; z-index: 3; }
+.guia button { margin: 4px 0 0; }
 /* dibujos de Tuxemon */
 img[src^="tux/"] { image-rendering: pixelated; }
 img.sombra[src^="tux/"] { filter: brightness(0) opacity(.6); }

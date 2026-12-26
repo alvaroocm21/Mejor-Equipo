@@ -86,7 +86,7 @@
   /* Al cambiar un ajuste, los jugadores que ya existen se adaptan. */
   function aplicarAjuste(m, id) {
     const a = D.ajuste(id);
-    m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || []), m.mercado.concat(...m.equipos.map(e => e.porVer || []))).forEach(b => {
+    m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || []), m.mercado.concat(...m.equipos.map(e => (e.porVer || []).concat(e.cofre || [])))).forEach(b => {
       if (b.especie !== id || !a || !a.min) return;
       b.potencial = a.max;
       ceñir(b);
@@ -222,7 +222,7 @@
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
     const e = m.equipos.find(x => !x.humano && !x.extranjero);
     if (!e) return { error: 'No quedan plazas en la liga.' };
-    Object.assign(e, { gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
+    Object.assign(e, { guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
     prepararClub(m, e);
     carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
     return { equipo: e };
@@ -326,8 +326,9 @@
     const b = (e.porVer || [])[0];
     if (!b) return 'No quedan cartas.';
     if (fichar) {
-      if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: tritura la carta o vende a alguien.';
-      e.plantilla.push(b);
+      if (e.plantilla.length < MAX_PLANTILLA) e.plantilla.push(b);
+      else if ((e.cofre || []).length < MAX_COFRE) (e.cofre = e.cofre || []).push(b);
+      else return 'Plantilla y cofre llenos: tritura la carta.';
       anotarAlbum(e, b);
     } else {
       e.dinero += triturado(b);
@@ -541,6 +542,60 @@
     if (puntos && b.media < b.potencial && azar(m) < 0.25 * puntos + e.estadio.personal * 0.06) b.media++;
     ceñir(b);
     return { puntos, evolucion: evolucionar(b) };
+  }
+
+  /* Toda una línea entrena junta, una vez por jornada. */
+  const STAT_LINEA = { POR: 'def', DEF: 'def', MED: 'vel', DEL: 'atq' };
+  function entrenarLinea(m, e, puesto, acierto) {
+    e.lineas = e.lineas || {};
+    if (e.lineas[puesto] === claveJornada(m)) return { error: 'Esa línea ya ha entrenado esta jornada.' };
+    e.lineas[puesto] = claveJornada(m);
+    const puntos = acierto > 0.85 ? 3 : acierto > 0.55 ? 2 : acierto > 0.15 ? 1 : 0;
+    const linea = e.plantilla.filter(b => b.puesto === puesto);
+    let subidas = 0;
+    linea.forEach(b => {
+      b.mas[STAT_LINEA[puesto]] += puntos;
+      if (puntos && b.media < b.potencial && azar(m) < 0.08 * puntos) { b.media++; subidas++; }
+      ceñir(b);
+      if (evolucionar(b)) anotarAlbum(e, b);
+    });
+    return { puntos, jugadores: linea.length, subidas };
+  }
+
+  /* ---- cofre: reservas que no cobran ni juegan ---- */
+  const MAX_COFRE = 40;
+  function alCofre(e, id) {
+    const i = e.plantilla.findIndex(b => b.id === id);
+    if (i < 0) return 'No está en tu plantilla.';
+    if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
+    if ((e.cofre || []).length >= MAX_COFRE) return 'El cofre está lleno.';
+    (e.cofre = e.cofre || []).push(e.plantilla.splice(i, 1)[0]);
+    autoAlinear(e);
+    return '';
+  }
+  function delCofre(e, id) {
+    const i = (e.cofre || []).findIndex(b => b.id === id);
+    if (i < 0) return 'No está en el cofre.';
+    if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: guarda a alguien antes.';
+    e.plantilla.push(e.cofre.splice(i, 1)[0]);
+    return '';
+  }
+
+  /* ---- códigos secretos: una vez por cuenta ---- */
+  const CODIGOS = {
+    VESTUARIO: ['1000 € para el club', e => { e.dinero += 1000; }],
+    ARBITRO: ['Un sobre de regalo', e => { e.sobres++; }],
+    BOTIQUIN: ['Lesiones curadas', e => { e.plantilla.forEach(b => { delete b.baja; b.energia = 100; }); }],
+    FAUNAGOL: ['La afición se vuelca', e => { e.aficion = 100; e.plantilla.forEach(b => { b.moral = 100; }); }]
+  };
+  function canjear(e, texto) {
+    const k = String(texto).trim().toUpperCase();
+    if (!CODIGOS[k]) return { error: 'Ese código no existe.' };
+    e.codigos = e.codigos || [];
+    if (e.codigos.includes(k)) return { error: 'Ya lo has usado.' };
+    e.codigos.push(k);
+    CODIGOS[k][1](e);
+    return { premio: CODIGOS[k][0] };
   }
 
   /* ---- tienda ---- */
@@ -863,7 +918,7 @@
     m.resultados = [];
   }
 
-  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,

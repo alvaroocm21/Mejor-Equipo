@@ -27,6 +27,10 @@ Copa de la Liga y Copa de Campeones (con clubes extranjeros) entre jornadas, con
 
 Se abren carta a carta: deslizar a la izquierda ficha y a la derecha tritura por dinero. Hay uno gratis cada 6 horas y comprar uno cuesta 15.000 €.
 
+## Más
+
+Entreno por líneas con minijuegos, cofre de reservas, relaciones del vestuario, calendario con fechas, códigos secretos y guía para cuentas nuevas.
+
 ## Editor
 
 Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.

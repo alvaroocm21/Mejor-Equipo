@@ -26,7 +26,8 @@
   let enJuego = null;     // partido que se está jugando a mano
   let sub = '';           // pestaña o filtro dentro de un apartado
   let entrenoId = null, entrenoStat = 'atq', barraEntreno = null;
-  const D = window.Dex, H = window.Historias, C = window.Copas;
+  const D = window.Dex, H = window.Historias, C = window.Copas, N = window.Mini;
+  let pestana = 'partidos';             // pestaña del calendario
 
   function cargar() {
     try {
@@ -208,12 +209,18 @@
     const orden = ['POR', 'DEF', 'MED', 'DEL'];
     const lista = e.plantilla.slice().sort((a, b) => orden.indexOf(a.puesto) - orden.indexOf(b.puesto) || b.media - a.media);
     return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div><br>` +
-      `<div class="rejilla">${lista.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
+      `<div class="rejilla">${lista.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
+      `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla. También puedes guardar a alguien desde su ficha.</div><br>` +
+      `<div class="rejilla">${(e.cofre || []).map(b => boton(carta(b), 'sacar', b.id, 'sinmarco')).join('')}</div></div>`;
   }
 
   function vistaEntreno(e) {
     const hecho = b => b.entrenado === M.claveJornada(mundo);
-    return titulo('entreno', 'Entreno') + mascota('Una vez por jornada cada uno, y es gratis. Para la barra en el centro para ganar hasta 3 puntos.') +
+    return titulo('entreno', 'Entreno') + mascota('Cada línea entrena junta con su minijuego, y además cada jugador puede entrenar solo. Una vez por jornada, gratis.') +
+      `<div class="panel"><h2>Por líneas</h2>${Object.entries(N.LINEAS).map(([k, x]) => {
+        const ya = (e.lineas || {})[k] === M.claveJornada(mundo);
+        return `<div class="fila linea"><span class="crece"><b>${x.nombre}</b> <span class="suave">${x.juego} · +${STATS[x.stat].toLowerCase()}</span></span>${boton(ya ? 'Hecho' : 'Entrenar', 'linea', k, 'verde', ya)}</div>`;
+      }).join('')}</div>` +
       `<div class="panel"><label>Qué entrenar</label><select id="stat">${Object.entries(STATS).map(([k, t]) => `<option value="${k}" ${k === entrenoStat ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` +
       e.plantilla.slice().sort((a, b) => hecho(a) - hecho(b) || b.media - a.media).map(b => {
         const [atq, def, vel] = M.atributos(b);
@@ -248,7 +255,7 @@
   function vistaTienda(e) {
     const producto = (nombre, efecto, precio, clase, k, tienes) => `<div class="panel fila"><div class="crece"><b>${nombre}</b><div class="suave">${efecto}${tienes ? ` · tienes ${tienes}` : ''}</div></div>` +
       boton(eur(precio), 'comprar', clase + ':' + k, 'amarillo', e.dinero < precio) + '</div>';
-    return titulo('tienda', 'Tienda') + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
+    return `<div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + titulo('tienda', 'Tienda') + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
       '<h2 class="suelto">Medicinas</h2>' + Object.entries(M.MEDICINAS).map(([k, x]) => producto(x[0], x[1], x[2], 'medicina', k, e.medicinas[k])).join('') +
       '<h2 class="suelto">Objetos</h2>' + Object.entries(M.OBJETOS).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k])).join('') +
       '<h2 class="suelto">Especiales</h2>' + producto('Piedra lunar', 'Hace evolucionar a un jugador', M.PRECIO_PIEDRA, 'piedra', '', e.piedras) +
@@ -437,16 +444,75 @@
   }
 
   function vistaCorreo(e) {
-    return titulo('correo', 'Correo') + (e.correo.map((x, i) => `<button class="mensaje ancho ${x.leido ? '' : 'nuevo'}" data-a="leer" data-d="${i}"><b>${esc(x.de)}</b> · ${esc(x.asunto)}</button>`).join('') || '<div class="panel suave">No tienes mensajes.</div>');
+    return titulo('correo', 'Correo') + relaciones(e) + (e.correo.map((x, i) => `<button class="mensaje ancho ${x.leido ? '' : 'nuevo'}" data-a="leer" data-d="${i}"><b>${esc(x.de)}</b> · ${esc(x.asunto)}</button>`).join('') || '<div class="panel suave">No tienes mensajes.</div>');
+  }
+
+  /* Fecha de cada jornada: un sábado por semana desde septiembre. */
+  function fecha(k) {
+    const d = new Date(Date.UTC(2025 + mundo.temporada, 8, 5));
+    d.setUTCDate(d.getUTCDate() + ((6 - d.getUTCDay() + 7) % 7) + k * 7);
+    return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' }) + ' · ' + ['12:00', '16:15', '18:30', '21:00'][k % 4];
   }
 
   function vistaCalendario(e) {
     const nombre = id => `<span class="${id === e.id ? 'mio' : ''}">${esc(mundo.equipos[id].nombre)}</span>`;
-    return titulo('calendario', 'Calendario') + mundo.calendario.map((j, k) => {
-      const [a, b] = j.find(x => x.includes(e.id));
-      const r = k < mundo.jornada ? mundo.resultados.filter(r => r.local === a && r.visitante === b).pop() : null;
-      return `<div class="panel fila ${k === mundo.jornada ? 'ahora' : ''}"><span class="pf">J${k + 1}</span><span class="crece">${nombre(a)} - ${nombre(b)}</span><b>${r ? r.goles[0] + ' - ' + r.goles[1] : k === mundo.jornada ? 'Próximo' : ''}</b></div>`;
-    }).join('');
+    const pestanas = '<div class="pestanas">' + [['partidos', 'Partidos'], ['resultados', 'Resultados'], ['tabla', 'Clasificación']].map(([k, t]) => boton(t, 'pestana', k, k === pestana ? 'activo' : '')).join('') + '</div><br>';
+    let h;
+    if (pestana === 'tabla') h = tabla();
+    else if (pestana === 'resultados') {
+      h = mundo.calendario.slice(0, mundo.jornada).map((j, k) => `<div class="panel"><h2>Jornada ${k + 1}</h2>${j.map(([a, b]) => {
+        const r = mundo.resultados.find(x => x.local === a && x.visitante === b);
+        return r ? `<div class="fila linea"><span class="crece">${nombre(a)} - ${nombre(b)}</span><b>${r.goles[0]} - ${r.goles[1]}</b></div>` : '';
+      }).join('')}</div>`).reverse().join('') || '<div class="panel suave">Todavía no se ha jugado nada.</div>';
+    } else {
+      h = mundo.calendario.map((j, k) => {
+        const [a, b] = j.find(x => x.includes(e.id));
+        const r = k < mundo.jornada ? mundo.resultados.filter(r => r.local === a && r.visitante === b).pop() : null;
+        const copas = Object.values(C.COPAS).filter(c => c.fechas.includes(k + 1)).map(c => `<div class="suave">🏆 Después: ${c.nombre}</div>`).join('');
+        return `<div class="panel ${k === mundo.jornada ? 'ahora' : ''}"><div class="fila"><span class="pf">J${k + 1}</span><span class="crece">${nombre(a)} - ${nombre(b)}</span><b>${r ? r.goles[0] + ' - ' + r.goles[1] : k === mundo.jornada ? 'Próximo' : ''}</b></div><div class="suave">${fecha(k)}</div>${copas}</div>`;
+      }).join('');
+    }
+    return titulo('calendario', 'Calendario') + pestanas + h;
+  }
+
+  function relaciones(e) {
+    const vivo = id => e.plantilla.find(b => b.id === id), filas = [];
+    const cap = vivo(capitanDe(e));
+    if (cap) filas.push(`⭐ <b>${esc(cap.nombre)}</b> lleva el brazalete.`);
+    (e.parejas || []).forEach(([a, b]) => { if (vivo(a) && vivo(b)) filas.push(`💞 <b>${esc(vivo(a).nombre)}</b> y <b>${esc(vivo(b).nombre)}</b> son pareja.`); });
+    const once = M.once(e);
+    M.quimica(e).slice(0, 4).forEach(q => { const [x, y] = q.map(h => once.find(z => z.hueco === h)); filas.push(`🤝 ${esc(x.b.nombre)} y ${esc(y.b.nombre)} se entienden en el campo.`); });
+    e.plantilla.filter(b => b.moral < 40).slice(0, 4).forEach(b => filas.push(`😠 <b>${esc(b.nombre)}</b> está de mal humor.`));
+    const media = Math.round(e.plantilla.reduce((s, b) => s + b.moral, 0) / e.plantilla.length);
+    return `<div class="panel"><h2>Vestuario</h2><div class="suave">Ambiente: ${media >= 70 ? 'excelente' : media >= 45 ? 'normal' : 'tenso'} (${media}/100)</div>${filas.map(f => `<div class="linea">${f}</div>`).join('')}</div>`;
+  }
+
+  const NOTAS = [
+    ['16.0', 'Entreno por líneas, cofre, vestuario, calendario con fechas, códigos secretos y guía de Chispa.'],
+    ['15.0', 'Sobre gratis cada 6 horas y nuevo precio.'],
+    ['14.0', 'Sobres carta a carta: desliza para fichar o triturar.'],
+    ['13.0', 'Sorteo, cuadro y campeón de las copas.'],
+    ['12.0', 'Copa de Campeones y Copa de la Liga.'],
+    ['11.0', 'Valoración, precio y evoluciones a tu gusto.']
+  ];
+  const vistaNovedades = () => titulo('correo', 'Novedades') + NOTAS.map(([v, t]) => `<div class="panel"><span class="etiqueta">v${v}</span><p>${t}</p></div>`).join('');
+
+  /* Primeros pasos de una cuenta nueva. */
+  const PASOS = [
+    ['plantilla', '¡Hola! Soy Chispa. Estos son tus jugadores: ve a Plantilla y conócelos.'],
+    ['formacion', 'Ahora elige cómo juegan. Entra en Formación.'],
+    ['entreno', 'Los que entrenan mejoran. Pásate por Entreno.'],
+    ['mercado', '¿Te falta alguien? Mira el Mercado.'],
+    ['estadio', 'Con dinero se crece. Echa un ojo al Estadio.'],
+    ['inicio', 'Todo listo. Vuelve a Inicio y juega tu primer partido.']
+  ];
+  function guia(e) {
+    if (e.guia === null || e.guia === undefined) return '';
+    // Cada paso se da por hecho al visitar su pantalla; el último es la despedida.
+    if (e.guia < PASOS.length - 1 && pantalla === PASOS[e.guia][0]) e.guia++;
+    const [destino, texto] = PASOS[e.guia];
+    const ultimo = e.guia === PASOS.length - 1;
+    return `<div class="guia">${A.icono('mascota', 40)}<div class="crece">${texto}<div class="fila">${ultimo && pantalla === 'inicio' ? '' : boton('Ir', 'ir', destino, 'amarillo')}${boton(ultimo ? '¡Vale!' : 'Saltar guía', 'saltarGuia', '', '')}</div></div></div>`;
   }
 
   function tabla() {
@@ -496,7 +562,7 @@
     inicio: ['Inicio', vistaInicio], formacion: ['Formación', vistaFormacion], plantilla: ['Plantilla', vistaPlantilla], entreno: ['Entreno', vistaEntreno],
     calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], copas: ['Copas', vistaCopas], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
     estadio: ['Estadio', vistaEstadio], finanzas: ['Finanzas', vistaFinanzas], cantera: ['Cantera', vistaCantera], album: ['Álbum', vistaAlbum],
-    redes: ['Redes', vistaRedes], correo: ['Correo', vistaCorreo], editor: ['Editor', vistaEditor]
+    redes: ['Redes', vistaRedes], correo: ['Correo', vistaCorreo], novedades: ['Novedades', vistaNovedades], editor: ['Editor', vistaEditor]
   };
 
   function pintar() {
@@ -511,8 +577,8 @@
     else if (!e) h = vistaCuentas();
     else {
       const sinLeer = e.correo.filter(x => !x.leido).length;
-      h = cabecera(e) + VISTAS[pantalla][1](e) + '<nav>' + Object.entries(VISTAS).map(([k, [t]]) =>
-        boton(A.icono({ editor: 'album', copas: 'liga' }[k] || k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
+      h = cabecera(e) + VISTAS[pantalla][1](e) + guia(e) + '<nav>' + Object.entries(VISTAS).map(([k, [t]]) =>
+        boton(A.icono({ editor: 'album', copas: 'liga', novedades: 'correo' }[k] || k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
     }
     const nav = app.querySelector('nav'), desliz = nav ? nav.scrollLeft : 0;
     app.innerHTML = h;
@@ -551,7 +617,7 @@
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
       `<div>${M.TIPOS[b.tipo].nombre} · ${M.PUESTOS[b.puesto]} · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €` +
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
-      `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') +
+      `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
@@ -677,6 +743,25 @@
         guardar(); cerrarModal(); pintar();
         apertura = { sobres: e.sobres, abiertos: 0, total: e.sobres * 3 };
         sobreModal(e);
+        return;
+      }
+      case 'saltarGuia': e.guia = null; break;
+      case 'pestana': pestana = d; break;
+      case 'sacar': error = M.delCofre(e, id); break;
+      case 'alCofre': error = M.alCofre(e, id); if (!error) cerrarModal(); break;
+      case 'canjear': {
+        const r = M.canjear(e, valorDe('codigo'));
+        if (r.error) error = r.error; else avisar('¡' + r.premio + '!');
+        break;
+      }
+      case 'linea': {
+        abrirModal(`<div class="panel" style="text-align:center"><div id="minijuego"></div>${boton('Cerrar', 'cerrar', '', 'ancho')}</div>`);
+        const puesto = d, cuenta = e;
+        N.jugar(document.getElementById('minijuego'), puesto, acierto => {
+          const r = M.entrenarLinea(mundo, cuenta, puesto, acierto);
+          guardar(); cerrarModal(); pintar();
+          avisar(r.error || `${N.LINEAS[puesto].nombre}: +${r.puntos} para ${r.jugadores}${r.subidas ? `, ${r.subidas} suben de media` : ''}.`);
+        });
         return;
       }
       case 'quedarse': decidir(e, true); return;
