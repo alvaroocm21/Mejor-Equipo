@@ -63,10 +63,55 @@
     `<span class="etiqueta">Chispa</span><div>${texto}</div>${extra || ''}</div></div>`;
   const titulo = (icono, texto) => `<h1>${A.icono(icono, 40)}${texto}</h1>`;
 
+  let apertura = null;                  // sesión de sobres: cuántos hay y cuántas cartas van
+  const sobresDe = e => e.sobres + ((e.porVer || []).length ? 1 : 0);
+
+  function sobreModal(e, aviso) {
+    e.porVer = e.porVer || [];
+    if (!e.porVer.length && apertura.abiertos < apertura.sobres && e.sobres) { M.abrirSobre(mundo, e); apertura.abiertos++; guardar(); }
+    const b = e.porVer[0];
+    if (!b) { apertura = null; cerrarModal(); pintar(); return; }
+    const total = apertura.total, numero = total - e.porVer.length - (apertura.sobres - apertura.abiertos) * 3 + 1;
+    const quedan = total - numero + 1, nuevo = !e.plantilla.some(x => x.especie === b.especie);
+    abrirModal(`<span class="rotulo">Sobre ${Math.max(1, apertura.abiertos)} de ${Math.max(1, apertura.sobres)} · Carta ${numero} de ${total}</span><h1>${esc(b.nombre)}</h1>` +
+      `<p>⬅ Desliza a la izquierda para <b>fichar</b> · a la derecha para <b>triturar</b> ➡</p><p>${nuevo ? '⭐ No lo tienes todavía' : 'Ya tienes uno igual'}</p>` +
+      `<div class="deslizable">${carta(b)}</div>${aviso ? `<p class="aviso-sobre">${esc(aviso)}</p>` : ''}` +
+      `<div class="fila">${boton('⬅ Fichar', 'quedarse', '', 'amarillo ancho')}${boton(`Triturar +${eur(M.triturado(b))} ➡`, 'triturar', '', 'rojo ancho')}</div>` +
+      `<p>Quedan ${quedan} carta${quedan === 1 ? '' : 's'}</p><div class="fila">${boton('Fichar todas las que quedan', 'quedarTodas', '', 'ancho')}${boton('Ir al menú', 'dejarSobre', '', 'ancho')}</div>`);
+    modal.className = 'gala sobre';
+  }
+
+  function decidir(e, fichar) {
+    const error = M.decidirCarta(mundo, e, fichar);
+    guardar();
+    sobreModal(e, error);
+  }
+
+  /* Arrastrar la carta: izquierda ficha, derecha tritura. */
+  let arrastre = null;
+  document.addEventListener('pointerdown', ev => {
+    const c = ev.target.closest && ev.target.closest('.deslizable');
+    if (c) { arrastre = { c, x: ev.clientX, dx: 0 }; c.setPointerCapture(ev.pointerId); }
+  });
+  document.addEventListener('pointermove', ev => {
+    if (!arrastre) return;
+    arrastre.dx = ev.clientX - arrastre.x;
+    arrastre.c.style.transform = `translateX(${arrastre.dx}px) rotate(${arrastre.dx / 18}deg)`;
+  });
+  const soltar = ev => {
+    if (!arrastre) return;
+    const { c, dx } = arrastre;
+    arrastre = null;
+    c.style.transform = '';
+    if (ev.type === 'pointerup' && Math.abs(dx) > 80 && yo !== null) decidir(mundo.equipos[yo], dx < 0);
+  };
+  document.addEventListener('pointerup', soltar);
+  document.addEventListener('pointercancel', soltar);
+
   function cabecera(e) {
     return `<div class="barra"><div class="club" style="background:${esc(A.tono(e.color, -0.15))}"><b>${esc(e.nombre)}</b><span>Temporada ${mundo.temporada} · Jornada ${mundo.jornada + 1}</span></div>` +
       `<div class="dato">${A.icono('moneda', 18)}${e.dinero} €</div>` +
-      boton(A.icono('sobre', 20) + e.sobres, 'sobre', '', 'amarillo') + boton('Salir', 'salir') + '</div>';
+      boton(A.icono('sobre', 20) + sobresDe(e), 'sobre', '', 'amarillo') + boton('Salir', 'salir') + '</div>';
   }
 
   function vistaCuentas() {
@@ -102,7 +147,7 @@
     const r = mundo.equipos[rival];
     const ronda = mundo.ronda ? `${mundo.ronda.nombre} · ${mundo.ronda.fase}` : '';
     let h = titulo('inicio', 'Inicio') + mascota(e.avisos.length ? e.avisos.map(esc).join('<br>') : 'Revisa la formación, ficha lo que te falte y márcate como listo.',
-      e.sobres ? boton(`Abrir sobre (${e.sobres})`, 'sobre', '', 'rosa') : '');
+      sobresDe(e) ? boton(`Abrir sobre (${sobresDe(e)})`, 'sobre', '', 'rosa') : '');
     if (e.evento) {
       h += `<div class="panel"><h2>📣 Vestuario</h2><p>${esc(M.textoEvento(e))}</p>` +
         M.EVENTOS[e.evento.tipo].opciones.map((o, i) => boton(o.texto, 'evento', i, 'ancho')).join('') + '</div>';
@@ -611,11 +656,24 @@
       case 'hueco': elegirModal(e, id); return;
       case 'poner': { const [i, quien] = d.split(':').map(Number); M.ponerTitular(e, i, quien); cerrarModal(); break; }
       case 'sobre': {
-        const r = M.abrirSobre(mundo, e);
-        if (r.error) { error = r.error; break; }
-        abrirModal(`<div class="panel" style="text-align:center"><h2>¡Nuevos fichajes!</h2><div class="trio">${r.cartas.map(x => `<div class="revelar">${carta(x)}</div>`).join('')}</div>${boton('¡Genial!', 'cerrar', '', 'rosa ancho')}</div>`);
-        break;
+        const pendientes = (e.porVer || []).length;
+        if (!pendientes && !e.sobres) { error = 'No te quedan sobres.'; break; }
+        // Las cartas que se dejaron sin decidir van primero.
+        apertura = { sobres: e.sobres + (pendientes ? 1 : 0), abiertos: pendientes ? 1 : 0, total: pendientes + e.sobres * 3 };
+        sobreModal(e);
+        return;
       }
+      case 'quedarse': decidir(e, true); return;
+      case 'triturar': decidir(e, false); return;
+      case 'quedarTodas': {
+        let aviso = '';
+        while (!aviso && ((e.porVer || []).length || apertura.abiertos < apertura.sobres && e.sobres)) {
+          if (!(e.porVer || []).length) { M.abrirSobre(mundo, e); apertura.abiertos++; }
+          aviso = M.decidirCarta(mundo, e, true);
+        }
+        guardar(); sobreModal(e, aviso); return;
+      }
+      case 'dejarSobre': apertura = null; cerrarModal(); pintar(); return;
       case 'crear': {
         const r = M.crearPerfil(mundo, valorDe('nombre'), valorDe('color'), valorDe('pin'));
         if (r.error) error = r.error; else { abrirSesion(r.equipo.id); arriba = true; }

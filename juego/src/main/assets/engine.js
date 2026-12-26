@@ -86,7 +86,7 @@
   /* Al cambiar un ajuste, los jugadores que ya existen se adaptan. */
   function aplicarAjuste(m, id) {
     const a = D.ajuste(id);
-    m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || []), m.mercado.slice()).forEach(b => {
+    m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || []), m.mercado.concat(...m.equipos.map(e => e.porVer || []))).forEach(b => {
       if (b.especie !== id || !a || !a.min) return;
       b.potencial = a.max;
       ceñir(b);
@@ -222,7 +222,7 @@
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
     const e = m.equipos.find(x => !x.humano && !x.extranjero);
     if (!e) return { error: 'No quedan plazas en la liga.' };
-    Object.assign(e, { nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
+    Object.assign(e, { porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
     prepararClub(m, e);
     carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
     return { equipo: e };
@@ -308,20 +308,35 @@
     });
   }
 
+  /* El sobre deja sus cartas por decidir: cada una se ficha o se tritura. */
   function abrirSobre(m, e) {
     if (!e.sobres) return { error: 'No te quedan sobres.' };
-    if (e.plantilla.length >= MAX_PLANTILLA) return { error: 'Plantilla llena: vende a alguien.' };
     e.sobres--;
     const cartas = [];
-    for (let i = 0; i < 3 && e.plantilla.length < MAX_PLANTILLA; i++) {
+    for (let i = 0; i < 3; i++) {
       const suerte = azar(m);
-      const b = crearBicho(m, elegir(m, Object.keys(PUESTOS)), suerte > 0.985 ? 93 : suerte > 0.9 ? 78 : suerte > 0.65 ? 66 : 54, 0.04);
-      e.plantilla.push(b);
-      anotarAlbum(e, b);
-      cartas.push(b);
+      cartas.push(crearBicho(m, elegir(m, Object.keys(PUESTOS)), suerte > 0.985 ? 93 : suerte > 0.9 ? 78 : suerte > 0.65 ? 66 : 54, 0.04));
     }
+    e.porVer = (e.porVer || []).concat(cartas);
     return { cartas, bicho: cartas[0] };
   }
+  const triturado = b => Math.round(valor(b) * 0.35);
+  /* Decide la primera carta pendiente. */
+  function decidirCarta(m, e, fichar) {
+    const b = (e.porVer || [])[0];
+    if (!b) return 'No quedan cartas.';
+    if (fichar) {
+      if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: tritura la carta o vende a alguien.';
+      e.plantilla.push(b);
+      anotarAlbum(e, b);
+    } else {
+      e.dinero += triturado(b);
+      apunte(m, e, 'Carta triturada', triturado(b));
+    }
+    e.porVer.shift();
+    return '';
+  }
+
 
   /* Partidas de la primera versión (equipos de 7). */
   function migrar(m) {
@@ -842,7 +857,7 @@
     m.resultados = [];
   }
 
-  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,

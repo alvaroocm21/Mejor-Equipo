@@ -8,7 +8,7 @@ O=$(mktemp -d); M=src/main
 sed 's|<manifest \(.*\)>|<manifest \1 package="com.faunagol.app">|' $M/AndroidManifest.xml > $O/AndroidManifest.xml
 "$B/aapt2" compile --dir $M/res -o $O/res.zip
 "$B/aapt2" link -I "$J" --manifest $O/AndroidManifest.xml -A $M/assets --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 13 --version-name 13.0 -o $O/base.apk $O/res.zip
+  --version-code 14 --version-name 14.0 -o $O/base.apk $O/res.zip
 javac -nowarn --release 17 -cp "$J" -d $O/classes $M/java/com/faunagol/app/*.java
 "$B/d8" --min-api 24 --lib "$J" --output $O $O/classes/com/faunagol/app/*.class
 (cd $O && zip -q base.apk classes.dex)

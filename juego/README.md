@@ -23,6 +23,10 @@ Previa y resumen de cada jornada, minuto a minuto con estadísticas, lesiones y 
 
 Copa de la Liga y Copa de Campeones (con clubes extranjeros) entre jornadas, con sorteo, cuadro, pantalla de campeón, penaltis, vitrina y gala de premios (`copas.js`).
 
+## Sobres
+
+Se abren carta a carta: deslizar a la izquierda ficha y a la derecha tritura por dinero.
+
 ## Editor
 
 Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.
