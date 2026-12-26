@@ -416,7 +416,7 @@
   function panelImportar() {
     return `<div class="panel"><h2>Cargar desde archivos</h2><div class="suave">Elige a la vez la tabla (.csv) y las imágenes (mantén pulsado para marcar varias). Columnas:</div>` +
       `<pre class="formato">nombre;tipo;imagen;mega;mega_tipo;mega_imagen\nRayito;Eléctrico;rayito.png;;;\nRayazo;Eléctrico/Volador;rayazo.png;Mega Rayazo;Eléctrico/Dragón;mega.png</pre>` +
-      `<div class="suave">Obligatorias: nombre, y tipo si es nueva. «imagen» puede ser un archivo o un enlace https (con internet). Si la dejas vacía, se busca un archivo que se llame como la criatura. Las columnas «mega» son solo para las que megaevolucionan en los partidos.</div>` +
+      `<div class="suave">Obligatorias: nombre, y tipo si es nueva. «imagen» puede ser un archivo o un enlace https (con internet). Si la dejas vacía, se busca un archivo que se llame como la criatura. Las columnas «mega» son solo para las que megaevolucionan: se activa sola en todos los partidos.</div>` +
       `<input id="importar" type="file" multiple>` +
       (informe ? `<div class="informe">${informe.map(esc).join('<br>')}</div>` : '') + '</div>';
   }
@@ -689,6 +689,7 @@
   }
 
   const NOTAS = [
+    ['34.0', 'La megaevolución se activa sola en todos los partidos.'],
     ['33.0', 'Megaevoluciones definidas desde el archivo.'],
     ['32.0', 'Criaturas con dos tipos. Con 30 o más propias, las que venían con el juego se quitan.'],
     ['31.0', 'Se pueden cargar archivos con cientos de criaturas y tipos dobles.'],
@@ -839,7 +840,7 @@
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
-      `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))})</p>` : '') +
+      `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))})</p>` : '') +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
       usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(Math.round(M.valor(b) * 0.8))}`, 'vender', b.id, 'rojo ancho') +

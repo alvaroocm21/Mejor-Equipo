@@ -416,7 +416,8 @@
     once(e).forEach(({ b, puesto }) => { suma[puesto] += rendimiento(b); });
     const n = puesto => huecos(e).filter(h => h.puesto === puesto).length;
     const por = suma.POR, def = suma.DEF / n('DEF'), med = suma.MED / n('MED'), del = suma.DEL / n('DEL');
-    const q = 1 + quimica(e).length * 0.005;
+    // Cada titular con megaevolución empuja al equipo, igual que en los partidos jugados.
+    const q = (1 + quimica(e).length * 0.005) * (1 + 0.2 * once(e).filter(x => megaDe(x.b)).length / 11);
     // Más delanteros atacan más; más defensas defienden mejor.
     return {
       ataque: (del * 0.65 + med * 0.35) * (1 + (n('DEL') - 2.5) * 0.04) * q * t.ataque,

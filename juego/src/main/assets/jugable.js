@@ -119,9 +119,9 @@
       return '<h2>¿Quién entra?</h2><div class="lista">' + e.plantilla.filter(b => !dentro.has(b.id)).map(b => `<button data-entra="${sel}:${b.id}">${esc(b.nombre)} <small>${b.puesto} ${b.media}</small></button>`).join('') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
     }
 
-    const nombrePoder = k => k === 'mega' && M.hayMegas() ? 'Megaevolución' : J.PODERES[k].nombre;
+    const nombrePoder = k => J.PODERES[k].nombre;
     function listaPoderes(cual) {
-      if (!cual) return '<h2>Poderes · uno de cada por partido</h2>' + Object.entries(J.PODERES).map(([k, x]) => `<button class="ancho" data-poder="${k}" ${s.poderes[k] ? '' : 'disabled'}>${nombrePoder(k)}<br><small>${x.efecto}</small></button>`).join('') + '<button class="ancho" data-op2="menu">Atrás</button>';
+      if (!cual) return '<h2>Poderes · uno de cada por partido</h2>' + Object.entries(J.PODERES).filter(([k]) => k !== 'mega' || !M.hayMegas()).map(([k, x]) => `<button class="ancho" data-poder="${k}" ${s.poderes[k] ? '' : 'disabled'}>${nombrePoder(k)}<br><small>${x.efecto}</small></button>`).join('') + '<button class="ancho" data-op2="menu">Atrás</button>';
       return `<h2>${nombrePoder(cual)}: ¿a quién?</h2><div class="lista">` + s.jugadores.filter(p => !p.lado && s.puede(p, cual)).map(p => `<button data-usar="${p.n}:${cual}">${esc(p.bicho.nombre)} <small>${p.puesto} ${p.bicho.media}${cual === 'mega' && M.megaDe(p.bicho) ? ' → ' + esc(M.megaDe(p.bicho).nombre) : ''}</small></button>`).join('') + (s.jugadores.some(p => !p.lado && s.puede(p, cual)) ? '' : '<p>Nadie en el campo puede.</p>') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
     }
 

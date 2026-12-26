@@ -78,7 +78,7 @@ test('solo mis criaturas: las del juego desaparecen de toda la partida', () => {
   D.ajustes({});
 });
 
-test('megaevoluciones del archivo: solo quien la tiene, y solo durante el partido', () => {
+test('megaevoluciones del archivo: se activan solas, solo en quien la tiene', () => {
   const J = require('../src/main/assets/juego.js');
   const { filas, errores } = I.leer(fs.readFileSync(__dirname + '/../ejemplo-criaturas.csv', 'utf8'), M.TIPOS);
   assert.deepStrictEqual(errores, []);
@@ -95,11 +95,15 @@ test('megaevoluciones del archivo: solo quien la tiene, y solo durante el partid
   e.titulares[2] = e.plantilla.find(b => b.especie === rayazo.id).id;
   const s = J.crear(m, e.id, (e.id + 1) % 10);
   const de = id => s.jugadores.find(p => !p.lado && p.bicho.especie === id);
-  assert.ok(!s.poder(de(rayito.id).n, 'mega'));
-  const p = de(rayazo.id), original = p.bicho;
-  assert.ok(s.poder(p.n, 'mega'));
-  assert.deepStrictEqual([p.bicho.nombre, p.bicho.tipo2, p.bicho.imgMega, p.bicho.id], ['Mega Rayazo', 'dragon', 'data:mega', original.id]);
-  assert.strictEqual(original.nombre, 'Rayazo');
+  const p = de(rayazo.id);
+  assert.deepStrictEqual([p.mega, p.bicho.nombre, p.bicho.tipo2, p.bicho.imgMega], [true, 'Mega Rayazo', 'dragon', 'data:mega']);
+  assert.ok(!de(rayito.id).mega);
+  assert.strictEqual(e.plantilla.find(b => b.especie === rayazo.id).nombre, 'Rayazo');
+  assert.ok(!s.poder(p.n, 'mega'));
+  const con = M.fuerza(e).ataque;
+  D.ajustes({});
+  D.propias(r.propias.map(x => Object.assign({}, x, { mega: null })));
+  assert.ok(con > M.fuerza(e).ataque);
   D.propias([]);
   D.ajustes({});
 });
