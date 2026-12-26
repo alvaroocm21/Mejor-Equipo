@@ -53,7 +53,7 @@ De -5 a +5 según resultados, goles, minutos, cansancio y entreno; se suma a la 
 
 ## Cargar criaturas desde archivos
 
-En «Mis criaturas» se eligen a la vez un CSV y las imágenes. Cabecera: `nombre;tipo;evoluciona_a;imagen` (ver `ejemplo-criaturas.csv`). `imagen` admite el nombre de un archivo o un enlace `https` a la imagen.
+En «Mis criaturas» se eligen a la vez un CSV y las imágenes. Cabecera: `nombre;tipo;evoluciona_a;imagen;mega;mega_tipo;mega_imagen` (solo «nombre» y, si es nueva, «tipo» son obligatorias) (ver `ejemplo-criaturas.csv`). `imagen` admite el nombre de un archivo o un enlace `https` a la imagen.
 
 ## Editor
 

@@ -12,7 +12,7 @@ test('importa el CSV de ejemplo, con imágenes y evolución', () => {
   assert.strictEqual(r.nuevas, 5);
   const [a, b, c] = r.propias;
   assert.deepStrictEqual([a.tipo, a.base, a.img, c.img], ['rayo', 70, 'data:x', 'data:y']);
-  assert.strictEqual(r.avisos.length, 2);
+  assert.strictEqual(r.avisos.length, 3);
   assert.ok(Object.values(r.ajustes).every(x => !x.a));                 // falta rayazo.png y sobra una imagen
   const otra = I.aplicar(filas, r.propias, r.ajustes, D.especies, {});
   assert.strictEqual(otra.nuevas, 0);
@@ -74,6 +74,32 @@ test('solo mis criaturas: las del juego desaparecen de toda la partida', () => {
   for (let i = 0; i < 6; i++) { e.listo = true; e.sobres = 1; M.abrirSobre(m, e); M.jugarJornada(m); }
   assert.ok(todos().concat(e.porVer).every(b => D.especie(b.especie).propia));
   assert.ok(M.once(M.nuevoMundo(71).equipos[0]).every(x => D.especie(x.b.especie).propia));
+  D.propias([]);
+  D.ajustes({});
+});
+
+test('megaevoluciones del archivo: solo quien la tiene, y solo durante el partido', () => {
+  const J = require('../src/main/assets/juego.js');
+  const { filas, errores } = I.leer(fs.readFileSync(__dirname + '/../ejemplo-criaturas.csv', 'utf8'), M.TIPOS);
+  assert.deepStrictEqual(errores, []);
+  const r = I.aplicar(filas, [], {}, D.especies, { mega: 'data:mega' });
+  D.propias(r.propias);
+  D.ajustes(r.ajustes);
+  const [rayito, rayazo] = r.propias;
+  assert.deepStrictEqual(D.especie(rayazo.id).mega, { nombre: 'Mega Rayazo', tipo: 'rayo', tipo2: 'dragon', img: 'data:mega' });
+  assert.strictEqual(D.especie(rayito.id).mega, null);
+  const m = M.nuevoMundo(80);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ficharPropias(m, e, [rayito.id, rayazo.id]);
+  e.titulares[1] = e.plantilla.find(b => b.especie === rayito.id).id;
+  e.titulares[2] = e.plantilla.find(b => b.especie === rayazo.id).id;
+  const s = J.crear(m, e.id, (e.id + 1) % 10);
+  const de = id => s.jugadores.find(p => !p.lado && p.bicho.especie === id);
+  assert.ok(!s.poder(de(rayito.id).n, 'mega'));
+  const p = de(rayazo.id), original = p.bicho;
+  assert.ok(s.poder(p.n, 'mega'));
+  assert.deepStrictEqual([p.bicho.nombre, p.bicho.tipo2, p.bicho.imgMega, p.bicho.id], ['Mega Rayazo', 'dragon', 'data:mega', original.id]);
+  assert.strictEqual(original.nombre, 'Rayazo');
   D.propias([]);
   D.ajustes({});
 });

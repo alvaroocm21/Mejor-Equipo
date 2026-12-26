@@ -22,7 +22,7 @@
     const canvas = $('canvas'), g = canvas.getContext('2d'), mini = $('.mini'), gm = mini.getContext('2d');
     $('.azul b').textContent = equipos[0].nombre; $('.roja b').textContent = equipos[1].nombre;
     const fotos = {};
-    const foto = b => fotos[b.id] || (fotos[b.id] = Object.assign(new Image(), { src: A.criatura(b) }));
+    const foto = b => { const k = b.id + (b.imgMega || ''); return fotos[k] || (fotos[k] = Object.assign(new Image(), { src: A.criatura(b) })); };
     const est = { id: 0, pausa: true, menu: false, gesto: null, hoja: null, portador: null, todo: false };
     actual = est;
     let antes = null;
@@ -119,9 +119,10 @@
       return '<h2>¿Quién entra?</h2><div class="lista">' + e.plantilla.filter(b => !dentro.has(b.id)).map(b => `<button data-entra="${sel}:${b.id}">${esc(b.nombre)} <small>${b.puesto} ${b.media}</small></button>`).join('') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
     }
 
+    const nombrePoder = k => k === 'mega' && M.hayMegas() ? 'Megaevolución' : J.PODERES[k].nombre;
     function listaPoderes(cual) {
-      if (!cual) return '<h2>Poderes · uno de cada por partido</h2>' + Object.entries(J.PODERES).map(([k, x]) => `<button class="ancho" data-poder="${k}" ${s.poderes[k] ? '' : 'disabled'}>${x.nombre}<br><small>${x.efecto}</small></button>`).join('') + '<button class="ancho" data-op2="menu">Atrás</button>';
-      return `<h2>${J.PODERES[cual].nombre}: ¿a quién?</h2><div class="lista">` + s.jugadores.filter(p => !p.lado && !p.mega && !p.gigante && !p.cristal).map(p => `<button data-usar="${p.n}:${cual}">${esc(p.bicho.nombre)} <small>${p.puesto} ${p.bicho.media}</small></button>`).join('') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
+      if (!cual) return '<h2>Poderes · uno de cada por partido</h2>' + Object.entries(J.PODERES).map(([k, x]) => `<button class="ancho" data-poder="${k}" ${s.poderes[k] ? '' : 'disabled'}>${nombrePoder(k)}<br><small>${x.efecto}</small></button>`).join('') + '<button class="ancho" data-op2="menu">Atrás</button>';
+      return `<h2>${nombrePoder(cual)}: ¿a quién?</h2><div class="lista">` + s.jugadores.filter(p => !p.lado && s.puede(p, cual)).map(p => `<button data-usar="${p.n}:${cual}">${esc(p.bicho.nombre)} <small>${p.puesto} ${p.bicho.media}${cual === 'mega' && M.megaDe(p.bicho) ? ' → ' + esc(M.megaDe(p.bicho).nombre) : ''}</small></button>`).join('') + (s.jugadores.some(p => !p.lado && s.puede(p, cual)) ? '' : '<p>Nadie en el campo puede.</p>') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
     }
 
     function hoja(clave, html) {
@@ -156,7 +157,7 @@
       if (!b) return;
       if (b.dataset.op) { s.elegir(b.dataset.op); return; }
       if (b.dataset.poder) { est.hoja = null; hoja('quien', listaPoderes(b.dataset.poder)); return; }
-      if (b.dataset.usar) { const [n, cual] = b.dataset.usar.split(':'); s.poder(Number(n), cual); est.menu = false; est.hoja = null; return; }
+      if (b.dataset.usar) { const [n, cual] = b.dataset.usar.split(':'); s.poder(Number(n), cual); est.portador = null; est.menu = false; est.hoja = null; return; }
       if (b.dataset.sale) { est.hoja = null; hoja('entra', listaCambios(Number(b.dataset.sale))); return; }
       if (b.dataset.entra) { const [n, id] = b.dataset.entra.split(':').map(Number); s.cambiar(n, id); est.menu = false; est.hoja = null; return; }
       switch (b.dataset.op2) {

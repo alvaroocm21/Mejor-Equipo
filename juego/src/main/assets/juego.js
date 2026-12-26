@@ -273,22 +273,30 @@
       const p = jugadores[n], b = mundo.equipos[miId].plantilla.find(x => x.id === idBicho);
       if (!p || p.lado || !b || s.cambios < 1 || jugadores.some(q => !q.lado && q.bicho.id === idBicho)) return false;
       ficha(p, b); s.cambios--;
+      p.mega = p.gigante = p.cristal = false;
       decir(`Entra ${b.nombre}`);
       return true;
     }
 
     /* Poderes especiales: uno de cada por partido. */
     function potenciar(p, poder) {
-      if (poder === 'mega') { p.atq *= 1.2; p.def *= 1.2; p.vel *= 1.12; p.mega = true; }
+      if (poder === 'mega') {
+        p.atq *= 1.2; p.def *= 1.2; p.vel *= 1.12; p.mega = true;
+        const forma = M.megaDe(p.bicho);          // cambia solo en este partido: la plantilla no se toca
+        if (forma) p.bicho = Object.assign({}, p.bicho, { nombre: forma.nombre, tipo: forma.tipo, tipo2: forma.tipo2, imgMega: forma.img });
+      }
       else if (poder === 'gigante') { p.atq *= 1.4; p.def *= 1.4; p.vel *= 0.92; p.gigante = true; }
       else { p.pe = 100; p.cristal = true; }
     }
+    /* Si hay megaevoluciones definidas, solo las criaturas que la tienen pueden usarla. */
+    const puede = (p, cual) => !p.mega && !p.gigante && !p.cristal && (cual !== 'mega' || !M.hayMegas() || !!M.megaDe(p.bicho));
     function poder(n, cual) {
       const p = jugadores[n];
-      if (!p || p.lado || !s.poderes[cual] || p.mega || p.gigante || p.cristal) return false;
+      if (!p || p.lado || !s.poderes[cual] || !puede(p, cual)) return false;
       s.poderes[cual]--;
+      const antes = p.bicho.nombre;
       potenciar(p, cual);
-      decir(`¡${PODERES[cual].nombre}! ${p.bicho.nombre}`, 1.8);
+      decir(cual === 'mega' && p.bicho.nombre !== antes ? `¡${antes} megaevoluciona en ${p.bicho.nombre}!` : `¡${PODERES[cual].nombre}! ${p.bicho.nombre}`, 1.8);
       return true;
     }
 
@@ -347,7 +355,8 @@
       if (s.parte === 1 && s.tiempo >= DURACION / 2 && !tirando) {
         s.parte = 2; s.estado = 'descanso'; s.texto = 'Descanso';
         if (!auto) {                                     // el capitán rival vuelve en megaforma
-          const jefe = jugadores.find(q => q.lado && q.bicho.id === capitanes[1]);
+          const rivales = jugadores.filter(q => q.lado && puede(q, 'mega'));
+          const jefe = rivales.find(q => q.bicho.id === capitanes[1]) || rivales[0];
           if (jefe) potenciar(jefe, 'mega');
         }
         jugadores.forEach(p => { const x = M.objetoDe(p.bicho).descanso || 1; p.pe = Math.min(100, p.pe + 40 * x); p.fis = Math.min(100, p.fis + 10 * x); });
@@ -451,7 +460,7 @@
     const seguirTrasDescanso = () => { if (s.estado === 'descanso') { s.texto = ''; saque(1); } };
 
     saque(0);
-    return Object.assign(s, { actualizar, pasar, disparar, detenerBarra, elegir, correr, presionar, cambiar, poder, minuto, distanciaTiro,
+    return Object.assign(s, { actualizar, pasar, disparar, detenerBarra, elegir, correr, presionar, cambiar, poder, puede, minuto, distanciaTiro,
       seguirTrasDescanso, capitanes, tieneFirma });
   }
 

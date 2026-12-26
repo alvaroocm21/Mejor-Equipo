@@ -3,7 +3,7 @@
   'use strict';
   const llano = t => String(t || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const COLUMNAS = { nombre: 'nombre', tipo: 'tipo', puesto: 'puesto', posicion: 'puesto', minima: 'min', min: 'min', maxima: 'max', max: 'max',
-    precio: 'precio', evoluciona_a: 'a', 'evoluciona a': 'a', evolucion: 'a', imagen: 'imagen' };
+    precio: 'precio', evoluciona_a: 'a', 'evoluciona a': 'a', evolucion: 'a', imagen: 'imagen', mega: 'mega', mega_tipo: 'mtipo', 'mega tipo': 'mtipo', mega_imagen: 'mimagen', 'mega imagen': 'mimagen' };
   const PUESTOS = { por: 'POR', portero: 'POR', def: 'DEF', defensa: 'DEF', med: 'MED', mediocentro: 'MED', del: 'DEL', delantero: 'DEL' };
   const PUESTO = ['POR', 'DEF', 'MED', 'DEL'];       // se reparte al azar: todos valen para todo
   const clave = archivo => llano(String(archivo).replace(/\.[a-z0-9]+$/i, ''));
@@ -37,10 +37,19 @@
       cabecera.forEach((c, j) => { if (c && f[j]) x[c] = f[j]; });
       if (!x.nombre) return mal('falta el nombre.');
       x.nombre = x.nombre.slice(0, 16);
+      const dos = texto => {                       // «Planta/Veneno» → dos tipos
+        const t = texto.split('/').map(n => porNombre.get(llano(n)));
+        return t.some(k => !k) || t.length > 2 ? null : [t[0], t[1] && t[1] !== t[0] ? t[1] : ''];
+      };
       if (x.tipo) {
-        const t = x.tipo.split('/').map(n => porNombre.get(llano(n)));
-        if (t.some(k => !k) || t.length > 2) return mal(`el tipo «${x.tipo}» no existe.`);
-        x.tipo = t[0]; x.tipo2 = t[1] && t[1] !== t[0] ? t[1] : '';
+        const t = dos(x.tipo);
+        if (!t) return mal(`el tipo «${x.tipo}» no existe.`);
+        [x.tipo, x.tipo2] = t;
+      }
+      if (x.mtipo) {
+        const t = dos(x.mtipo);
+        if (!t) return mal(`el tipo «${x.mtipo}» no existe.`);
+        [x.mtipo, x.mtipo2] = t;
       }
       if (x.puesto) { const p = PUESTOS[llano(x.puesto)]; if (!p) return mal(`la posición «${x.puesto}» no existe (POR, DEF, MED o DEL).`); x.puesto = p; }
       if (x.min || x.max) {
@@ -98,6 +107,12 @@
         if (x.tipo) { a.tipo = x.tipo; a.tipo2 = x.tipo2 || null; }
         const img = dibujo(x, x.nombre);
         if (img) a.img = img;
+      }
+      if (x.mega || x.mtipo || x.mimagen) {
+        const antes = a.mega || {}, nombre = (x.mega || antes.nombre || 'Mega ' + x.nombre).slice(0, 20);
+        const img = x.mimagen ? dibujo({ imagen: x.mimagen }, nombre) : imagenes[clave(nombre)];
+        if (imagenes[clave(nombre)]) usadas.add(clave(nombre));
+        a.mega = { nombre, tipo: x.mtipo || antes.tipo || '', tipo2: x.mtipo ? x.mtipo2 : antes.tipo2 || '', img: img || antes.img || '' };
       }
       if (x.min) { a.min = x.min; a.max = x.max; }
       if (x.precio !== undefined) a.precio = x.precio;

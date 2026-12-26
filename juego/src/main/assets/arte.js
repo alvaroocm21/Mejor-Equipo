@@ -12,6 +12,7 @@
   const CONTRASTE = { fuego: '#ffd04a', hoja: '#f28fc0', agua: '#9be8ff', rayo: '#3b3b58', viento: '#ffffff', roca: '#6fbf73', hielo: '#ffffff', tierra: '#5a3d1e', metal: '#e8b923', veneno: '#7fe06a', insecto: '#e8603c', fuerza: '#ffd08a', mente: '#7fc7f0', espectro: '#c9f07f', sombra: '#d9283f', dragon: '#ffcb3d', luz: '#ffffff', sonido: '#3b8ee0' };
   function criatura(b, sombraSola) {
     const esp = window.Dex.especie(b.especie);
+    if (b.imgMega) return b.imgMega;
     if (esp.img) return esp.img;
     if (esp.tux) return 'tux/' + esp.tux + '.png';
     const clave = esp.id + (b.variocolor ? 's' : '') + (sombraSola ? 'x' : '');

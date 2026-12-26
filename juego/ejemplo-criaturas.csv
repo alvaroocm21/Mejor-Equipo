@@ -1,6 +1,6 @@
-﻿nombre;tipo;evoluciona_a;imagen
-Rayito;Eléctrico;Rayazo;rayito.png
-Rayazo;Eléctrico;;rayazo.png
-Murallón;Roca;;
-Brisa;Volador;;
-Trébol;Planta;;
+﻿nombre;tipo;imagen;mega;mega_tipo;mega_imagen
+Rayito;Eléctrico;rayito.png;;;
+Rayazo;Eléctrico/Volador;rayazo.png;Mega Rayazo;Eléctrico/Dragón;mega.png
+Murallón;Roca;;Mega Murallón;Roca/Acero;
+Brisa;Volador;;;;
+Trébol;Planta;;;;
