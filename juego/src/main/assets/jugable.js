@@ -214,7 +214,10 @@
         const salto = p.parado ? 0 : Math.abs(Math.sin(t / 130 + p.n)) * (s.estado === 'juego' ? 1.2 : 0);
         g.globalAlpha = p.parado ? 0.5 : 1;
         const lado = window.Dex.especie(p.bicho.especie).tux ? 24 : 18;
-        g.drawImage(foto(p.bicho), p.x - lado / 2, p.y + 6 - lado - salto, lado, lado);
+        const dibujo = foto(p.bicho);
+        g.imageSmoothingEnabled = dibujo.src.startsWith('https:');
+        g.drawImage(dibujo, p.x - lado / 2, p.y + 6 - lado - salto, lado, lado);
+        g.imageSmoothingEnabled = false;
         g.globalAlpha = 1;
         if (p.por) { g.fillStyle = '#ffd04a'; g.fillRect(p.x - 5, p.y + 8, 10, 1.6); }
         if (p === s.dueno) {

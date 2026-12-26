@@ -37,7 +37,7 @@
       cabecera.forEach((c, j) => { if (c && f[j]) x[c] = f[j]; });
       if (!x.nombre) return mal('falta el nombre.');
       x.nombre = x.nombre.slice(0, 16);
-      if (x.tipo) { const t = porNombre.get(llano(x.tipo)); if (!t) return mal(`el tipo «${x.tipo}» no existe.`); x.tipo = t; }
+      if (x.tipo) { const t = porNombre.get(llano(x.tipo.split('/')[0])); if (!t) return mal(`el tipo «${x.tipo}» no existe.`); x.tipo = t; }
       if (x.puesto) { const p = PUESTOS[llano(x.puesto)]; if (!p) return mal(`la posición «${x.puesto}» no existe (POR, DEF, MED o DEL).`); x.puesto = p; }
       if (x.min || x.max) {
         const min = Math.round(Number(x.min || x.max)), max = Math.round(Number(x.max || x.min));
@@ -102,7 +102,7 @@
     });
     // Las evoluciones, al final: pueden apuntar a una criatura de más abajo.
     filas.filter(x => x.a).forEach(x => {
-      const n = id(x.nombre), destino = id(x.a);
+      const n = id(x.nombre), destino = x.a.split(/[,\/|]/).map(id).find(d => d) || 0;
       if (!n) return;
       if (!destino || destino === n) { avisos.push(`${x.nombre}: no encuentro a «${x.a}» para evolucionar.`); return; }
       ajustes[n] = Object.assign({}, ajustes[n], { a: destino });

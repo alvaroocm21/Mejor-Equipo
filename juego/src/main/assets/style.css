@@ -187,5 +187,6 @@ img.escudo-propio { image-rendering: auto; object-fit: contain; vertical-align: 
 .informe { margin-top: 6px; font-size: 12px; }
 /* dibujos de Tuxemon */
 img[src^="tux/"] { image-rendering: pixelated; }
+img[src^="https:"] { image-rendering: auto; }
 img.sombra[src^="tux/"] { filter: brightness(0) opacity(.6); }
 .carta .vario ~ .foto img[src^="tux/"] { filter: hue-rotate(140deg); }

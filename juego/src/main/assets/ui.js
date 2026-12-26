@@ -14,6 +14,7 @@
   let ajustes = {};
   try { ajustes = JSON.parse(localStorage.getItem(AJUSTES)) || {}; } catch (e) { /* dañados */ }
   window.Dex.ajustes(ajustes);
+  let busca = '';                       // buscador de «Mis criaturas»
   let informe = null;                   // resultado de la última carga de archivos
   let ajustando = null;                 // especie elegida en el editor
   let mundo = cargar();
@@ -191,7 +192,7 @@
 
   const capitanDe = e => (e.plantilla.find(b => b.id === e.capitan) || mejorDe(e)).id;
   const eur = n => n.toLocaleString('es-ES') + ' €';
-  const foto = (b, lado, sombra) => `<img alt="" class="${sombra ? 'sombra' : ''}" width="${lado}" height="${lado}" src="${A.criatura(b, sombra)}">`;
+  const foto = (b, lado, sombra) => `<img alt="" loading="lazy" class="${sombra ? 'sombra' : ''}" width="${lado}" height="${lado}" src="${A.criatura(b, sombra)}">`;
   const comoBicho = esp => ({ especie: esp.id });
   const pestanas = lista => `<div class="pestanas">${lista.map(([k, t]) => boton(t, 'sub', k, (sub || lista[0][0]) === k ? 'amarillo' : '')).join('')}</div>`;
   const lista = l => l.map(k => M.TIPOS[k].nombre).join(', ') || 'ninguno';
@@ -366,6 +367,7 @@
     // Solo puede evolucionar a otra que no tenga ya una anterior ni lleve de vuelta a esta.
     const vuelve = id => { for (let y = propias.find(p => p.id === id); y; y = propias.find(p => p.id === y.a)) if (y.id === x.id) return true; return false; };
     const destinos = propias.filter(p => !p.oculta && p.id !== x.id && !(x.id && vuelve(p.id)) && !propias.some(q => q.a === p.id && q.id !== x.id));
+    const mias = propias.filter(p => !p.oculta), halladas = mias.filter(p => p.nombre.toLowerCase().includes(busca.toLowerCase()));
     return titulo('album', 'Editor') + mascota('Crea tus propias criaturas y fija la valoración y el precio de cualquiera.') + panelImportar() + panelAjuste() +
       `<div class="panel"><h2>${x.id ? 'Cambiar criatura' : 'Nueva criatura'}</h2>` +
       `<label>Nombre</label><input data-e="nombre" maxlength="16" value="${esc(x.nombre)}" placeholder="Nombre">` +
@@ -378,10 +380,12 @@
       `<input id="enlace" type="url" placeholder="…o pega un enlace https://">` +
       (vista ? `<div style="text-align:center"><img alt="" width="96" height="96" src="${vista}"></div>` : '') +
       boton('Guardar', 'guardarCriatura', '', 'verde ancho') + (x.id ? boton('Cancelar', 'nuevaCriatura', '', 'ancho') : '') + '</div>' +
-      `<div class="panel"><h2>Mis criaturas</h2>${propias.filter(p => !p.oculta).map(p =>
+      `<div class="panel"><h2>Mis criaturas${mias.length ? ` (${mias.length})` : ''}</h2>` +
+      (mias.length > 40 || busca ? `<input id="busca" placeholder="Buscar por nombre" value="${esc(busca)}">` : '') + `${halladas.slice(0, 40).map(p =>
         `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${M.TIPOS[D.especie(p.id).tipo].nombre} · ${rango(p)}</div></div>` +
         (yo === null ? '' : boton('Fichar', 'ficharPropia', p.id, 'amarillo')) + boton('✎', 'editarCriatura', p.id) +
-        boton(confirmando === 'retirar' + p.id ? '¿Seguro?' : '✕', 'retirar', p.id, 'rojo') + '</div>').join('') || '<div class="suave">Todavía no has creado ninguna.</div>'}</div>`;
+        boton(confirmando === 'retirar' + p.id ? '¿Seguro?' : '✕', 'retirar', p.id, 'rojo') + '</div>').join('') || `<div class="suave">${busca ? 'Ninguna se llama así.' : 'Todavía no has creado ninguna.'}</div>`}` +
+      (halladas.length > 40 ? `<div class="suave">Se ven 40 de ${halladas.length}: usa el buscador.</div>` : '') + '</div>';
   }
 
   function panelImportar() {
@@ -467,7 +471,7 @@
       if (p) Object.assign(b, { tipo: p.tipo, nombre: b.apodo || p.nombre });
     }));
     guardar();
-    for (const url of [...new Set(filas.map(x => x.imagen).filter(x => /^https:/i.test(x || '')))]) {
+    for (const url of [...new Set(filas.map(x => x.imagen).filter(x => /^https:/i.test(x || '')))].slice(0, 3)) {
       if (!await carga(url)) r.avisos.push(`No se abre el enlace ${url}`);
     }
     informe = [`${r.tocadas.length} criatura(s) cargadas, ${r.nuevas} nuevas.`].concat(mal, r.avisos).slice(0, 30);
@@ -658,6 +662,7 @@
   }
 
   const NOTAS = [
+    ['31.0', 'Se pueden cargar archivos con cientos de criaturas y tipos dobles.'],
     ['30.0', 'La imagen de una criatura puede ser un enlace.'],
     ['29.0', 'El archivo de criaturas es más corto: nombre, tipo, evolución e imagen.'],
     ['28.0', 'Todos pueden jugar en cualquier posición y puedes poner la imagen a cualquier criatura.'],
@@ -984,7 +989,7 @@
       case 'dejarSobre': apertura = null; cerrarModal(); pintar(); return;
       case 'crear': {
         const casilla = document.getElementById('conPropias');
-        const mias = casilla && casilla.checked ? propias.filter(p => !p.oculta).sort((a, b) => b.base - a.base).map(p => p.id) : [];
+        const mias = casilla && casilla.checked ? propias.filter(p => !p.oculta).sort(() => Math.random() - 0.5).sort((a, b) => b.base - a.base).map(p => p.id) : [];
         // Sin cuentas todavía, la liga se rehace para que los rivales también las usen.
         if (mias.length && !mundo.equipos.some(q => q.humano)) mundo = M.nuevoMundo(Date.now() | 0);
         const r = M.crearPerfil(mundo, valorDe('nombre'), valorDe('color'), valorDe('pin'));
@@ -1084,6 +1089,7 @@
     if (ev.target.dataset.e === 'img' && ev.target.files[0]) { leerDibujo(ev.target.files[0]); return; }
     const t = ev.target;
     if (t.id === 'especie') { ajustando = Number(t.value); pintar(); return; }
+    if (t.id === 'busca') { busca = t.value.trim(); pintar(); return; }
     const e = yo === null ? null : mundo.equipos[yo];
     if (!e) return;
     if (t.id === 'tactica') e.tactica = t.value;

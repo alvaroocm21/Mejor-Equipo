@@ -51,3 +51,11 @@ test('la imagen puede ser un enlace https, y se rechaza lo que no lo sea', () =>
   assert.strictEqual(D.imagenValida('https://a.com/x.png" onerror="alert(1)'), '');
   assert.strictEqual(D.imagenValida('javascript:alert(1)'), '');
 });
+
+test('tipos dobles y varias evoluciones: se usa la primera', () => {
+  const { filas, errores } = I.leer('nombre;tipo;evoluciona_a\nAaa;Planta/Veneno;Nada,Bbb\nBbb;Agua;', M.TIPOS);
+  assert.deepStrictEqual(errores, []);
+  const r = I.aplicar(filas, [], {}, D.especies, {});
+  assert.strictEqual(r.propias[0].tipo, 'hoja');
+  assert.strictEqual(r.ajustes[r.propias[0].id].a, r.propias[1].id);
+});
