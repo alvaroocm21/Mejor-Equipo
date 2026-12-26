@@ -1,0 +1,6 @@
+﻿nombre;tipo;puesto;minima;maxima;precio;evoluciona_a;imagen
+Rayito;Eléctrico;DEL;80;88;5000;Rayazo;rayito.png
+Rayazo;Eléctrico;DEL;89;95;9000;;rayazo.png
+Murallón;Roca;POR;70;78;;;
+Brisa;Volador;MED;65;72;;;
+Trébol;Planta;DEF;60;68;;;

@@ -14,6 +14,7 @@
   let ajustes = {};
   try { ajustes = JSON.parse(localStorage.getItem(AJUSTES)) || {}; } catch (e) { /* dañados */ }
   window.Dex.ajustes(ajustes);
+  let informe = null;                   // resultado de la última carga de archivos
   let ajustando = null;                 // especie elegida en el editor
   let mundo = cargar();
   let yo = null;          // id del equipo con la sesión abierta
@@ -26,7 +27,7 @@
   let enJuego = null;     // partido que se está jugando a mano
   let sub = '';           // pestaña o filtro dentro de un apartado
   let entrenoId = null, entrenoStat = 'atq', barraEntreno = null;
-  const E = window.Eventos, D = window.Dex, H = window.Historias, C = window.Copas, N = window.Mini;
+  const I = window.Importar, E = window.Eventos, D = window.Dex, H = window.Historias, C = window.Copas, N = window.Mini;
   let porRestaurar = null;              // copia leída, pendiente de confirmar
   let pestana = 'partidos';             // pestaña del calendario
 
@@ -365,7 +366,7 @@
     // Solo puede evolucionar a otra que no tenga ya una anterior ni lleve de vuelta a esta.
     const vuelve = id => { for (let y = propias.find(p => p.id === id); y; y = propias.find(p => p.id === y.a)) if (y.id === x.id) return true; return false; };
     const destinos = propias.filter(p => !p.oculta && p.id !== x.id && !(x.id && vuelve(p.id)) && !propias.some(q => q.a === p.id && q.id !== x.id));
-    return titulo('album', 'Editor') + mascota('Crea tus propias criaturas y fija la valoración y el precio de cualquiera.') + panelAjuste() +
+    return titulo('album', 'Editor') + mascota('Crea tus propias criaturas y fija la valoración y el precio de cualquiera.') + panelImportar() + panelAjuste() +
       `<div class="panel"><h2>${x.id ? 'Cambiar criatura' : 'Nueva criatura'}</h2>` +
       `<label>Nombre</label><input data-e="nombre" maxlength="16" value="${esc(x.nombre)}" placeholder="Nombre">` +
       `<label>Tipo</label><select data-e="tipo">${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), x.tipo)}</select>` +
@@ -380,6 +381,74 @@
         `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${M.TIPOS[D.especie(p.id).tipo].nombre} · ${p.puesto} · ${rango(p)}</div></div>` +
         (yo === null ? '' : boton('Fichar', 'ficharPropia', p.id, 'amarillo')) + boton('✎', 'editarCriatura', p.id) +
         boton(confirmando === 'retirar' + p.id ? '¿Seguro?' : '✕', 'retirar', p.id, 'rojo') + '</div>').join('') || '<div class="suave">Todavía no has creado ninguna.</div>'}</div>`;
+  }
+
+  function panelImportar() {
+    return `<div class="panel"><h2>Cargar desde archivos</h2><div class="suave">Elige a la vez la tabla (.csv) y las imágenes (mantén pulsado para marcar varias). Columnas:</div>` +
+      `<pre class="formato">nombre;tipo;puesto;minima;maxima;precio;evoluciona_a;imagen\nRayito;Eléctrico;DEL;80;88;5000;Rayazo;rayito.png\nRayazo;Eléctrico;DEL;89;95;;;</pre>` +
+      `<div class="suave">Obligatorias: nombre, y tipo si es nueva. Sin columna «imagen» se busca una que se llame como la criatura.</div>` +
+      `<input id="importar" type="file" multiple>` +
+      (informe ? `<div class="informe">${informe.map(esc).join('<br>')}</div>` : '') + '</div>';
+  }
+
+  const leerImagen = archivo => new Promise(listo => {
+    const url = URL.createObjectURL(archivo), img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const k = Math.min(64 / img.width, 64 / img.height);
+      c.getContext('2d').drawImage(img, (64 - img.width * k) / 2, 64 - img.height * k, img.width * k, img.height * k);
+      URL.revokeObjectURL(url);
+      listo(c.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); listo(''); };
+    img.src = url;
+  });
+
+  /* Excel suele guardar el CSV en Windows-1252: si UTF-8 falla, se prueba con ese. */
+  const leerTexto = async archivo => {
+    const bytes = await new Response(archivo).arrayBuffer();
+    const t = new TextDecoder('utf-8').decode(bytes);
+    return t.includes('\ufffd') ? new TextDecoder('windows-1252').decode(bytes) : t;
+  };
+
+  async function importar(archivos) {
+    const esImagen = f => /^image\//.test(f.type) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name);
+    const tablas = archivos.filter(f => !esImagen(f)), imagenes = {}, mal = [];
+    for (const f of archivos.filter(esImagen)) {
+      const d = await leerImagen(f);
+      if (d) imagenes[I.clave(f.name)] = d; else mal.push(`No se puede leer la imagen «${f.name}».`);
+    }
+    let filas = [];
+    for (const f of tablas) {
+      const r = I.leer(await leerTexto(f), M.TIPOS);
+      filas = filas.concat(r.filas);
+      mal.push(...r.errores);
+    }
+    const tipos = new Map(D.especies.map(x => [x.id, x.tipo]));
+    const r = I.aplicar(filas, propias, ajustes, D.especies, imagenes);
+    const antes = propias;
+    propias = r.propias;
+    try {
+      guardarPropias();
+      localStorage.setItem(AJUSTES, JSON.stringify(r.ajustes));
+    } catch (e) {
+      propias = antes; D.propias(propias);
+      informe = ['No queda sitio en el móvil: carga menos imágenes a la vez.'];
+      pintar();
+      return;
+    }
+    ajustes = r.ajustes;
+    D.ajustes(ajustes);
+    r.tocadas.forEach(id => M.aplicarAjuste(mundo, id, tipos.get(id)));
+    mundo.equipos.forEach(q => q.plantilla.concat(q.cantera || []).concat(mundo.mercado).forEach(b => {
+      const p = r.tocadas.includes(b.especie) && propias.find(x => x.id === b.especie);
+      if (p) Object.assign(b, { tipo: p.tipo, nombre: b.apodo || p.nombre });
+    }));
+    guardar();
+    informe = [`${r.tocadas.length} criatura(s) cargadas, ${r.nuevas} nuevas.`].concat(mal, r.avisos).slice(0, 30);
+    borrador = null;
+    pintar();
   }
 
   function panelAjuste() {
@@ -563,6 +632,7 @@
   }
 
   const NOTAS = [
+    ['27.0', 'Carga tus criaturas desde una tabla CSV y sus imágenes.'],
     ['26.0', 'Crea tus criaturas con su tipo y rango antes de crear el equipo, y cambia el tipo de cualquiera.'],
     ['25.0', 'Los objetos cambian de nombre; lo que ya tenías se conserva.'],
     ['24.0', 'Muchos objetos nuevos en la tienda, con una gema para cada tipo.'],
@@ -885,7 +955,7 @@
       case 'dejarSobre': apertura = null; cerrarModal(); pintar(); return;
       case 'crear': {
         const casilla = document.getElementById('conPropias');
-        const mias = casilla && casilla.checked ? propias.filter(p => !p.oculta).map(p => p.id) : [];
+        const mias = casilla && casilla.checked ? propias.filter(p => !p.oculta).sort((a, b) => b.base - a.base).map(p => p.id) : [];
         // Sin cuentas todavía, la liga se rehace para que los rivales también las usen.
         if (mias.length && !mundo.equipos.some(q => q.humano)) mundo = M.nuevoMundo(Date.now() | 0);
         const r = M.crearPerfil(mundo, valorDe('nombre'), valorDe('color'), valorDe('pin'));
@@ -978,6 +1048,7 @@
       return;
     }
     if (ev.target.id === 'escudo' && ev.target.files[0] && yo !== null) { leerEscudo(ev.target.files[0], mundo.equipos[yo]); return; }
+    if (ev.target.id === 'importar' && ev.target.files.length) { importar([...ev.target.files]); return; }
     if (ev.target.dataset.e === 'img' && ev.target.files[0]) { leerDibujo(ev.target.files[0]); return; }
     const t = ev.target;
     if (t.id === 'especie') { ajustando = Number(t.value); pintar(); return; }

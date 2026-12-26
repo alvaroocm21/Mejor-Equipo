@@ -51,6 +51,10 @@ Eventos especiales con premio y Clásico contra un rival a elegir (`eventos.js`)
 
 De -5 a +5 según resultados, goles, minutos, cansancio y entreno; se suma a la media y se reinicia cada temporada.
 
+## Cargar criaturas desde archivos
+
+En «Mis criaturas» se eligen a la vez un CSV y las imágenes. Cabecera: `nombre;tipo;puesto;minima;maxima;precio;evoluciona_a;imagen` (ver `ejemplo-criaturas.csv`).
+
 ## Editor
 
 Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.

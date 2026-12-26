@@ -97,7 +97,12 @@ public class MainActivity extends Activity {
             if (app.pendiente != null) app.pendiente.onReceiveValue(null);
             app.pendiente = respuesta;
             try {
-                app.startActivityForResult(params.createIntent(), ELEGIR_ARCHIVO);
+                Intent i = params.createIntent();
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                }
+                app.startActivityForResult(i, ELEGIR_ARCHIVO);
             } catch (android.content.ActivityNotFoundException e) {
                 app.pendiente = null;
                 return false;
@@ -114,7 +119,13 @@ public class MainActivity extends Activity {
             return;
         }
         if (codigo != ELEGIR_ARCHIVO || pendiente == null) return;
-        pendiente.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultado, datos));
+        Uri[] elegidos = WebChromeClient.FileChooserParams.parseResult(resultado, datos);
+        // Al marcar varios archivos llegan en el ClipData, que parseResult no siempre mira.
+        if (resultado == RESULT_OK && datos != null && datos.getClipData() != null) {
+            elegidos = new Uri[datos.getClipData().getItemCount()];
+            for (int n = 0; n < elegidos.length; n++) elegidos[n] = datos.getClipData().getItemAt(n).getUri();
+        }
+        pendiente.onReceiveValue(elegidos);
         pendiente = null;
     }
 

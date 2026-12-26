@@ -140,6 +140,12 @@
   /* Mete en la plantilla las criaturas del usuario; si no caben, salen las más flojas que no sean suyas. */
   function ficharPropias(m, e, ids) {
     let n = 0;
+    if (!ids.length) return n;
+    // Las copias que le hubieran tocado por azar se cambian por otras, para que cada una salga una vez.
+    const mias = D.especies.filter(x => x.propia && !x.oculta);
+    mias.forEach(x => { x.oculta = true; });
+    e.plantilla = e.plantilla.map(b => D.especie(b.especie).propia ? crearBicho(m, b.puesto, b.media) : b);
+    mias.forEach(x => { x.oculta = false; });
     ids.forEach(id => {
       const esp = D.especie(id);
       if (!esp) return;
