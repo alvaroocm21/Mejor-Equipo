@@ -385,7 +385,7 @@
 
   function panelImportar() {
     return `<div class="panel"><h2>Cargar desde archivos</h2><div class="suave">Elige a la vez la tabla (.csv) y las imágenes (mantén pulsado para marcar varias). Columnas:</div>` +
-      `<pre class="formato">nombre;tipo;minima;maxima;precio;evoluciona_a;imagen\nRayito;Eléctrico;80;88;5000;Rayazo;rayito.png\nRayazo;Eléctrico;89;95;;;</pre>` +
+      `<pre class="formato">nombre;tipo;evoluciona_a;imagen\nRayito;Eléctrico;Rayazo;rayito.png\nRayazo;Eléctrico;;</pre>` +
       `<div class="suave">Obligatorias: nombre, y tipo si es nueva. Sin columna «imagen» se busca una que se llame como la criatura.</div>` +
       `<input id="importar" type="file" multiple>` +
       (informe ? `<div class="informe">${informe.map(esc).join('<br>')}</div>` : '') + '</div>';
@@ -644,6 +644,7 @@
   }
 
   const NOTAS = [
+    ['29.0', 'El archivo de criaturas es más corto: nombre, tipo, evolución e imagen.'],
     ['28.0', 'Todos pueden jugar en cualquier posición y puedes poner la imagen a cualquier criatura.'],
     ['27.0', 'Carga tus criaturas desde una tabla CSV y sus imágenes.'],
     ['26.0', 'Crea tus criaturas con su tipo y rango antes de crear el equipo, y cambia el tipo de cualquiera.'],

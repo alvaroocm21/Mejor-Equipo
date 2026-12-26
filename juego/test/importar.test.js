@@ -11,9 +11,8 @@ test('importa el CSV de ejemplo, con imágenes y evolución', () => {
   const r = I.aplicar(filas, [], {}, D.especies, { rayito: 'data:x', murallon: 'data:y', sobra: 'data:z' });
   assert.strictEqual(r.nuevas, 5);
   const [a, b, c] = r.propias;
-  assert.deepStrictEqual([a.tipo, a.base, a.img, c.img], ['rayo', 84, 'data:x', 'data:y']);
+  assert.deepStrictEqual([a.tipo, a.base, a.img, c.img], ['rayo', 70, 'data:x', 'data:y']);
   assert.strictEqual(r.ajustes[a.id].a, b.id);
-  assert.strictEqual(r.ajustes[a.id].precio, 5000);
   assert.strictEqual(r.avisos.length, 2);                 // falta rayazo.png y sobra una imagen
   const otra = I.aplicar(filas, r.propias, r.ajustes, D.especies, {});
   assert.strictEqual(otra.nuevas, 0);

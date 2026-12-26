@@ -1,6 +1,6 @@
-﻿nombre;tipo;minima;maxima;precio;evoluciona_a;imagen
-Rayito;Eléctrico;80;88;5000;Rayazo;rayito.png
-Rayazo;Eléctrico;89;95;9000;;rayazo.png
-Murallón;Roca;70;78;;;
-Brisa;Volador;65;72;;;
-Trébol;Planta;60;68;;;
+﻿nombre;tipo;evoluciona_a;imagen
+Rayito;Eléctrico;Rayazo;rayito.png
+Rayazo;Eléctrico;;rayazo.png
+Murallón;Roca;;
+Brisa;Volador;;
+Trébol;Planta;;
