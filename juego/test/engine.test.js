@@ -58,6 +58,18 @@ test('fichar y vender mueven el dinero', () => {
   assert.ok(e.dinero < 100000);
 });
 
+test('sobre gratis cada 6 horas, sin acumularse', () => {
+  const m = M.nuevoMundo(13);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const hora = 3600000, n = e.sobres;
+  M.sobreGratis(e, hora);
+  M.sobreGratis(e, 6.9 * hora);
+  assert.strictEqual(e.sobres, n);
+  M.sobreGratis(e, 100 * hora);
+  M.sobreGratis(e, 100 * hora + 1);
+  assert.strictEqual(e.sobres, n + 1);
+});
+
 test('formaciones, química, sobres y partidas antiguas', () => {
   const m = M.nuevoMundo(6);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;

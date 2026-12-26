@@ -169,6 +169,7 @@ nav button { flex: 0 0 74px; position: relative; }
 .deslizable .carta { padding: 6px 7px 10px; border-width: 4px; }
 .deslizable .carta .cab { font-size: 32px; } .deslizable .carta .cab small { font-size: 17px; }
 .deslizable .carta .nom { font-size: 19px; } .deslizable .carta .precio { font-size: 15px; }
+.vacio-sobres { padding-top: 22vh; } .cuenta { font: 700 30px Pixel; margin: 8px 0 16px; }
 .aviso-sobre { color: var(--amarillo); font-weight: 800; }
 /* dibujos de Tuxemon */
 img[src^="tux/"] { image-rendering: pixelated; }

@@ -222,7 +222,7 @@
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
     const e = m.equipos.find(x => !x.humano && !x.extranjero);
     if (!e) return { error: 'No quedan plazas en la liga.' };
-    Object.assign(e, { porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
+    Object.assign(e, { gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
     prepararClub(m, e);
     carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
     return { equipo: e };
@@ -555,7 +555,13 @@
     panuelo: { nombre: 'Pañuelo veloz', efecto: '10 % más de velocidad', precio: 1200, stat: 2 },
     tentempie: { nombre: 'Tentempié', efecto: 'Gasta la mitad de energía', precio: 900 }
   };
-  const PRECIO_PIEDRA = 1500, PRECIO_SOBRE = 800;
+  const PRECIO_PIEDRA = 1500, PRECIO_SOBRE = 15000, ESPERA_GRATIS = 6 * 3600 * 1000;
+  /* Un sobre gratis cada 6 horas de reloj; no se acumulan. Devuelve lo que falta para el siguiente. */
+  function sobreGratis(e, ahora) {
+    if (!e.gratis || e.gratis - ahora > ESPERA_GRATIS) e.gratis = ahora + ESPERA_GRATIS;
+    else if (ahora >= e.gratis) { e.sobres++; e.gratis = ahora + ESPERA_GRATIS; }
+    return e.gratis - ahora;
+  }
   function comprar(m, e, clase, k) {
     const precio = clase === 'medicina' ? MEDICINAS[k][2] : clase === 'objeto' ? OBJETOS[k].precio : clase === 'piedra' ? PRECIO_PIEDRA : PRECIO_SOBRE;
     if (e.dinero < precio) return 'No te llega el dinero.';
@@ -857,7 +863,7 @@
     m.resultados = [];
   }
 
-  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,

@@ -25,7 +25,7 @@ Copa de la Liga y Copa de Campeones (con clubes extranjeros) entre jornadas, con
 
 ## Sobres
 
-Se abren carta a carta: deslizar a la izquierda ficha y a la derecha tritura por dinero.
+Se abren carta a carta: deslizar a la izquierda ficha y a la derecha tritura por dinero. Hay uno gratis cada 6 horas y comprar uno cuesta 15.000 €.
 
 ## Editor
 

@@ -66,6 +66,13 @@
   let apertura = null;                  // sesión de sobres: cuántos hay y cuántas cartas van
   const sobresDe = e => e.sobres + ((e.porVer || []).length ? 1 : 0);
 
+  function sinSobresModal(e) {
+    const falta = Math.ceil(M.sobreGratis(e, Date.now()) / 60000);
+    abrirModal(`<div class="vacio-sobres"><h1>No te quedan sobres</h1><p>Próximo sobre gratis en</p><div class="cuenta">${Math.floor(falta / 60)}h ${falta % 60}m</div>` +
+      `<div class="fila">${boton(`Comprar · ${eur(M.PRECIO_SOBRE)}`, 'comprarSobre', '', 'amarillo ancho', e.dinero < M.PRECIO_SOBRE)}${boton('Ir al menú', 'dejarSobre', '', 'ancho')}</div></div>`);
+    modal.className = 'gala sobre';
+  }
+
   function sobreModal(e, aviso) {
     e.porVer = e.porVer || [];
     if (!e.porVer.length && apertura.abiertos < apertura.sobres && e.sobres) { M.abrirSobre(mundo, e); apertura.abiertos++; guardar(); }
@@ -496,6 +503,7 @@
     P.parar();
     G.parar();
     const e = yo === null ? null : mundo.equipos[yo];
+    if (e) { M.sobreGratis(e, Date.now()); guardar(); }
     let h;
     if (pantalla === 'jugando') h = '';
     else if (pantalla === 'partido') h = vistaPartido();
@@ -657,9 +665,17 @@
       case 'poner': { const [i, quien] = d.split(':').map(Number); M.ponerTitular(e, i, quien); cerrarModal(); break; }
       case 'sobre': {
         const pendientes = (e.porVer || []).length;
-        if (!pendientes && !e.sobres) { error = 'No te quedan sobres.'; break; }
+        if (!pendientes && !e.sobres) { sinSobresModal(e); return; }
         // Las cartas que se dejaron sin decidir van primero.
         apertura = { sobres: e.sobres + (pendientes ? 1 : 0), abiertos: pendientes ? 1 : 0, total: pendientes + e.sobres * 3 };
+        sobreModal(e);
+        return;
+      }
+      case 'comprarSobre': {
+        error = M.comprar(mundo, e, 'sobre');
+        if (error) break;
+        guardar(); cerrarModal(); pintar();
+        apertura = { sobres: e.sobres, abiertos: 0, total: e.sobres * 3 };
         sobreModal(e);
         return;
       }
