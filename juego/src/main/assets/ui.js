@@ -325,7 +325,7 @@
         window.Gala.cuadro(mundo, c, e.id) + '</div>';
     }).join('') +
       `<div class="panel"><h2>Tu vitrina</h2>${(e.copas || []).map(t => `<div>🏆 ${t.nombre} · temporada ${t.temporada}</div>`).join('') || '<div class="suave">Todavía vacía.</div>'}</div>` +
-      ((mundo.premios || []).length ? `<div class="panel"><h2>Gala de premios</h2>${mundo.premios.map(p => `<div class="linea">T${p.temporada}: Balón Dorado ${esc(p.balon)} · Bota de Oro ${esc(p.bota)} (${p.goles})</div>`).join('')}</div>` : '');
+      ((mundo.premios || []).length ? `<div class="panel"><h2>Gala de premios</h2>${mundo.premios.map(p => `<div class="linea">T${p.temporada}: Balón de Oro ${esc(p.balon)} · Bota de Oro ${esc(p.bota)} (${p.goles})${p.nominados ? `<div class="suave">Nominados: ${p.nominados.map(x => esc(x.nombre)).join(', ')}</div>` : ''}</div>`).join('')}</div>` : '');
   }
 
   function premio(r, goles) {
@@ -689,6 +689,7 @@
   }
 
   const NOTAS = [
+    ['36.0', 'Gala del Balón de Oro al acabar la temporada, con cinco nominados.'],
     ['35.0', 'Química de 0 a 100 y tiros en dúo.'],
     ['34.0', 'La megaevolución se activa sola en todos los partidos.'],
     ['33.0', 'Megaevoluciones definidas desde el archivo.'],

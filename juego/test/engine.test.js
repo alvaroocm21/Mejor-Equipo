@@ -330,3 +330,15 @@ test('cualquiera juega en cualquier puesto y puede cambiar de imagen', () => {
   D.ajustes({});
   assert.strictEqual(D.especie(b.especie).img, antes);
 });
+
+test('Balón de Oro al acabar la temporada, con cinco nominados', () => {
+  const m = M.nuevoMundo(90);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  for (let i = 0; i < 80 && m.temporada === 1; i++) { e.listo = true; M.jugarJornada(m); }
+  assert.strictEqual(m.temporada, 2);
+  const p = m.premios[0];
+  assert.strictEqual(p.temporada, 1);
+  assert.strictEqual(p.nominados.length, 5);
+  assert.strictEqual(p.nominados[0].nombre, p.balon);
+  assert.ok(p.nominados.every((x, i) => !i || x.puntos <= p.nominados[i - 1].puntos));
+});

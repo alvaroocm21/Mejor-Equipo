@@ -1064,8 +1064,12 @@
     const todos = [];
     nacionales(m).forEach(e => e.plantilla.forEach(b => todos.push({ b, e })));
     const bota = todos.slice().sort((x, y) => y.b.goles - x.b.goles)[0];
-    const balon = todos.slice().sort((x, y) => y.b.goles * 2 + y.b.media - x.b.goles * 2 - x.b.media)[0];
-    [['Balón Dorado', balon], ['Bota de Oro', bota]].forEach(([premio, x]) => {
+    // Balón de Oro: cuentan los goles, la media y dónde acaba el equipo. Se nominan cinco.
+    const puestos = clasificacion(m).map(f => f.id);
+    const puntos = x => Math.round(x.b.goles * 2 + x.b.media + Math.max(0, 10 - puestos.indexOf(x.e.id)));
+    const nominados = todos.slice().sort((x, y) => puntos(y) - puntos(x) || y.b.goles - x.b.goles).slice(0, 5);
+    const balon = nominados[0];
+    [['Balón de Oro', balon], ['Bota de Oro', bota]].forEach(([premio, x]) => {
       m.noticias.unshift(`${premio}: ${x.b.nombre} (${x.e.nombre}).`);
       if (!x.e.humano) return;
       x.e.dinero += 1000;
@@ -1073,7 +1077,8 @@
       apunte(m, x.e, premio, 1000);
       carta(x.e, x.b.nombre, premio, `¡Me han dado el ${premio}! La gala ha sido increíble. El club se lleva 1000 €.`);
     });
-    m.premios = [{ temporada: m.temporada, balon: balon.b.nombre, bota: bota.b.nombre, goles: bota.b.goles }].concat(m.premios || []);
+    m.premios = [{ temporada: m.temporada, balon: balon.b.nombre,
+      nominados: nominados.map(x => ({ nombre: x.b.nombre, equipo: x.e.id, especie: x.b.especie, variocolor: x.b.variocolor, media: x.b.media, goles: x.b.goles, puntos: puntos(x) })), bota: bota.b.nombre, goles: bota.b.goles }].concat(m.premios || []);
   }
 
   /* Lo que se comenta después de cada partido. */

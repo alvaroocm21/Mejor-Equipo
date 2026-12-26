@@ -42,10 +42,33 @@
 
   const participa = (m, c, id) => c.partidos.some(p => p.local === id || p.visitante === id) || !!(m.ronda && m.ronda.copa === c.id && m.ronda.cruces.some(p => p.includes(id)));
 
+  /* Gala del Balón de Oro: primero los nominados (por orden alfabético) y luego el ganador. */
+  function balonDeOro(m, e) {
+    const p = (m.premios || [])[0];
+    if (!p || !p.nominados) return null;
+    const ficha = (x, n) => {
+      const club = m.equipos[x.equipo];
+      return `<div class="nominado ${x.equipo === e.id ? 'mia' : ''}">${n ? `<b class="orden">${n}.</b>` : ''}${dibujo(x, 48)}<span><b>${esc(x.nombre)}</b>` +
+        `<small>${esc(club.nombre)} · media ${x.media} · ${x.goles} goles</small></span></div>`;
+    };
+    const rotulo = `<span class="rotulo">Balón de Oro · temporada ${p.temporada}</span>`;
+    if (!e.carteles.includes(`${p.temporada}-nominados`)) {
+      return { clave: `${p.temporada}-nominados`, html: rotulo + '<h1>Los nominados</h1>' +
+        p.nominados.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(x => ficha(x)).join('') };
+    }
+    if (e.carteles.includes(`${p.temporada}-balon`)) return null;
+    const gana = p.nominados[0], mio = gana.equipo === e.id;
+    return { clave: `${p.temporada}-balon`, html: rotulo + `<h1>${esc(gana.nombre)}</h1><div class="trofeo balon">${dibujo(gana, 110)}</div>` +
+      `<p>${mio ? '¡El Balón de Oro es de tu equipo! El club se lleva 1000 €.' : 'Gana el Balón de Oro con ' + esc(m.equipos[gana.equipo].nombre) + '.'}</p>` +
+      p.nominados.map((x, i) => ficha(x, i + 1)).join('') };
+  }
+
   /* El cartel a pantalla completa que toca enseñar a esta cuenta, o null. */
   function pendiente(m, M, e) {
     e.carteles = e.carteles || [];
     const nuevo = clave => !e.carteles.includes(clave);
+    const gala = balonDeOro(m, e);
+    if (gala) return gala;
     for (const c of m.copas) {
       const clave = `${m.temporada}-${c.id}-campeon`;
       if (c.campeon === null || !nuevo(clave) || !participa(m, c, e.id)) continue;
