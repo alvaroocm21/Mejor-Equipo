@@ -82,7 +82,8 @@
     function tecnicas(p, clase) {
       const res = [];
       const nombre = TECNICAS[p.bicho.tipo][clase];
-      if (p.pe >= COSTE[clase]) res.push({ id: 'tec', nombre, coste: COSTE[clase], tipo: p.bicho.tipo, fuerza: p.cristal ? 1.75 : 1.35 });
+      const o = M.objetoDe(p.bicho), coste = Math.round(COSTE[clase] * (o.coste || 1));
+      if (p.pe >= coste) res.push({ id: 'tec', nombre, coste, tipo: p.bicho.tipo, fuerza: (p.cristal ? 1.75 : 1.35) * (o.fuerza || 1) });
       if (tieneFirma(p)) res.push({ id: 'firma', nombre: '★ ' + nombre + ' de capitán', coste: 0, tipo: p.bicho.tipo, fuerza: 1.9 });
       return res;
     }
@@ -346,7 +347,7 @@
           const jefe = jugadores.find(q => q.lado && q.bicho.id === capitanes[1]);
           if (jefe) potenciar(jefe, 'mega');
         }
-        jugadores.forEach(p => { p.pe = Math.min(100, p.pe + 40); p.fis = Math.min(100, p.fis + 10); });
+        jugadores.forEach(p => { const x = M.objetoDe(p.bicho).descanso || 1; p.pe = Math.min(100, p.pe + 40 * x); p.fis = Math.min(100, p.fis + 10 * x); });
         return;
       }
       if (s.tiempo >= DURACION && !tirando) { s.estado = 'fin'; s.texto = 'Final del partido'; return; }
@@ -390,7 +391,7 @@
           const y = p.casa.y + (p.lado ? avance : -avance) + (s.balon.y - H / 2) * 0.32;
           mover(p, p.casa.x + (s.balon.x - p.casa.x) * 0.2 + Math.sin(s.tiempo * 0.7 + p.n) * 9, acotar(y, 24, H - 24), dt, 0.75);
         }
-        p.fis = Math.max(20, p.fis - dt * (corre > 1 ? 0.35 : 0.08) / (1 + p.bicho.mas.est / 40) / (p.bicho.objeto === 'tentempie' ? 2 : 1));
+        p.fis = Math.max(20, p.fis - dt * (corre > 1 ? 0.35 : 0.08) / (1 + p.bicho.mas.est / 40) / (1 / (M.objetoDe(p.bicho).gasto || 1)));
         p.x = acotar(p.x, 5, W - 5); p.y = acotar(p.y, 5, H - 5);
       });
 

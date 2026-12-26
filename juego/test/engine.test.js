@@ -289,3 +289,25 @@ test('estado de forma: sube y baja la media y se deshace', () => {
   }
   assert.strictEqual(vistos.size, 2);
 });
+
+test('objetos: efectos según puesto y tipo', () => {
+  const m = M.nuevoMundo(40);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const b = e.plantilla.find(x => x.puesto === 'DEL');
+  const base = M.atributos(b);
+  assert.ok(Object.keys(M.OBJETOS).length >= 36);
+  b.objeto = 'guantes';
+  assert.deepStrictEqual(M.atributos(b), base);
+  b.objeto = 'punteras';
+  assert.ok(M.atributos(b)[0] > base[0]);
+  b.objeto = 'gema_' + b.tipo;
+  assert.strictEqual(M.objetoDe(b).fuerza, 1.25);
+  b.objeto = 'gema_' + (b.tipo === 'fuego' ? 'agua' : 'fuego');
+  assert.deepStrictEqual(M.objetoDe(b), {});
+  e.dinero = 5000;
+  assert.strictEqual(M.comprar(m, e, 'objeto', 'lente'), '');
+  assert.strictEqual(e.objetos.lente, 1);
+  e.plantilla.forEach(x => { x.objeto = 'talisman'; x.forma = 0; });
+  for (let i = 0; i < 10; i++) { e.listo = true; M.jugarJornada(m); }
+  assert.ok(e.plantilla.filter(x => x.objeto === 'talisman').every(x => (x.forma || 0) >= 0));
+});

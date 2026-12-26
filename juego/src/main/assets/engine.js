@@ -119,7 +119,7 @@
       const otra = azar(m);
       if (!d && otra < 0.12) d = otra < 0.06 ? 1 : -1;
       else if (!d && otra < 0.35) d = -Math.sign(b.forma || 0);          // con el tiempo vuelve a su nivel
-      const real = d ? cambiarForma(b, d) : 0;
+      const real = d && !(d < 0 && objetoDe(b).racha) ? cambiarForma(b, d) : 0;
       if (real) cambios.push({ nombre: b.nombre, real });
     });
     return cambios.sort((a, b) => Math.abs(b.real) - Math.abs(a.real));
@@ -390,8 +390,8 @@
     const mas = b.mas || {};
     return extra.map((x, i) => {
       const base = b.media + x + ((b.aspecto >> (i * 3)) % 7) - 3 + (mas[['atq', 'def', 'vel'][i]] || 0);
-      const obj = OBJETOS[b.objeto];
-      return Math.round(acotar(base * (obj && obj.stat === i ? 1.1 : 1), 20, 110));
+      const mult = objetoDe(b).mult;
+      return Math.round(acotar(base * (mult ? mult[i] : 1), 20, 110));
     });
   }
 
@@ -708,11 +708,35 @@
     carburante: ['Carburante', '+3 de velocidad', 500, { vel: 3 }], vitamina: ['Más aguante', '+3 de estamina', 500, { est: 3 }],
     caramelo: ['Caramelo dorado', '+1 a todo', 1000, { atq: 1, def: 1, vel: 1, est: 1 }]
   };
+  /* mult: [ataque, defensa, velocidad]; puesto: solo rinde en ese puesto; el resto son efectos de partido. */
+  const ob = (nombre, efecto, precio, extra) => Object.assign({ nombre, efecto, precio }, extra);
   const OBJETOS = {
-    cinta: { nombre: 'Cinta de ataque', efecto: '10 % más de ataque', precio: 1200, stat: 0 },
-    casco: { nombre: 'Casco dentado', efecto: '10 % más de defensa', precio: 1200, stat: 1 },
-    panuelo: { nombre: 'Pañuelo veloz', efecto: '10 % más de velocidad', precio: 1200, stat: 2 },
-    tentempie: { nombre: 'Tentempié', efecto: 'Gasta la mitad de energía', precio: 900 }
+    cinta: ob('Cinta de ataque', '10 % más de ataque', 1200, { mult: [1.1, 1, 1] }),
+    casco: ob('Casco dentado', '10 % más de defensa', 1200, { mult: [1, 1.1, 1] }),
+    panuelo: ob('Pañuelo veloz', '10 % más de velocidad', 1200, { mult: [1, 1, 1.1] }),
+    tentempie: ob('Tentempié', 'Gasta la mitad de energía', 900, { gasto: 0.5 }),
+    brazalete: ob('Brazalete bruto', '+20 % de ataque, -10 % de defensa', 1600, { mult: [1.2, 0.9, 1] }),
+    coraza: ob('Coraza pesada', '+20 % de defensa, -10 % de velocidad', 1600, { mult: [1, 1.2, 0.9] }),
+    botas: ob('Botas cohete', '+20 % de velocidad, -10 % de defensa', 1600, { mult: [1, 0.9, 1.2] }),
+    amuleto: ob('Amuleto completo', '+5 % a todo', 1800, { mult: [1.05, 1.05, 1.05] }),
+    orbe: ob('Orbe ardiente', '+10 % a todo, pero se cansa el doble', 2200, { mult: [1.1, 1.1, 1.1], gasto: 2 }),
+    guantes: ob('Guantes de gigante', 'Portero: +18 % de defensa', 1500, { mult: [1, 1.18, 1], puesto: 'POR' }),
+    punteras: ob('Punteras de oro', 'Delantero: +16 % de ataque', 1500, { mult: [1.16, 1, 1], puesto: 'DEL' }),
+    brujula: ob('Brújula de juego', 'Mediocentro: +8 % a todo', 1500, { mult: [1.08, 1.08, 1.08], puesto: 'MED' }),
+    muralla: ob('Ladrillo de muralla', 'Defensa: +16 % de defensa', 1500, { mult: [1, 1.16, 1], puesto: 'DEF' }),
+    pila: ob('Pila de reserva', 'Sus técnicas cuestan un 30 % menos', 1400, { coste: 0.7 }),
+    lente: ob('Lente de precisión', 'Sus técnicas son un 15 % más fuertes', 1700, { fuerza: 1.15 }),
+    cantimplora: ob('Cantimplora', 'Recupera el doble en el descanso', 1000, { descanso: 2 }),
+    espinilleras: ob('Espinilleras', 'No se lesiona', 1300, { sano: true }),
+    talisman: ob('Talismán de racha', 'Su forma nunca baja', 2000, { racha: true }),
+    libro: ob('Cuaderno de táctica', 'Mejora el doble de rápido', 1800, { estudio: 2 })
+  };
+  // Una gema por tipo: potencia las técnicas de los jugadores de ese tipo.
+  Object.entries(TIPOS).forEach(([k, t]) => { OBJETOS['gema_' + k] = ob('Gema de ' + t.nombre, `Tipo ${t.nombre}: técnicas un 25 % más fuertes`, 1100, { fuerza: 1.25, tipo: k }); });
+  /* El objeto que de verdad le sirve a este jugador. */
+  const objetoDe = b => {
+    const o = OBJETOS[b.objeto];
+    return o && (!o.puesto || o.puesto === b.puesto) && (!o.tipo || o.tipo === b.tipo) ? o : {};
   };
   const PRECIO_PIEDRA = 1500, PRECIO_SOBRE = 15000, ESPERA_GRATIS = 6 * 3600 * 1000;
   /* Un sobre gratis cada 6 horas de reloj; no se acumulan. Devuelve lo que falta para el siguiente. */
@@ -882,10 +906,10 @@
         const e = m.equipos[id], dif = r.goles[i] - r.goles[1 - i];
         const titulares = new Set(e.titulares);
         e.plantilla.forEach(b => {
-          const gasto = titulares.has(b.id) ? -18 / (b.objeto === 'tentempie' ? 2 : 1) / (1 + (b.mas.est || 0) / 40) : 30;
+          const gasto = titulares.has(b.id) ? -18 * (objetoDe(b).gasto || 1) / (1 + (b.mas.est || 0) / 40) : 30;
           b.energia = Math.round(acotar(b.energia + gasto + 8 + e.estadio.instalaciones * 2, 0, 100));
           b.moral = acotar(b.moral + (dif > 0 ? 6 : dif < 0 ? -6 : 0) + (titulares.has(b.id) ? 1 : -3), 0, 100);
-          if (titulares.has(b.id) && b.media - (b.forma || 0) < b.potencial && azar(m) < (b.edad < 24 ? 0.18 : 0.04)) b.media++;
+          if (titulares.has(b.id) && b.media - (b.forma || 0) < b.potencial && azar(m) < (b.edad < 24 ? 0.18 : 0.04) * (objetoDe(b).estudio || 1)) b.media++;
           ceñir(b);
           const ev = evolucionar(b);
           if (ev) { anotarAlbum(e, b); if (e.humano) carta(e, b.nombre, 'Evolución', ev); }
@@ -1042,7 +1066,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

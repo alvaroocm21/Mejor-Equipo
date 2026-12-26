@@ -218,7 +218,7 @@
     equipos.forEach((e, i) => {
       if (!e.humano || azar() > 0.12 || disponibles(e) <= 11) return;
       const b = jugador(i);
-      if (b.baja) return;
+      if (b.baja || b.objeto === 'espinilleras') return;
       b.baja = { motivo: 'lesión', n: 1 + Math.floor(azar() * 4), nueva: true };
       lineas.push({ min: 10 + Math.floor(azar() * 75), tipo: 'LESIÓN', texto: `${b.nombre} se retira lesionado. Baja de ${b.baja.n} jornada(s).` });
     });
