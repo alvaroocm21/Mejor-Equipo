@@ -6,7 +6,9 @@
   const COLORES = ['#d9283f', '#2f7fe0', '#2e9e58', '#8a46c9', '#ee7b1d', '#0f9aa8', '#c4357f', '#5b6472'];
   const color = e => e.humano ? e.color : COLORES[[...e.nombre].reduce((s, c) => s + c.charCodeAt(0), 0) % COLORES.length];
   const siglas = e => e.nombre.split(/\s+/).filter(p => p.length > 1).map(p => p[0]).join('').slice(0, 3).toUpperCase() || e.nombre.slice(0, 2).toUpperCase();
-  const escudo = (e, t) => `<span class="escudo" style="background:${color(e)};width:${t}px;height:${Math.round(t * 1.1)}px;font-size:${Math.round(t * 0.34)}px">${esc(siglas(e))}</span>`;
+  /* Solo se admiten imágenes incrustadas (la copia de seguridad viene de un archivo). */
+  const propio = e => /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(e.escudo || '');
+  const escudo = (e, t) => propio(e) ? `<img alt="" class="escudo-propio" width="${t}" height="${t}" src="${e.escudo}">` : `<span class="escudo" style="background:${color(e)};width:${t}px;height:${Math.round(t * 1.1)}px;font-size:${Math.round(t * 0.34)}px">${esc(siglas(e))}</span>`;
   const dibujo = (b, t) => `<img alt="" width="${t}" height="${t}" src="${A.criatura(b)}">`;
   const estrellas = (e, n) => e.plantilla.slice().sort((a, b) => b.media - a.media).slice(0, n);
 

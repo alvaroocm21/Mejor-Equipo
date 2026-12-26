@@ -177,6 +177,8 @@ nav button { flex: 0 0 74px; position: relative; }
 .mini.porteria { border-width: 6px 6px 0; border-color: #fff; }
 .guia { position: fixed; left: 8px; right: 8px; bottom: 86px; max-width: 480px; margin: 0 auto; display: flex; gap: 8px; background: var(--crema); border: 3px solid var(--tinta); box-shadow: 0 4px 0 rgba(0,0,0,.35); padding: 8px; font-weight: 800; font-size: 13px; z-index: 3; }
 .guia button { margin: 4px 0 0; }
+img.escudo-propio { image-rendering: auto; object-fit: contain; vertical-align: middle; flex: none; }
+.lado img.escudo-propio { width: 16px; height: 16px; }
 /* dibujos de Tuxemon */
 img[src^="tux/"] { image-rendering: pixelated; }
 img.sombra[src^="tux/"] { filter: brightness(0) opacity(.6); }

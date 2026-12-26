@@ -230,6 +230,7 @@
 
   function borrarPerfil(m, id) {
     const e = m.equipos[id];
+    delete e.escudo;
     const libre = CLUBES.find(n => !m.equipos.some(x => x.nombre === n));
     Object.assign(e, { humano: false, pin: '', listo: false, avisos: [], evento: null, nombre: libre || 'Club ' + (id + 1) });
   }

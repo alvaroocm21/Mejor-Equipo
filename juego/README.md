@@ -35,6 +35,10 @@ Entreno por líneas con minijuegos, cofre de reservas, relaciones del vestuario,
 
 En la pantalla de cuentas: «Guardar copia» crea un archivo con cuentas, criaturas y ajustes (incluye los PIN sin cifrar); «Restaurar una copia» lo carga en otro móvil (`copia.js`).
 
+## Escudo
+
+Cada cuenta puede usar una imagen propia como escudo (panel «Escudo» en Inicio).
+
 ## Editor
 
 Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.

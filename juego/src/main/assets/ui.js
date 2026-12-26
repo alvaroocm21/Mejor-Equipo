@@ -118,7 +118,7 @@
   document.addEventListener('pointercancel', soltar);
 
   function cabecera(e) {
-    return `<div class="barra"><div class="club" style="background:${esc(A.tono(e.color, -0.15))}"><b>${esc(e.nombre)}</b><span>Temporada ${mundo.temporada} · Jornada ${mundo.jornada + 1}</span></div>` +
+    return `<div class="barra"><div class="club" style="background:${esc(A.tono(e.color, -0.15))}"><b>${escudo(e, 18)} ${esc(e.nombre)}</b><span>Temporada ${mundo.temporada} · Jornada ${mundo.jornada + 1}</span></div>` +
       `<div class="dato">${A.icono('moneda', 18)}${e.dinero} €</div>` +
       boton(A.icono('sobre', 20) + sobresDe(e), 'sobre', '', 'amarillo') + boton('Salir', 'salir') + '</div>';
   }
@@ -129,7 +129,7 @@
     let h = titulo('partido', 'FaunaGol') + mascota(humanos.length ? '¿Quién juega ahora? Cuando todas las cuentas estén listas, se juega la jornada.' : 'Bienvenido. Crea tu primer equipo para empezar la liga.');
     humanos.forEach(e => {
       h += `<div class="panel"><div class="fila"><img alt="" width="48" height="48" src="${A.criatura(mejorDe(e))}" style="background:${esc(e.color)};border:3px solid #2a1c3f">` +
-        `<div class="crece"><h2 style="margin:0">${esc(e.nombre)}</h2><div class="suave">${!turno(e) ? '💤 Descansa' : e.listo ? '✅ Listo' : '⏳ Pendiente'} · media ${M.fuerza(e).media} · ${e.titulos} títulos</div></div>` +
+        `<div class="crece"><h2 style="margin:0">${escudo(e, 24)} ${esc(e.nombre)}</h2><div class="suave">${!turno(e) ? '💤 Descansa' : e.listo ? '✅ Listo' : '⏳ Pendiente'} · media ${M.fuerza(e).media} · ${e.titulos} títulos</div></div>` +
         `${boton('Entrar', 'entrar', e.id, 'amarillo')}</div>`;
       if (entrando === e.id) h += `<input id="pinEntrar" type="password" inputmode="numeric" maxlength="4" placeholder="PIN">${boton('Abrir', 'abrir', e.id, 'verde ancho')}`;
       h += '</div>';
@@ -168,8 +168,8 @@
         M.EVENTOS[e.evento.tipo].opciones.map((o, i) => boton(o.texto, 'evento', i, 'ancho')).join('') + '</div>';
     }
     if (!r) h += `<div class="panel"><h2>🏆 ${ronda}</h2><p>Se juega sin ti. Sal a la pantalla de cuentas y pulsa jugar.</p></div>`;
-    else h += `<div class="panel"><h2>${ronda ? '🏆 ' + ronda : 'Próximo partido'} (${casa ? 'en casa' : 'fuera'})</h2><div class="fila"><div class="crece marcador">${esc(e.nombre)}<div class="suave">media ${M.fuerza(e).media}</div></div>` +
-      `<b class="pf">VS</b><div class="crece marcador">${esc(r.nombre)}<div class="suave">media ${M.fuerza(r).media}</div></div></div>` +
+    else h += `<div class="panel"><h2>${ronda ? '🏆 ' + ronda : 'Próximo partido'} (${casa ? 'en casa' : 'fuera'})</h2><div class="fila"><div class="crece marcador">${escudo(e, 48)}<br>${esc(e.nombre)}<div class="suave">media ${M.fuerza(e).media}</div></div>` +
+      `<b class="pf">VS</b><div class="crece marcador">${escudo(r, 48)}<br>${esc(r.nombre)}<div class="suave">media ${M.fuerza(r).media}</div></div></div>` +
       `<select id="tactica">${Object.entries(M.TACTICAS).map(([k, t]) => `<option value="${k}" ${k === e.tactica ? 'selected' : ''}>Táctica ${t.nombre.toLowerCase()}</option>`).join('')}</select>` +
       (M.partidoJugado(mundo, e.id)
         ? `<p class="marcador">Jugado: ${resumen(M.partidoJugado(mundo, e.id))}</p><div class="suave">Se anota cuando se juegue la jornada.</div>`
@@ -177,6 +177,8 @@
           boton(e.listo ? '✅ Listo para simular (tocar para cambiar)' : 'Simular: marcar como listo', 'listo', '', 'verde ancho')) + '</div>';
     const posicion = M.clasificacion(mundo).findIndex(f => f.id === e.id) + 1;
     h += `<div class="panel"><h2>El club</h2><div>${posicion}º en la liga · ${M.fase(e)} · afición ${e.aficion}/100<br>Álbum ${e.album.length}/${D.especies.length}</div></div>`;
+    h += `<div class="panel" style="text-align:center"><h2>Escudo</h2>${escudo(e, 96)}<label>Elegir una imagen</label><input id="escudo" type="file" accept="image/*">` +
+      (e.escudo ? boton('Quitar imagen', 'quitarEscudo', '', 'ancho') : '') + '</div>';
     h += boton(confirmando === 'borrar' ? 'Toca otra vez para borrar esta cuenta' : 'Borrar cuenta', 'borrar', '', 'rojo ancho');
     return h;
   }
@@ -425,6 +427,28 @@
     return '';
   }
 
+  const escudo = (e, t) => window.Gala.escudo(e, t);
+
+  /* Guarda la imagen elegida como escudo de la cuenta, a 96x96 como mucho. */
+  function leerEscudo(archivo, e) {
+    const lector = new FileReader();
+    lector.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 96;
+        const k = Math.min(96 / img.width, 96 / img.height);
+        c.getContext('2d').drawImage(img, (96 - img.width * k) / 2, (96 - img.height * k) / 2, img.width * k, img.height * k);
+        e.escudo = c.toDataURL('image/png');
+        guardar();
+        pintar();
+      };
+      img.onerror = () => avisar('No se puede leer esa imagen.');
+      img.src = lector.result;
+    };
+    lector.readAsDataURL(archivo);
+  }
+
   /* Reduce la foto elegida a 64x64 para que ocupe poco. */
   function leerDibujo(archivo) {
     const lector = new FileReader();
@@ -495,6 +519,7 @@
   }
 
   const NOTAS = [
+    ['18.0', 'Pon tu propia imagen como escudo.'],
     ['17.0', 'Copia de seguridad para cambiar de móvil.'],
     ['16.0', 'Entreno por líneas, cofre, vestuario, calendario con fechas, códigos secretos y guía de Chispa.'],
     ['15.0', 'Sobre gratis cada 6 horas y nuevo precio.'],
@@ -527,7 +552,7 @@
     let h = '<div class="panel"><table><tr><th>#</th><th class="nom-t">Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr>';
     M.clasificacion(mundo).forEach((f, i) => {
       const e = mundo.equipos[f.id];
-      h += `<tr class="${e.humano ? 'humano' : ''}"><td>${i + 1}</td><td class="nom-t">${esc(e.nombre)}</td><td>${f.pj}</td><td>${f.g}</td><td>${f.emp}</td><td>${f.p}</td><td>${f.gf - f.gc}</td><td><b>${f.pts}</b></td></tr>`;
+      h += `<tr class="${e.humano ? 'humano' : ''}"><td>${i + 1}</td><td class="nom-t">${escudo(e, 14)} ${esc(e.nombre)}</td><td>${f.pj}</td><td>${f.g}</td><td>${f.emp}</td><td>${f.p}</td><td>${f.gf - f.gc}</td><td><b>${f.pts}</b></td></tr>`;
     });
     return h + '</table></div>';
   }
@@ -756,6 +781,7 @@
       case 'exportar': guardar(); window.Copia.guardar(`faunagol-copia-${new Date().toISOString().slice(0, 10)}.json`, window.Copia.crear(localStorage)); return;
       case 'noRestaurar': porRestaurar = null; break;
       case 'restaurar': if (!porRestaurar) return; window.Copia.restaurar(localStorage, porRestaurar.copia); location.reload(); return;
+      case 'quitarEscudo': delete e.escudo; break;
       case 'saltarGuia': e.guia = null; break;
       case 'pestana': pestana = d; break;
       case 'sacar': error = M.delCofre(e, id); break;
@@ -876,6 +902,7 @@
       lector.readAsText(ev.target.files[0]);
       return;
     }
+    if (ev.target.id === 'escudo' && ev.target.files[0] && yo !== null) { leerEscudo(ev.target.files[0], mundo.equipos[yo]); return; }
     if (ev.target.dataset.e === 'img' && ev.target.files[0]) { leerDibujo(ev.target.files[0]); return; }
     const e = yo === null ? null : mundo.equipos[yo];
     if (!e) return;
