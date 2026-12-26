@@ -31,6 +31,10 @@ Se abren carta a carta: deslizar a la izquierda ficha y a la derecha tritura por
 
 Entreno por líneas con minijuegos, cofre de reservas, relaciones del vestuario, calendario con fechas, códigos secretos y guía para cuentas nuevas.
 
+## Cambiar de móvil
+
+En la pantalla de cuentas: «Guardar copia» crea un archivo con cuentas, criaturas y ajustes (incluye los PIN sin cifrar); «Restaurar una copia» lo carga en otro móvil (`copia.js`).
+
 ## Editor
 
 Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.

@@ -27,6 +27,7 @@
   let sub = '';           // pestaña o filtro dentro de un apartado
   let entrenoId = null, entrenoStat = 'atq', barraEntreno = null;
   const D = window.Dex, H = window.Historias, C = window.Copas, N = window.Mini;
+  let porRestaurar = null;              // copia leída, pendiente de confirmar
   let pestana = 'partidos';             // pestaña del calendario
 
   function cargar() {
@@ -142,6 +143,12 @@
     if (mundo.historial.length) {
       h += '<div class="panel"><h2>Campeones</h2>' + mundo.historial.map(x => `<div>Temporada ${x.temporada}: <b>${esc(x.campeon)}</b></div>`).join('') + '</div>';
     }
+    h += `<div class="panel"><h2>Cambiar de móvil</h2><p class="suave">Guarda una copia con tus cuentas y criaturas (por ejemplo en Google Drive) y ábrela en el otro móvil.</p>` +
+      boton('💾 Guardar copia', 'exportar', '', 'verde ancho') +
+      (porRestaurar
+        ? `<p><b>La copia trae: ${esc(porRestaurar.cuentas.join(', ') || 'ninguna cuenta')}</b> (${esc(String(porRestaurar.copia.fecha || '').slice(0, 10))}). Sustituirá todo lo que hay en este móvil.</p>` +
+          boton('Sí, restaurar', 'restaurar', '', 'rojo ancho') + boton('Cancelar', 'noRestaurar', '', 'ancho')
+        : '<label>Restaurar una copia</label><input id="copia" type="file">') + '</div>';
     h += `<div class="panel suave">${D.especies.filter(x => x.tux).length} criaturas son del proyecto <b>Tuxemon</b> (tuxemon.org), con licencias Creative Commons (creativecommons.org/licenses), recortadas.` +
       `<details><summary>Ver autores</summary>${window.Tux.map(x => `<div>${esc(x.n)}: ${esc(x.autor)} (${x.lic})</div>`).join('')}</details></div>`;
     h += boton(confirmando === 'reiniciar' ? 'Toca otra vez para borrarlo TODO' : 'Empezar de cero', 'reiniciar', '', 'rojo ancho');
@@ -255,7 +262,7 @@
   function vistaTienda(e) {
     const producto = (nombre, efecto, precio, clase, k, tienes) => `<div class="panel fila"><div class="crece"><b>${nombre}</b><div class="suave">${efecto}${tienes ? ` · tienes ${tienes}` : ''}</div></div>` +
       boton(eur(precio), 'comprar', clase + ':' + k, 'amarillo', e.dinero < precio) + '</div>';
-    return `<div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + titulo('tienda', 'Tienda') + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
+    return titulo('tienda', 'Tienda') + `<div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
       '<h2 class="suelto">Medicinas</h2>' + Object.entries(M.MEDICINAS).map(([k, x]) => producto(x[0], x[1], x[2], 'medicina', k, e.medicinas[k])).join('') +
       '<h2 class="suelto">Objetos</h2>' + Object.entries(M.OBJETOS).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k])).join('') +
       '<h2 class="suelto">Especiales</h2>' + producto('Piedra lunar', 'Hace evolucionar a un jugador', M.PRECIO_PIEDRA, 'piedra', '', e.piedras) +
@@ -488,6 +495,7 @@
   }
 
   const NOTAS = [
+    ['17.0', 'Copia de seguridad para cambiar de móvil.'],
     ['16.0', 'Entreno por líneas, cofre, vestuario, calendario con fechas, códigos secretos y guía de Chispa.'],
     ['15.0', 'Sobre gratis cada 6 horas y nuevo precio.'],
     ['14.0', 'Sobres carta a carta: desliza para fichar o triturar.'],
@@ -745,6 +753,9 @@
         sobreModal(e);
         return;
       }
+      case 'exportar': guardar(); window.Copia.guardar(`faunagol-copia-${new Date().toISOString().slice(0, 10)}.json`, window.Copia.crear(localStorage)); return;
+      case 'noRestaurar': porRestaurar = null; break;
+      case 'restaurar': if (!porRestaurar) return; window.Copia.restaurar(localStorage, porRestaurar.copia); location.reload(); return;
       case 'saltarGuia': e.guia = null; break;
       case 'pestana': pestana = d; break;
       case 'sacar': error = M.delCofre(e, id); break;
@@ -856,6 +867,15 @@
     if (campo && campo !== 'img' && borrador) borrador[campo] = campo === 'a' ? Number(ev.target.value) : ev.target.value;
   });
   document.addEventListener('change', ev => {
+    if (ev.target.id === 'copia' && ev.target.files[0]) {
+      const lector = new FileReader();
+      lector.onload = () => {
+        const r = window.Copia.leer(lector.result);
+        if (r.error) avisar(r.error); else { porRestaurar = r; pintar(); }
+      };
+      lector.readAsText(ev.target.files[0]);
+      return;
+    }
     if (ev.target.dataset.e === 'img' && ev.target.files[0]) { leerDibujo(ev.target.files[0]); return; }
     const e = yo === null ? null : mundo.equipos[yo];
     if (!e) return;

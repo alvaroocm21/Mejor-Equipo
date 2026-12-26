@@ -4,16 +4,23 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.Toast;
+
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 /** Muestra el juego (assets/index.html). La partida se guarda en el almacenamiento local de la app. */
 public class MainActivity extends Activity {
-    private static final int ELEGIR_IMAGEN = 1;
+    private static final int ELEGIR_ARCHIVO = 1;
+    private static final int GUARDAR_COPIA = 2;
     private WebView web;
     private ValueCallback<Uri[]> pendiente;
+    private String copia;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -22,10 +29,59 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        // Sin esto el WebView no abre el selector de imágenes del editor.
+        // Sin esto el WebView no abre el selector de archivos (imágenes y copias).
         web.setWebChromeClient(new Selector(this));
+        // El juego solo carga sus propios archivos, así que el puente no queda expuesto a páginas ajenas.
+        web.addJavascriptInterface(new Puente(this), "Android");
         setContentView(web);
+        if (state != null) copia = state.getString("copia");
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (copia != null && copia.length() < 200000) state.putString("copia", copia);
+    }
+
+    private void pedirDestino(String nombre, String contenido) {
+        copia = contenido;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/json");
+        i.putExtra(Intent.EXTRA_TITLE, nombre);
+        try {
+            startActivityForResult(i, GUARDAR_COPIA);
+        } catch (android.content.ActivityNotFoundException e) {
+            aviso("Este móvil no tiene dónde guardar archivos.");
+        }
+    }
+
+    private void escribir(Uri destino) {
+        try (OutputStream salida = getContentResolver().openOutputStream(destino, "wt")) {
+            salida.write(copia.getBytes(StandardCharsets.UTF_8));
+            aviso("Copia guardada.");
+        } catch (Exception e) {
+            aviso("No se ha podido guardar la copia.");
+        }
+    }
+
+    private void aviso(String texto) {
+        Toast.makeText(this, texto, Toast.LENGTH_LONG).show();
+    }
+
+    /* Lo que el juego puede pedirle a Android. */
+    private static final class Puente {
+        private final MainActivity app;
+
+        Puente(MainActivity app) {
+            this.app = app;
+        }
+
+        @JavascriptInterface
+        public void guardar(String nombre, String contenido) {
+            app.runOnUiThread(() -> app.pedirDestino(nombre, contenido));
+        }
     }
 
     /* Clase con nombre y estática: la herramienta d8 falla con la clase anónima. */
@@ -41,7 +97,7 @@ public class MainActivity extends Activity {
             if (app.pendiente != null) app.pendiente.onReceiveValue(null);
             app.pendiente = respuesta;
             try {
-                app.startActivityForResult(params.createIntent(), ELEGIR_IMAGEN);
+                app.startActivityForResult(params.createIntent(), ELEGIR_ARCHIVO);
             } catch (android.content.ActivityNotFoundException e) {
                 app.pendiente = null;
                 return false;
@@ -52,7 +108,12 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int codigo, int resultado, Intent datos) {
-        if (codigo != ELEGIR_IMAGEN || pendiente == null) return;
+        if (codigo == GUARDAR_COPIA) {
+            if (resultado == RESULT_OK && datos != null && datos.getData() != null && copia != null) escribir(datos.getData());
+            copia = null;
+            return;
+        }
+        if (codigo != ELEGIR_ARCHIVO || pendiente == null) return;
         pendiente.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultado, datos));
         pendiente = null;
     }
