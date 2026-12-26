@@ -84,6 +84,7 @@
     especies.forEach(e => { if (e.de0 === undefined) { e.de0 = e.de; e.a0 = e.a; } e.de = e.de0; e.a = e.a0; });
     // El tipo que haya elegido el usuario manda sobre el de serie.
     especies.forEach(e => { if (e.tipoSerie === undefined) e.tipoSerie = e.tipo; const f = fijados[e.id]; e.tipo = f && f.tipo || e.tipoSerie; });
+    especies.forEach(e => { if (e.imgSerie === undefined) e.imgSerie = e.img || ''; const f = fijados[e.id]; e.img = f && f.img || e.imgSerie; });
     const puesto = v => v !== undefined && v !== null;
     const cortarDe = x => { especies.forEach(e => { if (e.a === x.id) e.a = 0; }); x.de = 0; };
     const cortarA = x => { especies.forEach(e => { if (e.de === x.id) e.de = 0; }); x.a = 0; };

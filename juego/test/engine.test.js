@@ -311,3 +311,22 @@ test('objetos: efectos según puesto y tipo', () => {
   for (let i = 0; i < 10; i++) { e.listo = true; M.jugarJornada(m); }
   assert.ok(e.plantilla.filter(x => x.objeto === 'talisman').every(x => (x.forma || 0) >= 0));
 });
+
+test('cualquiera juega en cualquier puesto y puede cambiar de imagen', () => {
+  const D = require('../src/main/assets/dex.js');
+  const m = M.nuevoMundo(60);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  e.plantilla.forEach(b => { b.puesto = 'DEL'; b.media = 70; b.energia = 100; b.moral = 70; });
+  const todos = M.fuerza(e);
+  e.plantilla.forEach((b, i) => { b.puesto = ['POR', 'DEF', 'MED', 'DEL'][i % 4]; });
+  M.autoAlinear(e);
+  assert.strictEqual(M.fuerza(e).media, todos.media);
+  assert.strictEqual(new Set(e.titulares).size, 11);
+  const b = e.plantilla[0];
+  assert.ok(M.atributos(b, 'POR')[1] > M.atributos(b, 'DEL')[1]);
+  const antes = D.especie(b.especie).img;
+  D.ajustes({ [b.especie]: { img: 'data:mia' } });
+  assert.strictEqual(D.especie(b.especie).img, 'data:mia');
+  D.ajustes({});
+  assert.strictEqual(D.especie(b.especie).img, antes);
+});

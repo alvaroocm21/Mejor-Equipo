@@ -370,7 +370,7 @@
       `<div class="panel"><h2>${x.id ? 'Cambiar criatura' : 'Nueva criatura'}</h2>` +
       `<label>Nombre</label><input data-e="nombre" maxlength="16" value="${esc(x.nombre)}" placeholder="Nombre">` +
       `<label>Tipo</label><select data-e="tipo">${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), x.tipo)}</select>` +
-      `<label>Posición</label><select data-e="puesto">${opciones(Object.entries(M.PUESTOS), x.puesto)}</select>` +
+      
       `<div class="fila"><div class="crece"><label>Rango: mínima (30-99)</label><input data-e="min" type="number" inputmode="numeric" value="${x.min}"></div>` +
       `<div class="crece"><label>Máxima (30-99)</label><input data-e="max" type="number" inputmode="numeric" value="${x.max}"></div></div>` +
       `<label>Evoluciona a</label><select data-e="a">${opciones([[0, 'Nadie'], ...destinos.map(p => [p.id, esc(p.nombre)])], x.a)}</select>` +
@@ -378,14 +378,14 @@
       (vista ? `<div style="text-align:center"><img alt="" width="96" height="96" src="${vista}"></div>` : '') +
       boton('Guardar', 'guardarCriatura', '', 'verde ancho') + (x.id ? boton('Cancelar', 'nuevaCriatura', '', 'ancho') : '') + '</div>' +
       `<div class="panel"><h2>Mis criaturas</h2>${propias.filter(p => !p.oculta).map(p =>
-        `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${M.TIPOS[D.especie(p.id).tipo].nombre} · ${p.puesto} · ${rango(p)}</div></div>` +
+        `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${M.TIPOS[D.especie(p.id).tipo].nombre} · ${rango(p)}</div></div>` +
         (yo === null ? '' : boton('Fichar', 'ficharPropia', p.id, 'amarillo')) + boton('✎', 'editarCriatura', p.id) +
         boton(confirmando === 'retirar' + p.id ? '¿Seguro?' : '✕', 'retirar', p.id, 'rojo') + '</div>').join('') || '<div class="suave">Todavía no has creado ninguna.</div>'}</div>`;
   }
 
   function panelImportar() {
     return `<div class="panel"><h2>Cargar desde archivos</h2><div class="suave">Elige a la vez la tabla (.csv) y las imágenes (mantén pulsado para marcar varias). Columnas:</div>` +
-      `<pre class="formato">nombre;tipo;puesto;minima;maxima;precio;evoluciona_a;imagen\nRayito;Eléctrico;DEL;80;88;5000;Rayazo;rayito.png\nRayazo;Eléctrico;DEL;89;95;;;</pre>` +
+      `<pre class="formato">nombre;tipo;minima;maxima;precio;evoluciona_a;imagen\nRayito;Eléctrico;80;88;5000;Rayazo;rayito.png\nRayazo;Eléctrico;89;95;;;</pre>` +
       `<div class="suave">Obligatorias: nombre, y tipo si es nueva. Sin columna «imagen» se busca una que se llame como la criatura.</div>` +
       `<input id="importar" type="file" multiple>` +
       (informe ? `<div class="informe">${informe.map(esc).join('<br>')}</div>` : '') + '</div>';
@@ -411,6 +411,17 @@
     const t = new TextDecoder('utf-8').decode(bytes);
     return t.includes('\ufffd') ? new TextDecoder('windows-1252').decode(bytes) : t;
   };
+
+  async function ponerImagen(id, archivo) {
+    const img = await leerImagen(archivo);
+    if (!img) { avisar('No se puede leer esa imagen.'); return; }
+    const nuevos = Object.assign({}, ajustes, { [id]: Object.assign({}, ajustes[id], { img }) });
+    try { localStorage.setItem(AJUSTES, JSON.stringify(nuevos)); } catch (e) { avisar('No queda sitio para más imágenes.'); return; }
+    ajustes = nuevos;
+    D.ajustes(ajustes);
+    avisar('Imagen guardada.');
+    pintar();
+  }
 
   async function importar(archivos) {
     const esImagen = f => /^image\//.test(f.type) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name);
@@ -466,6 +477,7 @@
         `<label>${rotulo}</label><select id="${campo}"><option value="">Como venga de serie</option><option value="0" ${actual === 0 ? 'selected' : ''}>Ninguna</option>` +
         lista.filter(y => y.id !== x.id).map(y => `<option value="${y.id}" ${actual === y.id ? 'selected' : ''}>${esc(y.nombre)}</option>`).join('') + '</select>').join('') +
       `<div class="suave">${cadenaDe(x)}</div>` +
+      `<label>Imagen (se guarda al elegirla)</label><input id="ajImg" data-d="${x.id}" type="file" accept="image/*">` +
       boton('Guardar', 'guardarAjuste', x.id, 'verde ancho') + (ajustes[x.id] ? boton('Volver a lo automático', 'quitarAjuste', x.id, 'ancho') : '') + '</div>';
   }
 
@@ -500,7 +512,7 @@
       if (otra === a && f.de !== id) f.de = null;
       if (otra === de && f.a !== id) f.a = null;
     });
-    nuevos[id] = { min, max, precio, de, a, tipo: valorDe('ajTipo') || null };
+    nuevos[id] = { min, max, precio, de, a, tipo: valorDe('ajTipo') || null, img: (ajustes[id] || {}).img || null };
     const tipoAntes = D.especie(id).tipo;
     Object.keys(nuevos).forEach(k => { if (Object.values(nuevos[k]).every(v => v === null || v === undefined)) delete nuevos[k]; });
     D.ajustes(nuevos);
@@ -528,7 +540,7 @@
     delete guardada.min; delete guardada.max;
     if (i < 0) propias.push(guardada); else propias[i] = guardada;
     try { guardarPropias(); } catch (e) { propias = antes; D.propias(propias); return 'No queda sitio: usa menos dibujos.'; }
-    ajustes[x.id] = Object.assign({}, ajustes[x.id], { min, max, tipo: null });
+    ajustes[x.id] = Object.assign({}, ajustes[x.id], { min, max, tipo: null, img: null });
     D.ajustes(ajustes);
     localStorage.setItem(AJUSTES, JSON.stringify(ajustes));
     M.aplicarAjuste(mundo, x.id);
@@ -632,6 +644,7 @@
   }
 
   const NOTAS = [
+    ['28.0', 'Todos pueden jugar en cualquier posición y puedes poner la imagen a cualquier criatura.'],
     ['27.0', 'Carga tus criaturas desde una tabla CSV y sus imágenes.'],
     ['26.0', 'Crea tus criaturas con su tipo y rango antes de crear el equipo, y cambia el tipo de cualquiera.'],
     ['25.0', 'Los objetos cambian de nombre; lo que ya tenías se conserva.'],
@@ -791,7 +804,7 @@
     const cadena = [];
     for (; x; x = D.especie(x.a)) cadena.push(x);
     abrirModal(`<div class="panel" style="text-align:center"><div class="revelar">${foto(comoBicho(elegida), 160)}</div><h2>${elegida.id}. ${elegida.nombre}</h2>` + (elegida.tux ? `<div class="suave">Dibujo de ${esc(elegida.autor)} (Tuxemon)</div>` : '') +
-      `<div>${M.TIPOS[elegida.tipo].nombre} · ${D.RAREZAS[elegida.rareza]} · juega de ${M.PUESTOS[elegida.puesto].toLowerCase()} · media ${elegida.base}</div>` +
+      `<div>${M.TIPOS[elegida.tipo].nombre} · ${D.RAREZAS[elegida.rareza]} · media ${elegida.base}</div>` +
       (cadena.length > 1 ? `<div class="cadena">${cadena.map(c => `<div>${foto(comoBicho(c), 56, !e.album.includes(c.id))}<small>${e.album.includes(c.id) ? c.nombre : '???'}</small></div>`).join('<b>▶</b>')}</div>` : '') +
       boton('Valoración y precio', 'ajustar', elegida.id, 'ancho') + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
@@ -1048,6 +1061,7 @@
       return;
     }
     if (ev.target.id === 'escudo' && ev.target.files[0] && yo !== null) { leerEscudo(ev.target.files[0], mundo.equipos[yo]); return; }
+    if (ev.target.id === 'ajImg' && ev.target.files[0]) { ponerImagen(Number(ev.target.dataset.d), ev.target.files[0]); return; }
     if (ev.target.id === 'importar' && ev.target.files.length) { importar([...ev.target.files]); return; }
     if (ev.target.dataset.e === 'img' && ev.target.files[0]) { leerDibujo(ev.target.files[0]); return; }
     const t = ev.target;

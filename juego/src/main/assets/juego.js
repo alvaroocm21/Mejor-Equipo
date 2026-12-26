@@ -49,7 +49,7 @@
     const capitanes = [];
 
     function ficha(p, b) {
-      const [atq, def, vel] = M.atributos(b);
+      const [atq, def, vel] = M.atributos(b, p.puesto);
       return Object.assign(p, { bicho: b, atq, def, vel: 10 + vel * 0.14, pe: 100, fis: b.energia,
         favAtq: elegirDe(Object.keys(ATAQUE)), favDef: elegirDe(Object.keys(DEFENSA)) });
     }
@@ -197,7 +197,7 @@
       v.parado = true;
       const resolver = (id, q) => {
         const t = tecnicas(por, 'parada').find(o => o.id === id);
-        let mano = por.def * (0.78 + 0.5 * q) + 6;
+        let mano = por.def * (0.78 + 0.5 * q) * 1.2 + 6;
         if (id === 'despejar') mano *= 1.18;
         if (t) { mano *= t.fuerza * eficacia(t.tipo, v.de.bicho.tipo); gastar(por, t); }
         const probGol = acotar(1 / (1 + Math.exp((mano - v.fuerza) / 9)), 0.04, 0.92);

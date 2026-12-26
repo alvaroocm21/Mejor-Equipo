@@ -196,7 +196,7 @@
     const esp = D.especie(idEspecie);
     if (!esp) return 'No existe.';
     if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
-    const b = poner(crearBicho(m, esp.puesto, esp.base), esp);
+    const b = poner(crearBicho(m, elegir(m, Object.keys(PUESTOS)), esp.base), esp);
     Object.assign(b, { media: centro(esp), potencial: acotar(centro(esp) + 10, centro(esp), 99), aspecto: esp.rasgos, variocolor: false });
     ceñir(b);
     e.plantilla.push(b);
@@ -348,16 +348,17 @@
   }
 
   const rendimiento = (b, puesto) =>
-    b.media * (b.puesto === puesto ? 1 : (b.puesto === 'POR' || puesto === 'POR') ? 0.4 : 0.85)
-    * (0.6 + 0.4 * b.energia / 100) * (0.9 + b.moral / 700);
+    b.media * (0.6 + 0.4 * b.energia / 100) * (0.9 + b.moral / 700);
 
+  /* Todos valen para cualquier puesto: juegan los once mejores, cada uno en el suyo si hay hueco. */
   function autoAlinear(e) {
-    const libres = e.plantilla.slice();
-    e.titulares = huecos(e).map(({ puesto }) => {
-      libres.sort((a, b) => !!a.baja - !!b.baja || rendimiento(b, puesto) - rendimiento(a, puesto));
-      const b = libres.shift();
-      return b ? b.id : null;
+    const h = huecos(e);
+    const libres = e.plantilla.slice().sort((a, b) => !!a.baja - !!b.baja || rendimiento(b) - rendimiento(a)).slice(0, h.length);
+    const sitios = h.map(({ puesto }) => {
+      const i = libres.findIndex(b => b.puesto === puesto);
+      return i < 0 ? null : libres.splice(i, 1)[0];
     });
+    e.titulares = sitios.map(b => (b || libres.shift() || {}).id || null);
   }
 
   function once(e) {
@@ -365,7 +366,7 @@
     return e.titulares.map((id, i) => {
       let b = e.plantilla.find(x => x.id === id);
       if (!b || b.baja) {                       // juega el mejor suplente disponible
-        const s = e.plantilla.filter(x => !x.baja && !usados.has(x.id)).sort((a, c) => rendimiento(c, h[i].puesto) - rendimiento(a, h[i].puesto))[0];
+        const s = e.plantilla.filter(x => !x.baja && !usados.has(x.id)).sort((a, c) => (c.puesto === h[i].puesto) - (a.puesto === h[i].puesto) || rendimiento(c) - rendimiento(a))[0];
         if (s) { usados.add(s.id); b = s; }
       }
       return { b, puesto: h[i].puesto, hueco: i };
@@ -381,7 +382,7 @@
   function fuerza(e) {
     const t = TACTICAS[e.tactica];
     const suma = { POR: 0, DEF: 0, MED: 0, DEL: 0 };
-    once(e).forEach(({ b, puesto }) => { suma[puesto] += rendimiento(b, puesto); });
+    once(e).forEach(({ b, puesto }) => { suma[puesto] += rendimiento(b); });
     const n = puesto => huecos(e).filter(h => h.puesto === puesto).length;
     const por = suma.POR, def = suma.DEF / n('DEF'), med = suma.MED / n('MED'), del = suma.DEL / n('DEL');
     const q = 1 + quimica(e).length * 0.005;
@@ -411,12 +412,14 @@
   }
 
   /* Ataque, defensa y velocidad para enseñar en la carta. */
-  function atributos(b) {
-    const extra = { POR: [-20, 8, -8], DEF: [-8, 9, -3], MED: [1, -2, 3], DEL: [9, -12, 5] }[b.puesto];
+  /* «puesto» es el hueco en el que juega; fuera de un partido, el que trae. */
+  function atributos(b, puesto) {
+    puesto = puesto || b.puesto;
+    const extra = { POR: [-20, 8, -8], DEF: [-8, 9, -3], MED: [1, -2, 3], DEL: [9, -12, 5] }[puesto];
     const mas = b.mas || {};
     return extra.map((x, i) => {
       const base = b.media + x + ((b.aspecto >> (i * 3)) % 7) - 3 + (mas[['atq', 'def', 'vel'][i]] || 0);
-      const mult = objetoDe(b).mult;
+      const mult = objetoDe(b, puesto).mult;
       return Math.round(acotar(base * (mult ? mult[i] : 1), 20, 110));
     });
   }
@@ -761,9 +764,9 @@
   const POTENCIADORES = { fuego: 'Carbón', agua: 'Agua Mística', hoja: 'Semilla Milagro', rayo: 'Imán', viento: 'Pico Afilado', roca: 'Piedra Dura', hielo: 'Antiderretir', tierra: 'Arena Fina', metal: 'Revestimiento Metálico', veneno: 'Flecha Venenosa', insecto: 'Polvo Plata', fuerza: 'Cinturón Negro', mente: 'Cuchara Torcida', espectro: 'Hechizo', sombra: 'Gafas de Sol', dragon: 'Colmillo Dragón', luz: 'Pluma Feérica', sonido: 'Pañuelo Seda' };
   Object.entries(TIPOS).forEach(([k, t]) => { OBJETOS['gema_' + k] = ob(POTENCIADORES[k], `Tipo ${t.nombre}: técnicas un 25 % más fuertes`, 1100, { fuerza: 1.25, tipo: k }); });
   /* El objeto que de verdad le sirve a este jugador. */
-  const objetoDe = b => {
+  const objetoDe = (b, puesto) => {
     const o = OBJETOS[b.objeto];
-    return o && (!o.puesto || o.puesto === b.puesto) && (!o.tipo || o.tipo === b.tipo) ? o : {};
+    return o && (!o.puesto || o.puesto === (puesto || b.puesto)) && (!o.tipo || o.tipo === b.tipo) ? o : {};
   };
   const PRECIO_PIEDRA = 1500, PRECIO_SOBRE = 15000, ESPERA_GRATIS = 6 * 3600 * 1000;
   /* Un sobre gratis cada 6 horas de reloj; no se acumulan. Devuelve lo que falta para el siguiente. */

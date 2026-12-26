@@ -5,6 +5,7 @@
   const COLUMNAS = { nombre: 'nombre', tipo: 'tipo', puesto: 'puesto', posicion: 'puesto', minima: 'min', min: 'min', maxima: 'max', max: 'max',
     precio: 'precio', evoluciona_a: 'a', 'evoluciona a': 'a', evolucion: 'a', imagen: 'imagen' };
   const PUESTOS = { por: 'POR', portero: 'POR', def: 'DEF', defensa: 'DEF', med: 'MED', mediocentro: 'MED', del: 'DEL', delantero: 'DEL' };
+  const PUESTO = ['POR', 'DEF', 'MED', 'DEL'];       // se reparte al azar: todos valen para todo
   const clave = archivo => llano(String(archivo).replace(/\.[a-z0-9]+$/i, ''));
 
   /* Separa en celdas; vale «;» o «,», con comillas opcionales. */
@@ -72,7 +73,7 @@
       if (!p && !deSerie) {
         if (!x.tipo) { avisos.push(`${x.nombre}: es nueva y le falta el tipo.`); return; }
         const min = x.min || 65, max = x.max || 75;
-        p = { id: propias.reduce((n, q) => Math.max(n, q.id), 10000) + 1, nombre: x.nombre, tipo: x.tipo, puesto: x.puesto || 'DEL', base: Math.round((min + max) / 2), a: 0, img: '' };
+        p = { id: propias.reduce((n, q) => Math.max(n, q.id), 10000) + 1, nombre: x.nombre, tipo: x.tipo, puesto: x.puesto || PUESTO[Math.floor(Math.random() * 4)], base: Math.round((min + max) / 2), a: 0, img: '' };
         propias.push(p);
         x = Object.assign({ min, max }, x);
         nuevas++;
@@ -83,10 +84,11 @@
         if (x.puesto) p.puesto = x.puesto;
         if (x.min) p.base = Math.round((x.min + x.max) / 2);
         const img = dibujo(x, x.nombre);
-        if (img) p.img = img;
+        if (img) { p.img = img; delete a.img; }
       } else {
         if (x.tipo) a.tipo = x.tipo;
-        if (x.imagen) avisos.push(`${x.nombre}: es una criatura que ya venía con el juego; se cambia todo menos el dibujo.`);
+        const img = dibujo(x, x.nombre);
+        if (img) a.img = img;
       }
       if (x.min) { a.min = x.min; a.max = x.max; }
       if (x.precio !== undefined) a.precio = x.precio;
