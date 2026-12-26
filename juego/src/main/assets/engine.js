@@ -126,13 +126,33 @@
   }
 
   /* Al cambiar un ajuste, los jugadores que ya existen se adaptan. */
-  function aplicarAjuste(m, id) {
-    const a = D.ajuste(id);
+  function aplicarAjuste(m, id, tipoAntes) {
+    const a = D.ajuste(id), esp = D.especie(id);
     m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || []), m.mercado.concat(...m.equipos.map(e => (e.porVer || []).concat(e.cofre || [])))).forEach(b => {
-      if (b.especie !== id || !a || !a.min) return;
+      if (b.especie !== id) return;
+      if (tipoAntes && esp && b.tipo === tipoAntes) b.tipo = esp.tipo;      // si usó un prisma, se respeta
+      if (!a || !a.min) return;
       b.potencial = a.max;
       ceñir(b);
     });
+  }
+
+  /* Mete en la plantilla las criaturas del usuario; si no caben, salen las más flojas que no sean suyas. */
+  function ficharPropias(m, e, ids) {
+    let n = 0;
+    ids.forEach(id => {
+      const esp = D.especie(id);
+      if (!esp) return;
+      if (e.plantilla.length >= MAX_PLANTILLA) {
+        const fuera = e.plantilla.filter(b => !D.especie(b.especie).propia && (b.puesto !== 'POR' || e.plantilla.filter(x => x.puesto === 'POR').length > 1)).sort((a, b) => a.media - b.media)[0];
+        if (!fuera) return;
+        e.plantilla.splice(e.plantilla.indexOf(fuera), 1);
+      }
+      anadirPropia(m, e, id);
+      n++;
+    });
+    autoAlinear(e);
+    return n;
   }
 
   /* Una especie cuya media ronde la pedida (las leyendas solo si se pide muy alto). */
@@ -1067,7 +1087,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

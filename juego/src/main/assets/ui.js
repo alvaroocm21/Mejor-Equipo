@@ -127,6 +127,7 @@
     const humanos = mundo.equipos.filter(e => e.humano);
     const turno = e => M.enTurno(mundo, e.id);
     let h = titulo('partido', 'FaunaGol') + mascota(humanos.length ? '¿Quién juega ahora? Cuando todas las cuentas estén listas, se juega la jornada.' : 'Bienvenido. Crea tu primer equipo para empezar la liga.');
+    h += boton('✎ Mis criaturas: nombre, tipo y rango', 'ir', 'editor', 'amarillo ancho');
     humanos.forEach(e => {
       h += `<div class="panel"><div class="fila"><img alt="" width="48" height="48" src="${A.criatura(mejorDe(e))}" style="background:${esc(e.color)};border:3px solid #2a1c3f">` +
         `<div class="crece"><h2 style="margin:0">${escudo(e, 24)} ${esc(e.nombre)}</h2><div class="suave">${!turno(e) ? '💤 Descansa' : e.listo ? '✅ Listo' : '⏳ Pendiente'} · media ${M.fuerza(e).media} · ${e.titulos} títulos</div></div>` +
@@ -138,6 +139,7 @@
     if (humanos.length < M.MAX_PERFILES) {
       h += `<div class="panel"><h2>Nueva cuenta</h2><input id="nombre" maxlength="24" placeholder="Nombre del equipo">` +
         `<input id="color" type="color" value="#e8603c"><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN de 4 cifras (opcional)">` +
+        (propias.some(p => !p.oculta) ? '<label class="casilla"><input id="conPropias" type="checkbox" checked> Empezar con mis criaturas</label>' : '') +
         `${boton('Crear equipo', 'crear', '', 'rosa ancho')}</div>`;
     }
     if (mundo.historial.length) {
@@ -354,7 +356,8 @@
   }
 
   /* ---- editor de criaturas ---- */
-  const nueva = () => ({ id: 0, nombre: '', tipo: 'fuego', puesto: 'DEL', base: 70, a: 0, img: '' });
+  const nueva = () => ({ id: 0, nombre: '', tipo: 'fuego', puesto: 'DEL', base: 70, min: 65, max: 75, a: 0, img: '' });
+  const rango = p => { const a = ajustes[p.id]; return a && a.min ? (a.min === a.max ? String(a.min) : `${a.min}-${a.max}`) : String(p.base); };
   const opciones = (lista, actual) => lista.map(([k, t]) => `<option value="${k}" ${String(k) === String(actual) ? 'selected' : ''}>${t}</option>`).join('');
   function vistaEditor() {
     const x = borrador || (borrador = nueva());
@@ -367,14 +370,15 @@
       `<label>Nombre</label><input data-e="nombre" maxlength="16" value="${esc(x.nombre)}" placeholder="Nombre">` +
       `<label>Tipo</label><select data-e="tipo">${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), x.tipo)}</select>` +
       `<label>Posición</label><select data-e="puesto">${opciones(Object.entries(M.PUESTOS), x.puesto)}</select>` +
-      `<label>Media (40 a 95)</label><input data-e="base" type="number" inputmode="numeric" min="40" max="95" value="${x.base}">` +
+      `<div class="fila"><div class="crece"><label>Rango: mínima (30-99)</label><input data-e="min" type="number" inputmode="numeric" value="${x.min}"></div>` +
+      `<div class="crece"><label>Máxima (30-99)</label><input data-e="max" type="number" inputmode="numeric" value="${x.max}"></div></div>` +
       `<label>Evoluciona a</label><select data-e="a">${opciones([[0, 'Nadie'], ...destinos.map(p => [p.id, esc(p.nombre)])], x.a)}</select>` +
       `<label>Dibujo (si no pones ninguno, se inventa uno)</label><input data-e="img" type="file" accept="image/*">` +
       (vista ? `<div style="text-align:center"><img alt="" width="96" height="96" src="${vista}"></div>` : '') +
       boton('Guardar', 'guardarCriatura', '', 'verde ancho') + (x.id ? boton('Cancelar', 'nuevaCriatura', '', 'ancho') : '') + '</div>' +
       `<div class="panel"><h2>Mis criaturas</h2>${propias.filter(p => !p.oculta).map(p =>
-        `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${M.TIPOS[p.tipo].nombre} · ${p.puesto} · ${p.base}</div></div>` +
-        boton('Fichar', 'ficharPropia', p.id, 'amarillo') + boton('✎', 'editarCriatura', p.id) +
+        `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${M.TIPOS[D.especie(p.id).tipo].nombre} · ${p.puesto} · ${rango(p)}</div></div>` +
+        (yo === null ? '' : boton('Fichar', 'ficharPropia', p.id, 'amarillo')) + boton('✎', 'editarCriatura', p.id) +
         boton(confirmando === 'retirar' + p.id ? '¿Seguro?' : '✕', 'retirar', p.id, 'rojo') + '</div>').join('') || '<div class="suave">Todavía no has creado ninguna.</div>'}</div>`;
   }
 
@@ -382,9 +386,10 @@
     const lista = D.especies.filter(x => !x.oculta).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     const x = D.especie(ajustando) || lista[0], a = ajustes[x.id] || {};
     ajustando = x.id;
-    return `<div class="panel" id="ajuste"><h2>Valoración y precio</h2>` +
+    return `<div class="panel" id="ajuste"><h2>Tipo, rango y precio</h2>` +
       `<select id="especie">${lista.map(y => `<option value="${y.id}" ${y.id === x.id ? 'selected' : ''}>${esc(y.nombre)}${ajustes[y.id] ? ' ✔' : ''}</option>`).join('')}</select>` +
       `<div class="fila">${foto({ especie: x.id }, 56)}<div class="suave">${M.TIPOS[x.tipo].nombre} · media habitual ${x.base}</div></div>` +
+      `<label>Tipo</label><select id="ajTipo"><option value="">Como venga de serie (${M.TIPOS[x.tipoSerie || x.tipo].nombre})</option>${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), a.tipo)}</select>` +
       `<div class="fila"><div class="crece"><label>Mínima (30-99)</label><input id="ajMin" type="number" inputmode="numeric" value="${a.min || ''}" placeholder="auto"></div>` +
       `<div class="crece"><label>Máxima (30-99)</label><input id="ajMax" type="number" inputmode="numeric" value="${a.max || ''}" placeholder="auto"></div></div>` +
       `<label>Precio en € (vacío = según su media)</label><input id="ajPrecio" type="number" inputmode="numeric" value="${a.precio === undefined || a.precio === null ? '' : a.precio}" placeholder="auto">` +
@@ -426,13 +431,14 @@
       if (otra === a && f.de !== id) f.de = null;
       if (otra === de && f.a !== id) f.a = null;
     });
-    nuevos[id] = { min, max, precio, de, a };
+    nuevos[id] = { min, max, precio, de, a, tipo: valorDe('ajTipo') || null };
+    const tipoAntes = D.especie(id).tipo;
     Object.keys(nuevos).forEach(k => { if (Object.values(nuevos[k]).every(v => v === null || v === undefined)) delete nuevos[k]; });
     D.ajustes(nuevos);
     if ((de && D.especie(id).de !== de) || (a && D.especie(id).a !== a)) { D.ajustes(ajustes); return 'Esa evolución haría un círculo.'; }
     ajustes = nuevos;
     localStorage.setItem(AJUSTES, JSON.stringify(ajustes));
-    M.aplicarAjuste(mundo, id);
+    M.aplicarAjuste(mundo, id, tipoAntes);
     return '';
   }
 
@@ -444,11 +450,19 @@
     const x = borrador;
     x.nombre = x.nombre.trim();
     if (!x.nombre) return 'Ponle un nombre.';
-    x.base = Math.max(40, Math.min(95, Math.round(Number(x.base)) || 70));
+    const min = Math.round(Number(x.min)), max = Math.round(Number(x.max));
+    if (!(min >= 30 && max <= 99 && min <= max)) return 'El rango va de 30 a 99, y la mínima no puede pasar a la máxima.';
+    x.base = Math.round((min + max) / 2);
     if (!x.id) x.id = propias.reduce((n, p) => Math.max(n, p.id), 10000) + 1;
     const i = propias.findIndex(p => p.id === x.id), antes = propias.slice();
-    if (i < 0) propias.push(x); else propias[i] = x;
+    const guardada = Object.assign({}, x);
+    delete guardada.min; delete guardada.max;
+    if (i < 0) propias.push(guardada); else propias[i] = guardada;
     try { guardarPropias(); } catch (e) { propias = antes; D.propias(propias); return 'No queda sitio: usa menos dibujos.'; }
+    ajustes[x.id] = Object.assign({}, ajustes[x.id], { min, max, tipo: null });
+    D.ajustes(ajustes);
+    localStorage.setItem(AJUSTES, JSON.stringify(ajustes));
+    M.aplicarAjuste(mundo, x.id);
     // Los jugadores que ya la tienen se actualizan (salvo el apodo que les hayas puesto).
     mundo.equipos.forEach(q => q.plantilla.concat(q.cantera || []).concat(mundo.mercado).forEach(b => {
       if (b.especie === x.id) Object.assign(b, { tipo: x.tipo, nombre: b.apodo || x.nombre });
@@ -549,6 +563,7 @@
   }
 
   const NOTAS = [
+    ['26.0', 'Crea tus criaturas con su tipo y rango antes de crear el equipo, y cambia el tipo de cualquiera.'],
     ['25.0', 'Los objetos cambian de nombre; lo que ya tenías se conserva.'],
     ['24.0', 'Muchos objetos nuevos en la tienda, con una gema para cada tipo.'],
     ['23.0', 'Estado de forma: la media sube y baja según cómo rinde cada jugador.'],
@@ -645,6 +660,7 @@
     if (pantalla === 'jugando') h = '';
     else if (pantalla === 'partido') h = vistaPartido();
     else if (pantalla === 'resultados') h = vistaResultados();
+    else if (!e && pantalla === 'editor') h = boton('← Volver', 'ir', 'inicio', 'ancho') + vistaEditor();
     else if (!e) h = vistaCuentas();
     else {
       const sinLeer = e.correo.filter(x => !x.leido).length;
@@ -868,8 +884,12 @@
       }
       case 'dejarSobre': apertura = null; cerrarModal(); pintar(); return;
       case 'crear': {
+        const casilla = document.getElementById('conPropias');
+        const mias = casilla && casilla.checked ? propias.filter(p => !p.oculta).map(p => p.id) : [];
+        // Sin cuentas todavía, la liga se rehace para que los rivales también las usen.
+        if (mias.length && !mundo.equipos.some(q => q.humano)) mundo = M.nuevoMundo(Date.now() | 0);
         const r = M.crearPerfil(mundo, valorDe('nombre'), valorDe('color'), valorDe('pin'));
-        if (r.error) error = r.error; else { abrirSesion(r.equipo.id); arriba = true; }
+        if (r.error) error = r.error; else { M.ficharPropias(mundo, r.equipo, mias); abrirSesion(r.equipo.id); arriba = true; }
         break;
       }
       case 'entrar': if (mundo.equipos[id].pin) entrando = id; else { abrirSesion(id); arriba = true; } break;
@@ -888,11 +908,11 @@
       }
       case 'sub': sub = d; break;
       case 'guardarAjuste': error = guardarAjuste(id); if (!error) avisar('Guardado.'); break;
-      case 'quitarAjuste': delete ajustes[id]; localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); D.ajustes(ajustes); break;
+      case 'quitarAjuste': { const antes = D.especie(id).tipo; delete ajustes[id]; localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); D.ajustes(ajustes); M.aplicarAjuste(mundo, id, antes); break; }
       case 'ajustar': ajustando = id; cerrarModal(); pantalla = 'editor'; arriba = true; break;
       case 'guardarCriatura': error = guardarCriatura(); if (!error) avisar('Guardada.'); break;
       case 'nuevaCriatura': borrador = null; break;
-      case 'editarCriatura': borrador = Object.assign({}, propias.find(p => p.id === id)); arriba = true; break;
+      case 'editarCriatura': { const p = propias.find(q => q.id === id), a = ajustes[id] || {}; borrador = Object.assign({}, p, { min: a.min || p.base, max: a.max || p.base }); } arriba = true; break;
       case 'retirar': {
         propias.find(p => p.id === id).oculta = true;
         propias.forEach(p => { if (p.a === id) p.a = 0; });
@@ -959,16 +979,16 @@
     }
     if (ev.target.id === 'escudo' && ev.target.files[0] && yo !== null) { leerEscudo(ev.target.files[0], mundo.equipos[yo]); return; }
     if (ev.target.dataset.e === 'img' && ev.target.files[0]) { leerDibujo(ev.target.files[0]); return; }
+    const t = ev.target;
+    if (t.id === 'especie') { ajustando = Number(t.value); pintar(); return; }
     const e = yo === null ? null : mundo.equipos[yo];
     if (!e) return;
-    const t = ev.target;
     if (t.id === 'tactica') e.tactica = t.value;
     else if (t.id === 'formacion') { M.cambiarFormacion(e, t.value); if (modal.style.display === 'block') previaModal(e); }
     else if (t.id === 'prisma') { const id = Number(t.dataset.b); if (M.usarPrisma(e, id, t.value)) return; fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else if (t.id === 'capitan') e.capitan = Number(t.value);
     else if (t.id === 'stat') entrenoStat = t.value;
     else if (t.id === 'granRival') e.rival = Number(t.value);
-    else if (t.id === 'especie') ajustando = Number(t.value);
     else if (t.id === 'objeto') { const id = Number(t.dataset.b); M.equipar(e, id, t.value); fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else return;
     guardar();
@@ -980,6 +1000,7 @@
     if (modal.style.display === 'block') { cerrarModal(); return true; }
     if (pantalla === 'jugando') { G.menu(); return true; }
     if (pantalla === 'partido') pantalla = 'resultados';
+    else if (yo === null && pantalla === 'editor') pantalla = 'inicio';
     else if (yo === null && pantalla !== 'resultados') return false;
     else if (yo !== null && pantalla !== 'inicio') pantalla = 'inicio';
     else cerrarSesion();
