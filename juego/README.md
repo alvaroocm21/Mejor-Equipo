@@ -21,6 +21,8 @@ Previa y resumen de cada jornada, minuto a minuto con estadísticas, lesiones y 
 
 ## Editor
 
+Para cualquier criatura se puede fijar la media mínima y máxima y el precio.
+
 En «Editor» se crean criaturas propias (nombre, tipo, posición, media, evolución y dibujo) y en la ficha de cada jugador se le cambia el nombre.
 
 ## Criaturas de Tuxemon

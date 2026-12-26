@@ -10,6 +10,11 @@
   try { propias = JSON.parse(localStorage.getItem(PROPIAS)) || []; } catch (e) { /* lista dañada */ }
   window.Dex.propias(propias);
   let borrador = null;                  // criatura que se está creando o cambiando
+  const AJUSTES = 'faunagol.ajustes';   // rango y precio por criatura
+  let ajustes = {};
+  try { ajustes = JSON.parse(localStorage.getItem(AJUSTES)) || {}; } catch (e) { /* dañados */ }
+  window.Dex.ajustes(ajustes);
+  let ajustando = null;                 // especie elegida en el editor
   let mundo = cargar();
   let yo = null;          // id del equipo con la sesión abierta
   let pantalla = 'cuentas';
@@ -244,7 +249,7 @@
     // Solo puede evolucionar a otra que no tenga ya una anterior ni lleve de vuelta a esta.
     const vuelve = id => { for (let y = propias.find(p => p.id === id); y; y = propias.find(p => p.id === y.a)) if (y.id === x.id) return true; return false; };
     const destinos = propias.filter(p => !p.oculta && p.id !== x.id && !(x.id && vuelve(p.id)) && !propias.some(q => q.a === p.id && q.id !== x.id));
-    return titulo('album', 'Editor') + mascota('Crea tus propias criaturas. Saldrán en sobres, mercado y rivales, y puedes meterlas ya en tu equipo.') +
+    return titulo('album', 'Editor') + mascota('Crea tus propias criaturas y fija la valoración y el precio de cualquiera.') + panelAjuste() +
       `<div class="panel"><h2>${x.id ? 'Cambiar criatura' : 'Nueva criatura'}</h2>` +
       `<label>Nombre</label><input data-e="nombre" maxlength="16" value="${esc(x.nombre)}" placeholder="Nombre">` +
       `<label>Tipo</label><select data-e="tipo">${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), x.tipo)}</select>` +
@@ -258,6 +263,36 @@
         `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${M.TIPOS[p.tipo].nombre} · ${p.puesto} · ${p.base}</div></div>` +
         boton('Fichar', 'ficharPropia', p.id, 'amarillo') + boton('✎', 'editarCriatura', p.id) +
         boton(confirmando === 'retirar' + p.id ? '¿Seguro?' : '✕', 'retirar', p.id, 'rojo') + '</div>').join('') || '<div class="suave">Todavía no has creado ninguna.</div>'}</div>`;
+  }
+
+  function panelAjuste() {
+    const lista = D.especies.filter(x => !x.oculta).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    const x = D.especie(ajustando) || lista[0], a = ajustes[x.id] || {};
+    ajustando = x.id;
+    return `<div class="panel" id="ajuste"><h2>Valoración y precio</h2>` +
+      `<select id="especie">${lista.map(y => `<option value="${y.id}" ${y.id === x.id ? 'selected' : ''}>${esc(y.nombre)}${ajustes[y.id] ? ' ✔' : ''}</option>`).join('')}</select>` +
+      `<div class="fila">${foto({ especie: x.id }, 56)}<div class="suave">${M.TIPOS[x.tipo].nombre} · media habitual ${x.base}</div></div>` +
+      `<div class="fila"><div class="crece"><label>Mínima (30-99)</label><input id="ajMin" type="number" inputmode="numeric" value="${a.min || ''}" placeholder="auto"></div>` +
+      `<div class="crece"><label>Máxima (30-99)</label><input id="ajMax" type="number" inputmode="numeric" value="${a.max || ''}" placeholder="auto"></div></div>` +
+      `<label>Precio en € (vacío = según su media)</label><input id="ajPrecio" type="number" inputmode="numeric" value="${a.precio === undefined || a.precio === null ? '' : a.precio}" placeholder="auto">` +
+      boton('Guardar', 'guardarAjuste', x.id, 'verde ancho') + (ajustes[x.id] ? boton('Volver a lo automático', 'quitarAjuste', x.id, 'ancho') : '') + '</div>';
+  }
+
+  function guardarAjuste(id) {
+    const num = k => { const v = valorDe(k).trim(); return v === '' ? null : Math.round(Number(v)); };
+    let min = num('ajMin'), max = num('ajMax');
+    const precio = num('ajPrecio');
+    if (min !== null || max !== null) {
+      min = min === null ? max : min;
+      max = max === null ? min : max;
+      if (!(min >= 30 && max <= 99 && min <= max)) return 'La media va de 30 a 99, y la mínima no puede pasar a la máxima.';
+    }
+    if (precio !== null && !(precio >= 0)) return 'El precio no puede ser negativo.';
+    if (min === null && precio === null) delete ajustes[id];
+    else ajustes[id] = { min, max, precio };
+    localStorage.setItem(AJUSTES, JSON.stringify(ajustes));
+    M.aplicarAjuste(mundo, id);
+    return '';
   }
 
   function guardarPropias() {
@@ -411,7 +446,7 @@
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
       `<div>${M.TIPOS[b.tipo].nombre} · ${M.PUESTOS[b.puesto]} · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €` +
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
-      `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') +
+      `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
@@ -429,7 +464,7 @@
     abrirModal(`<div class="panel" style="text-align:center"><div class="revelar">${foto(comoBicho(elegida), 160)}</div><h2>${elegida.id}. ${elegida.nombre}</h2>` + (elegida.tux ? `<div class="suave">Dibujo de ${esc(elegida.autor)} (Tuxemon)</div>` : '') +
       `<div>${M.TIPOS[elegida.tipo].nombre} · ${D.RAREZAS[elegida.rareza]} · juega de ${M.PUESTOS[elegida.puesto].toLowerCase()} · media ${elegida.base}</div>` +
       (cadena.length > 1 ? `<div class="cadena">${cadena.map(c => `<div>${foto(comoBicho(c), 56, !e.album.includes(c.id))}<small>${e.album.includes(c.id) ? c.nombre : '???'}</small></div>`).join('<b>▶</b>')}</div>` : '') +
-      boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
+      boton('Valoración y precio', 'ajustar', elegida.id, 'ancho') + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
 
   function rivalModal(e, x) {
@@ -548,6 +583,9 @@
         break;
       }
       case 'sub': sub = d; break;
+      case 'guardarAjuste': error = guardarAjuste(id); if (!error) avisar('Guardado.'); break;
+      case 'quitarAjuste': delete ajustes[id]; localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); break;
+      case 'ajustar': ajustando = id; cerrarModal(); pantalla = 'editor'; arriba = true; break;
       case 'guardarCriatura': error = guardarCriatura(); if (!error) avisar('Guardada.'); break;
       case 'nuevaCriatura': borrador = null; break;
       case 'editarCriatura': borrador = Object.assign({}, propias.find(p => p.id === id)); arriba = true; break;
@@ -615,6 +653,7 @@
     else if (t.id === 'prisma') { const id = Number(t.dataset.b); if (M.usarPrisma(e, id, t.value)) return; fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else if (t.id === 'capitan') e.capitan = Number(t.value);
     else if (t.id === 'stat') entrenoStat = t.value;
+    else if (t.id === 'especie') ajustando = Number(t.value);
     else if (t.id === 'objeto') { const id = Number(t.dataset.b); M.equipar(e, id, t.value); fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else return;
     guardar();

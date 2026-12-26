@@ -119,3 +119,19 @@ test('sucesos: historias, bajas y relato a lo largo de varias temporadas', () =>
   assert.ok(lineas > 400 && bajas > 0);
   ['flechazo', 'cita', 'visita', 'nota', 'chivato'].forEach(id => assert.ok(vistas.has(id), id));
 });
+
+test('rango de media y precio fijados por el usuario', () => {
+  const D = require('../src/main/assets/dex.js');
+  const m = M.nuevoMundo(10);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const b = e.plantilla[0];
+  D.ajustes({ [b.especie]: { min: 90, max: 92, precio: 1234 } });
+  M.aplicarAjuste(m, b.especie);
+  assert.ok(b.media >= 90 && b.media <= 92);
+  assert.strictEqual(M.valor(b), 1234);
+  for (let i = 0; i < 18; i++) { e.listo = true; M.jugarJornada(m); assert.ok(e.plantilla.filter(x => x.especie === b.especie).every(x => x.media >= 90 && x.media <= 92)); }
+  D.ajustes({ [b.especie]: { min: null, max: null, precio: 0 } });
+  assert.strictEqual(M.valor(b), 0);
+  D.ajustes({});
+  assert.ok(M.valor(b) > 0);
+});

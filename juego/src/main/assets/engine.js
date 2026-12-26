@@ -72,17 +72,37 @@
 
   const poner = (b, esp) => Object.assign(b, { especie: esp.id, tipo: esp.tipo, nombre: b.apodo || esp.nombre });
 
+  /* Media mínima, máxima y habitual de una especie, con lo que haya fijado el usuario. */
+  const centro = e => { const a = D.ajuste(e.id); return a && a.min ? Math.round((a.min + a.max) / 2) : e.base; };
+  const minimo = e => { const a = D.ajuste(e.id); return a && a.min || e.base; };
+  /* Mete la media y el tope de un jugador dentro del rango de su criatura. */
+  function ceñir(b) {
+    const a = D.ajuste(b.especie);
+    if (!a || !a.min) return;
+    b.media = acotar(b.media, a.min, a.max);
+    b.potencial = acotar(b.potencial, b.media, a.max);
+  }
+  /* Al cambiar un ajuste, los jugadores que ya existen se adaptan. */
+  function aplicarAjuste(m, id) {
+    const a = D.ajuste(id);
+    m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || []), m.mercado.slice()).forEach(b => {
+      if (b.especie !== id || !a || !a.min) return;
+      b.potencial = a.max;
+      ceñir(b);
+    });
+  }
+
   /* Una especie cuya media ronde la pedida (las leyendas solo si se pide muy alto). */
   function especiePara(m, objetivo, puesto) {
-    const vale = e => !e.oculta && (e.rareza === 3) === (objetivo >= 88) && Math.abs(e.base - objetivo) <= 6;
+    const vale = e => !e.oculta && (e.rareza === 3) === (objetivo >= 88) && Math.abs(centro(e) - objetivo) <= 6;
     // Las creadas por el usuario salen la mitad de las veces que encajan.
-    const mias = D.especies.filter(e => e.propia && !e.oculta && Math.abs(e.base - objetivo) <= 12);
+    const mias = D.especies.filter(e => e.propia && !e.oculta && Math.abs(centro(e) - objetivo) <= 12);
     if (mias.length && azar(m) < 0.5) return elegir(m, mias);
     let lista = D.especies.filter(e => vale(e) && e.puesto === puesto);
     if (lista.length < 3 || azar(m) < 0.25) lista = D.especies.filter(vale);
     // Nueve de cada diez veces, una de Tuxemon (aunque su media se aleje algo más).
     if (objetivo < 88 && azar(m) < 0.9) {
-      const tux = D.especies.filter(e => e.tux && Math.abs(e.base - objetivo) <= 9);
+      const tux = D.especies.filter(e => e.tux && Math.abs(centro(e) - objetivo) <= 9);
       const suyas = tux.filter(e => e.puesto === puesto);
       if (tux.length) return elegir(m, suyas.length >= 3 ? suyas : tux);
     }
@@ -96,6 +116,9 @@
       energia: 100, moral: 70, goles: 0, mas: { atq: 0, def: 0, vel: 0, est: 0 }, objeto: '', entrenado: '',
       variocolor: azar(m) < (suerte || 0.015), aspecto: esp.rasgos }, esp);
     b.potencial = acotar(b.media + Math.max(4, entero(m, 6, 30) - (b.edad - 17)), b.media, 99);
+    const a = D.ajuste(esp.id);
+    if (a && a.min) b.media = entero(m, a.min, a.max);
+    ceñir(b);
     return b;
   }
 
@@ -105,7 +128,8 @@
     if (!esp) return 'No existe.';
     if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
     const b = poner(crearBicho(m, esp.puesto, esp.base), esp);
-    Object.assign(b, { media: esp.base, potencial: acotar(esp.base + 10, esp.base, 99), aspecto: esp.rasgos, variocolor: false });
+    Object.assign(b, { media: centro(esp), potencial: acotar(centro(esp) + 10, centro(esp), 99), aspecto: esp.rasgos, variocolor: false });
+    ceñir(b);
     e.plantilla.push(b);
     anotarAlbum(e, b);
     return '';
@@ -127,16 +151,21 @@
   /* Cambia de forma cuando su media alcanza la de la siguiente etapa. */
   function evolucionar(b, forzar) {
     const esp = D.especie(b.especie), sig = esp && D.especie(esp.a);
-    if (!sig || (!forzar && b.media < sig.base - 2)) return null;
+    if (!sig || (!forzar && b.media < minimo(sig) - 2)) return null;
     const antes = b.nombre;
     poner(b, sig);
     if (forzar) b.media = acotar(Math.max(b.media + 3, sig.base - 2), 30, 99);
     b.potencial = Math.max(b.potencial, b.media);
+    ceñir(b);
     return `¡${antes} ha evolucionado a ${b.nombre}!`;
   }
 
-  const valor = b => Math.round(Math.pow(b.media / 10, 3) * (b.edad < 23 ? 1.5 : b.edad > 30 ? 0.6 : 1)) * 10 * (b.variocolor ? 2 : 1);
-  const sueldo = b => Math.round(valor(b) / (b.variocolor ? 200 : 100)) * 2;
+  const valor = b => {
+    const a = D.ajuste(b.especie);
+    return a && a.precio >= 0 && a.precio !== null && a.precio !== undefined ? a.precio : valorNormal(b);
+  };
+  const valorNormal = b => Math.round(Math.pow(b.media / 10, 3) * (b.edad < 23 ? 1.5 : b.edad > 30 ? 0.6 : 1)) * 10 * (b.variocolor ? 2 : 1);
+  const sueldo = b => Math.round(valorNormal(b) / (b.variocolor ? 200 : 100)) * 2;
 
   function crearEquipo(m, nombre, base) {
     const e = { id: m.equipos.length, nombre, humano: false, color: '#888888', pin: '', dinero: 3000,
@@ -483,6 +512,7 @@
     const puntos = acierto > 0.85 ? 3 : acierto > 0.6 ? 2 : acierto > 0.3 ? 1 : 0;
     b.mas[stat] += puntos;
     if (puntos && b.media < b.potencial && azar(m) < 0.25 * puntos + e.estadio.personal * 0.06) b.media++;
+    ceñir(b);
     return { puntos, evolucion: evolucionar(b) };
   }
 
@@ -517,6 +547,7 @@
     const veces = b.variocolor ? 3 : 1;
     Object.entries(MEDICINAS[k][3]).forEach(([s, n]) => { b.mas[s] += n * veces; });
     if (k === 'caramelo') b.media = acotar(b.media + veces, 30, 99);
+    ceñir(b);
     return { evolucion: evolucionar(b) };
   }
   function usarPiedra(e, id) {
@@ -655,6 +686,7 @@
           b.energia = Math.round(acotar(b.energia + gasto + 8 + e.estadio.instalaciones * 2, 0, 100));
           b.moral = acotar(b.moral + (dif > 0 ? 6 : dif < 0 ? -6 : 0) + (titulares.has(b.id) ? 1 : -3), 0, 100);
           if (titulares.has(b.id) && b.media < b.potencial && azar(m) < (b.edad < 24 ? 0.18 : 0.04)) b.media++;
+          ceñir(b);
           const ev = evolucionar(b);
           if (ev) { anotarAlbum(e, b); if (e.humano) carta(e, b.nombre, 'Evolución', ev); }
         });
@@ -748,7 +780,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

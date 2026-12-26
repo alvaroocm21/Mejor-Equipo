@@ -70,6 +70,10 @@
       porId.set(esp.id, esp);
     });
   }
-  const api = { especies, RAREZAS, propias, especie: id => porId.get(id) };
+  /* Rango de media y precio que fija el usuario, por id de especie. */
+  let fijados = {};
+  const ajustes = x => { fijados = x || {}; };
+  const ajuste = id => fijados[id];
+  const api = { especies, RAREZAS, propias, ajustes, ajuste, especie: id => porId.get(id) };
   if (typeof module !== 'undefined') module.exports = api; else root.Dex = api;
 })(this);
