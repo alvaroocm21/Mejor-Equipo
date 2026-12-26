@@ -81,13 +81,6 @@
 
   const resumen = r => `${esc(mundo.equipos[r.local].nombre)} ${r.goles[0]} - ${r.goles[1]} ${esc(mundo.equipos[r.visitante].nombre)}`;
 
-  function vistaJugando() {
-    const e = mundo.equipos[enJuego.id], r = mundo.equipos[enJuego.rival];
-    return `<div class="panel"><div class="marcador">${esc(e.nombre)} <span id="goles">0 - 0</span> ${esc(r.nombre)}</div><div class="marcador suave" id="minuto">0'</div></div>` +
-      '<canvas id="cancha" class="jugable" width="540" height="810"></canvas><div id="duelo"></div>' +
-      boton(confirmando === 'abandonar' ? 'Toca otra vez: el partido no contará' : 'Abandonar', 'abandonar', '', 'rojo ancho');
-  }
-
   function vistaInicio(e) {
     const { rival, casa } = M.rivalDe(mundo, e.id);
     const r = mundo.equipos[rival];
@@ -200,7 +193,7 @@
     G.parar();
     const e = yo === null ? null : mundo.equipos[yo];
     let h;
-    if (pantalla === 'jugando') h = vistaJugando();
+    if (pantalla === 'jugando') h = '';
     else if (pantalla === 'partido') h = vistaPartido();
     else if (pantalla === 'resultados') h = vistaResultados();
     else if (!e) h = vistaCuentas();
@@ -214,7 +207,7 @@
     if (nuevo) nuevo.scrollLeft = desliz;
     if (pantalla === 'jugando') {
       const partida = enJuego;
-      G.jugar(app, mundo, partida.id, partida.rival, s => { partida.final = s; });
+      G.jugar(app, mundo, partida.id, partida.rival, s => { partida.final = s; }, () => { pantalla = 'inicio'; pintar(); window.scrollTo(0, 0); });
     }
     if (pantalla === 'partido') {
       control = P.ver(document.getElementById('cancha'), mundo, ultima[viendo], (min, goles, fin) => {
@@ -258,16 +251,10 @@
       if (a === 'vender') fichaModal(e, e.plantilla.find(x => x.id === id)); else pintar();
       return;
     }
-    if (a === 'abandonar' && confirmando !== 'abandonar') {   // sin repintar: el partido sigue
-      confirmando = a;
-      b.textContent = 'Toca otra vez: el partido no contará';
-      return;
-    }
     confirmando = '';
     let error = '', arriba = false;
     switch (a) {
       case 'jugarMio': enJuego = { id: yo, rival: M.rivalDe(mundo, yo).rival }; pantalla = 'jugando'; arriba = true; break;
-      case 'abandonar': pantalla = 'inicio'; arriba = true; break;
       case 'acabar':
         M.registrarPartido(mundo, enJuego.id, enJuego.final.goles, enJuego.final.cronica);
         pantalla = 'inicio'; arriba = true; break;
@@ -323,7 +310,7 @@
   /* Botón Atrás de Android. Devuelve true si el juego lo ha usado. */
   window.atras = () => {
     if (modal.style.display === 'block') { cerrarModal(); return true; }
-    if (pantalla === 'jugando') { avisar('Usa «Abandonar» para salir del partido.'); return true; }
+    if (pantalla === 'jugando') { G.menu(); return true; }
     if (pantalla === 'partido') pantalla = 'resultados';
     else if (yo === null && pantalla !== 'resultados') return false;
     else if (yo !== null && pantalla !== 'inicio') pantalla = 'inicio';

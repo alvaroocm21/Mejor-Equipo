@@ -71,3 +71,39 @@ canvas.jugable { touch-action: none; user-select: none; max-height: 72vh; width:
 .revelar { width: 160px; margin: 10px auto; animation: salir .6s ease-out; }
 @keyframes salir { from { transform: scale(.2) rotate(-25deg); opacity: 0; } 70% { transform: scale(1.12) rotate(4deg); } }
 #aviso { position: fixed; bottom: 96px; left: 12px; right: 12px; z-index: 9; background: var(--crema); border: 3px solid var(--tinta); padding: 10px; display: none; text-align: center; font-weight: 800; }
+/* ---- partido jugable a pantalla completa ---- */
+.partido { position: fixed; inset: 0; background: #2b2552; z-index: 3; user-select: none; }
+.partido > canvas:first-child { width: 100%; height: 100%; touch-action: none; display: block; }
+.marco { position: absolute; top: 8px; left: 8px; right: 70px; display: flex; border: 3px solid var(--tinta); background: var(--tinta); gap: 3px; max-width: 420px; }
+.marco .lado { flex: 1; min-width: 0; padding: 4px 6px; color: #fff; font: 700 15px Pixel; white-space: nowrap; }
+.marco .lado b { display: block; overflow: hidden; text-overflow: ellipsis; }
+.marco .azul { background: #2f9ae8; } .marco .roja { background: #d9283f; }
+.marco i, .pe, .fis { display: block; height: 7px; background: rgba(0,0,0,.45); }
+.marco u, .pe u, .fis u { display: block; height: 100%; background: var(--amarillo); }
+.pe u { background: #45b8f0; } .fis u { background: #58d868; }
+.res { text-align: center; color: #ffdf7a; font-family: Pixel; padding: 0 8px; }
+.res strong { display: block; font-size: 24px; line-height: 1; } .res small { color: #8ef07a; font-size: 13px; }
+.partido .menu { position: absolute; top: 8px; right: 8px; font-size: 14px; }
+.partido .mini { position: absolute; top: 62px; right: 8px; border: 3px solid var(--tinta); width: 60px; height: 95px; pointer-events: none; }
+.partido .zoom { position: absolute; top: 172px; right: 8px; width: 46px; padding: 6px 0 9px; }
+.noticia { display: none; position: absolute; top: 66px; left: 8px; max-width: 62%; background: var(--crema); border: 3px solid var(--tinta); padding: 6px 9px; font-weight: 800; pointer-events: none; }
+.portador { display: none; position: absolute; left: 8px; bottom: 10px; gap: 8px; background: var(--crema); border: 3px solid var(--tinta); border-left-width: 9px; padding: 6px 8px; pointer-events: none; }
+.portador.azul { border-left-color: #2f9ae8; } .portador.roja { border-left-color: #d9283f; }
+.portador img { width: 52px; height: 52px; background: #bfe6f2; }
+.portador b { font: 700 16px Pixel; display: block; }
+.portador span { display: flex; align-items: center; gap: 5px; font-size: 11px; } .portador i { width: 90px; }
+.tipo { font: 800 10px Texto; font-style: normal; color: var(--tinta); padding: 0 5px; border: 2px solid var(--tinta); }
+.hoja { display: none; position: absolute; left: 6px; right: 6px; bottom: 6px; max-height: 88%; overflow-y: auto; max-width: 480px; margin: 0 auto; background: var(--crema); border: 3px solid var(--tinta); border-top: 6px solid var(--rojo); padding: 10px; }
+.quien { display: flex; align-items: center; gap: 8px; }
+.quien img { width: 54px; height: 54px; border: 3px solid #d9283f; background: #bfe6f2; }
+.quien.azul img { border-color: #2f9ae8; }
+.quien b { font: 700 18px Pixel; margin-right: 6px; }
+.vs { text-align: center; font: 700 24px Pixel; color: var(--rojo); margin: 2px; }
+.contigo { display: flex; align-items: center; gap: 5px; font-size: 12px; margin-top: 4px; } .contigo img { width: 30px; height: 30px; border: 2px solid #2f9ae8; }
+.pista { background: #fbe9c4; border-left: 5px solid #e59a1c; padding: 5px 8px; margin: 7px 0; font-weight: 800; }
+.opciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 6px; }
+.opciones .grande, .opciones .tecnica { grid-column: 1 / -1; background: #ffeeb0; }
+.choque { background: #ffeeb0; line-height: 1.1; } .choque em { display: block; font-style: normal; font-size: 28px; }
+button small { display: block; font: 800 10px/1.4 Texto; }
+.opciones .tecnica { text-align: left; }
+.lista { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
