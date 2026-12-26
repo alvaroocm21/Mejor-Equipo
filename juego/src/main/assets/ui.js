@@ -231,19 +231,12 @@
   }
 
   function vistaCopas(e) {
-    const nombre = id => `<span class="${id === e.id ? 'mio' : ''}">${esc(mundo.equipos[id].nombre)}</span>`;
-    const cruce = (a, b, fin) => `<div class="fila linea"><span class="crece">${nombre(a)} - ${nombre(b)}</span><b>${fin}</b></div>`;
     return titulo('liga', 'Copas') + mundo.copas.map(c => {
-      const x = C.COPAS[c.id], ahora = mundo.ronda && mundo.ronda.copa === c.id ? mundo.ronda : null;
-      let h = `<div class="panel"><h2>🏆 ${x.nombre}</h2><div class="suave">Se juega tras las jornadas ${x.fechas.join(', ')} · ${eur(x.ronda)} por ronda, ${eur(x.titulo)} al campeón</div>`;
-      if (c.id === 'champions') h += `<div class="suave">Entran los 4 primeros ${mundo.ultimaTabla ? 'de la temporada pasada' : 'de la liga en la jornada 4'} y 4 clubes extranjeros.</div>`;
-      C.FASES.forEach(f => {
-        const jugados = c.partidos.filter(p => p.fase === f);
-        if (jugados.length) h += `<h2>${f}</h2>` + jugados.map(p => cruce(p.local, p.visitante, `${p.goles[0]} - ${p.goles[1]}${p.penaltis ? ` (${p.penaltis[0]}-${p.penaltis[1]} p.)` : ''}`)).join('');
-      });
-      if (ahora) h += `<h2>${ahora.fase} (por jugar)</h2>` + ahora.cruces.map(([a, b]) => cruce(a, b, '')).join('');
-      if (c.campeon !== null) h += `<p class="marcador">Campeón: ${nombre(c.campeon)}</p>`;
-      return h + '</div>';
+      const x = C.COPAS[c.id], empezada = c.partidos.length || (mundo.ronda && mundo.ronda.copa === c.id);
+      return `<div class="gala-panel"><span class="rotulo">${x.nombre}</span>` +
+        `<p>Tras las jornadas ${x.fechas.join(', ')} · ${eur(x.ronda)} por ronda, ${eur(x.titulo)} al campeón</p>` +
+        (empezada ? '' : `<p>${c.id === 'champions' ? `Entran los 4 primeros ${mundo.ultimaTabla ? 'de la temporada pasada' : 'de la liga en la jornada 4'} y 4 clubes extranjeros.` : 'Tus equipos entran siempre.'}</p>`) +
+        window.Gala.cuadro(mundo, c, e.id) + '</div>';
     }).join('') +
       `<div class="panel"><h2>Tu vitrina</h2>${(e.copas || []).map(t => `<div>🏆 ${t.nombre} · temporada ${t.temporada}</div>`).join('') || '<div class="suave">Todavía vacía.</div>'}</div>` +
       ((mundo.premios || []).length ? `<div class="panel"><h2>Gala de premios</h2>${mundo.premios.map(p => `<div class="linea">T${p.temporada}: Balón Dorado ${esc(p.balon)} · Bota de Oro ${esc(p.bota)} (${p.goles})</div>`).join('')}</div>` : '');
@@ -472,7 +465,7 @@
     app.innerHTML = h;
     const nuevo = app.querySelector('nav');
     if (nuevo) nuevo.scrollLeft = desliz;
-    if (e && pantalla === 'inicio' && modal.style.display !== 'block') escenaModal(e);
+    if (e && pantalla === 'inicio' && modal.style.display !== 'block' && !cartelModal(e)) escenaModal(e);
     if (pantalla === 'jugando') {
       const partida = enJuego;
       G.jugar(app, mundo, partida.id, partida.rival, s => { partida.final = s; }, () => { pantalla = 'inicio'; pintar(); window.scrollTo(0, 0); });
@@ -486,7 +479,15 @@
   }
 
   const abrirModal = h => { modal.innerHTML = `<div>${h}</div>`; modal.style.display = 'block'; modal.scrollTop = 0; };
-  const cerrarModal = () => { modal.style.display = 'none'; modal.innerHTML = ''; };
+  const cerrarModal = () => { modal.style.display = 'none'; modal.innerHTML = ''; modal.className = ''; };
+
+  function cartelModal(e) {
+    const x = window.Gala.pendiente(mundo, M, e);
+    if (!x) return false;
+    abrirModal(x.html + boton('Continuar', 'cartel', x.clave, 'amarillo ancho'));
+    modal.className = 'gala';
+    return true;
+  }
 
   function fichaModal(e, b) {
     const [atq, def, vel] = M.atributos(b);
@@ -590,6 +591,7 @@
     let error = '', arriba = false;
     switch (a) {
       case 'previa': previaModal(e); return;
+      case 'cartel': e.carteles.push(d); e.carteles = e.carteles.slice(-20); guardar(); cerrarModal(); if (!cartelModal(e) && !escenaModal(e)) pintar(); return;
       case 'relato': relatoModal(ultima[id]); return;
       case 'escena': {
         const respuesta = H.resolver(mundo, e, id);

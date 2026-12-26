@@ -21,7 +21,7 @@ Previa y resumen de cada jornada, minuto a minuto con estadísticas, lesiones y 
 
 ## Copas
 
-Copa de la Liga y Copa de Campeones (con clubes extranjeros) entre jornadas, con penaltis, vitrina y gala de premios (`copas.js`).
+Copa de la Liga y Copa de Campeones (con clubes extranjeros) entre jornadas, con sorteo, cuadro, pantalla de campeón, penaltis, vitrina y gala de premios (`copas.js`).
 
 ## Editor
 

@@ -1,0 +1,72 @@
+/* Cómo se presentan las copas: escudos, sorteo, cruces, cuadro y campeón. */
+(function (root) {
+  'use strict';
+  const C = root.Copas, A = root.Arte;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const COLORES = ['#d9283f', '#2f7fe0', '#2e9e58', '#8a46c9', '#ee7b1d', '#0f9aa8', '#c4357f', '#5b6472'];
+  const color = e => e.humano ? e.color : COLORES[[...e.nombre].reduce((s, c) => s + c.charCodeAt(0), 0) % COLORES.length];
+  const siglas = e => e.nombre.split(/\s+/).filter(p => p.length > 1).map(p => p[0]).join('').slice(0, 3).toUpperCase() || e.nombre.slice(0, 2).toUpperCase();
+  const escudo = (e, t) => `<span class="escudo" style="background:${color(e)};width:${t}px;height:${Math.round(t * 1.1)}px;font-size:${Math.round(t * 0.34)}px">${esc(siglas(e))}</span>`;
+  const dibujo = (b, t) => `<img alt="" width="${t}" height="${t}" src="${A.criatura(b)}">`;
+  const estrellas = (e, n) => e.plantilla.slice().sort((a, b) => b.media - a.media).slice(0, n);
+
+  const tarjeta = (M, e, mia, n) => `<div class="equipo-copa ${mia ? 'mia' : ''}">${escudo(e, 34)}<b>${esc(e.nombre)}</b><small>Media ${M.fuerza(e).media}</small>` +
+    `<span class="figuras">${estrellas(e, n).map(b => `<span>${dibujo(b, 30)}<i>${b.media}</i></span>`).join('')}</span></div>`;
+
+  /* Árbol del torneo: tres columnas, de cuartos a la final. */
+  function cuadro(m, c, yo) {
+    const ahora = m.ronda && m.ronda.copa === c.id ? m.ronda : null;
+    const columnas = C.FASES.map((fase, i) => {
+      let cruces = c.partidos.filter(p => p.fase === fase);
+      if (!cruces.length && ahora && ahora.fase === fase) cruces = ahora.cruces.map(([a, b]) => ({ local: a, visitante: b }));
+      const huecos = 4 >> i;
+      let h = '';
+      for (let k = 0; k < huecos; k++) {
+        const p = cruces[k];
+        const fila = lado => {
+          if (!p) return '<div class="lado vacio">?</div>';
+          const id = lado ? p.visitante : p.local, e = m.equipos[id];
+          const pen = p.penaltis ? p.penaltis[lado] : null;
+          const gana = p.goles && (p.goles[lado] > p.goles[1 - lado] || p.goles[0] === p.goles[1] && pen > p.penaltis[1 - lado]);
+          return `<div class="lado ${gana ? 'gana' : p.goles ? 'pierde' : ''} ${id === yo ? 'mia' : ''}">${escudo(e, 16)}<span>${esc(e.nombre)}</span>` +
+            `<b>${p.goles ? p.goles[lado] : ''}${pen !== null && pen !== undefined ? `<sup>${pen}</sup>` : ''}</b></div>`;
+        };
+        h += `<div class="llave">${fila(0)}${fila(1)}</div>`;
+      }
+      return `<div class="columna"><small>${fase}</small>${h}</div>`;
+    }).join('');
+    return `<div class="cuadro">${columnas}</div>` + (c.campeon !== null ? `<div class="coronado">🏆 ${esc(m.equipos[c.campeon].nombre)}</div>` : '');
+  }
+
+  const participa = (m, c, id) => c.partidos.some(p => p.local === id || p.visitante === id) || !!(m.ronda && m.ronda.copa === c.id && m.ronda.cruces.some(p => p.includes(id)));
+
+  /* El cartel a pantalla completa que toca enseñar a esta cuenta, o null. */
+  function pendiente(m, M, e) {
+    e.carteles = e.carteles || [];
+    const nuevo = clave => !e.carteles.includes(clave);
+    for (const c of m.copas) {
+      const clave = `${m.temporada}-${c.id}-campeon`;
+      if (c.campeon === null || !nuevo(clave) || !participa(m, c, e.id)) continue;
+      const g = m.equipos[c.campeon], mio = c.campeon === e.id;
+      return { clave, html: `<span class="rotulo">${C.COPAS[c.id].nombre}</span><h1>${mio ? '¡CAMPEONES!' : 'Tenemos campeón'}</h1>` +
+        `<div class="trofeo">${A.icono('liga', 96)}</div><div class="lluvia">${Array.from({ length: mio ? 40 : 12 }, (_, i) =>
+          `<i style="left:${(i * 37) % 100}%;background:${COLORES[i % 8]};animation-delay:${(i % 13) / 5}s"></i>`).join('')}</div>` +
+        `<div class="solo">${tarjeta(M, g, mio, 3)}</div>` + cuadro(m, c, e.id) };
+    }
+    const r = m.ronda;
+    if (!r) return null;
+    const c = m.copas.find(x => x.id === r.copa), clave = `${m.temporada}-${r.copa}-${r.fase}`;
+    const cruce = r.cruces.find(p => p.includes(e.id));
+    if (!cruce || !nuevo(clave)) return null;
+    let cuerpo;
+    if (r.fase === C.FASES[0]) {
+      cuerpo = `<p>Sorteo de ${r.fase.toLowerCase()}. Partido único: si hay empate, penaltis.</p>` +
+        r.cruces.map(p => `<div class="sorteado">${tarjeta(M, m.equipos[p[0]], p[0] === e.id, 2)}<em>VS</em>${tarjeta(M, m.equipos[p[1]], p[1] === e.id, 2)}</div>`).join('');
+    } else {
+      cuerpo = `<div class="sorteado grande">${tarjeta(M, m.equipos[cruce[0]], cruce[0] === e.id, 3)}<em>VS</em>${tarjeta(M, m.equipos[cruce[1]], cruce[1] === e.id, 3)}</div>` + cuadro(m, c, e.id);
+    }
+    return { clave, html: `<span class="rotulo">${C.COPAS[r.copa].nombre}</span><h1>${r.fase}</h1>${cuerpo}` };
+  }
+
+  root.Gala = { pendiente, cuadro, escudo };
+})(this);

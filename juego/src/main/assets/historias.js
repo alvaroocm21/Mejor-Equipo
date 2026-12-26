@@ -30,6 +30,33 @@
     fichaje: { de: 'Ojeador', texto: () => 'Es el último día de mercado y tengo un soplo. Cuesta 600 € averiguarlo.',
       opciones: [op('Adelante (600 €)', 'Me ha conseguido dos sobres de cartas.', { dinero: -600, sobres: 2 }), op('No, gracias', 'Usted manda.')] },
 
+    pelea: { de: 'cap', texto: c => `${c.a} y ${c.b} casi llegan a las manos en el entrenamiento.`,
+      opciones: [op('Reunión a puerta cerrada', 'Se han dado la mano.', { moral: 8, moral2: 8 }), op('Que lo arreglen solos', 'Siguen sin hablarse.', { moral: -8, moral2: -8 }), op('Sancionar a los dos (+200 €)', 'Silencio incómodo.', { dinero: 200, moral: -12, moral2: -12 })] },
+    mentor: { de: 'a', texto: c => `Veo a ${c.b} con mucho potencial. ¿Le ayudo con horas extra?`,
+      opciones: [op('Adelante', '¡Se nota el progreso!', { mejora2: 1, energia: -20, energia2: -20 }), op('Mejor descansad', 'Como quiera.', { energia: 10, energia2: 10 })] },
+    dieta: { de: 'Nutricionista', texto: () => 'Propongo un menú nuevo para toda la plantilla. Cuesta 350 €.',
+      opciones: [op('Contratarlo (350 €)', 'Todos con las pilas cargadas.', { dinero: -350, energiaTodos: 18 }), op('Que coman como siempre', 'Pizza el viernes, entonces.', { moralTodos: 4, energiaTodos: -5 })] },
+    mascota: { de: 'Utillero', texto: () => 'Se ha colado un cachorro en el campo y los chicos quieren adoptarlo como mascota.',
+      opciones: [op('¡Bienvenido!', 'La grada ya canta su nombre.', { aficion: 6, moralTodos: 6, dinero: -80 }), op('Buscadle un hogar', 'Un socio se lo ha quedado.', { aficion: 2 })] },
+    insomnio: { de: 'a', texto: () => 'Llevo tres noches sin dormir, míster. No paro de pensar en el partido.',
+      opciones: [op('Charla tranquila', 'Se ha desahogado.', { moral: 12, energia: 10 }), op('Entrena más', 'Cae rendido… demasiado.', { energia: -25, mejora: 1 })] },
+    reto: { de: 'a', texto: c => `He apostado con ${c.b} quién mete antes. ¿Nos deja?`,
+      opciones: [op('Que gane el mejor', 'Los dos entrenan como fieras.', { moral: 10, moral2: 10, energia: -10, energia2: -10 }), op('Aquí se juega en equipo', 'Lo entienden.', { moralTodos: 3 })] },
+    renovacion: { de: 'a', texto: () => 'Me gustaría hablar de mi contrato. Creo que merezco una mejora.',
+      opciones: [op('Subirle la prima (500 €)', 'Firmado y feliz.', { dinero: -500, moral: 25 }), op('Al final de temporada', 'Se lo apunta.', { moral: -5 }), op('Ni hablar', 'Sale dando un portazo.', { moral: -25 })] },
+    documental: { de: 'Productora', texto: () => 'Queremos grabar un documental del vestuario.',
+      opciones: [op('Adelante (+700 €)', 'Cámaras por todas partes.', { dinero: 700, aficion: 8, moralTodos: -6 }), op('No, aquí se trabaja', 'El vestuario lo agradece.', { moralTodos: 6 })] },
+    apagon: { de: 'Jefe de estadio', texto: () => 'Se han fundido dos focos del estadio.',
+      opciones: [op('Cambiarlos (250 €)', 'Luz para todos.', { dinero: -250 }), op('Entrenar a oscuras', 'Alguno ha chocado contra el poste.', { energiaTodos: -10 })] },
+    abuela: { de: 'a', texto: () => 'Mi abuela viene a verme por primera vez. ¿Puedo regalarle una entrada de palco?',
+      opciones: [op('Dos, y con merienda (100 €)', 'Lloró de emoción. Y yo.', { dinero: -100, moral: 20, aficion: 2 }), op('Una normal', 'Le ha encantado igual.', { moral: 8 })] },
+    ojeadores: { de: 'Secretaría técnica', texto: c => `Hay ojeadores de Europa siguiendo a ${c.a}. ¿Lo hacemos público?`,
+      opciones: [op('Que se sepa', 'Se crece… y la afición presume.', { moral: 10, aficion: 4 }), op('Ni una palabra', 'Sigue centrado.', { mejora: 1 })] },
+    caravana: { de: 'Delegado', texto: () => 'El autobús se ha averiado camino del entrenamiento.',
+      opciones: [op('Pagar taxis (150 €)', 'Llegan a tiempo.', { dinero: -150 }), op('¡Trotando!', 'Calentamiento épico.', { energiaTodos: -12, moralTodos: 6 })] },
+    consejo: { de: 'La presidencia', texto: () => 'La junta quiere saber sus prioridades para lo que queda de temporada.',
+      opciones: [op('Ganar títulos', 'Aprueban una partida extra.', { dinero: 600, aficion: 4 }), op('Formar jóvenes', 'Le envían material de scouting.', { sobres: 1 })] },
+
     clausulas: { de: 'cap', texto: () => 'Ya llevamos 5 jornadas. Recuerde que en Liga puede pagar la cláusula de un jugador rival, aunque su club no quiera venderlo.',
       opciones: [op('Entendido', 'Cuando quiera, míster.')] },
 
@@ -66,6 +93,9 @@
       opciones: [op('Claro que sí', 'Mil autógrafos y muchas sonrisas.', { aficion: 8, moralTodos: 3 }), op('No hay tiempo', 'Lo entienden… más o menos.', { aficion: -5 })] }
   };
 
+  const DOS = ['pelea', 'mentor', 'reto'];
+  const UNO = ['anuncio', 'seleccion', 'viral', 'gripe', 'insomnio', 'renovacion', 'abuela', 'ojeadores'];
+  const SUELTOS = UNO.concat(DOS, ['peque', 'prensa', 'lluvia', 'benefico', 'fichaje', 'dieta', 'mascota', 'documental', 'apagon', 'caravana', 'consejo']);
   const vivo = (e, id) => e.plantilla.find(b => b.id === id);
   const capitan = e => vivo(e, e.capitan) || e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
 
@@ -102,6 +132,12 @@
       if (fx.energia) a.energia = acotar(a.energia + fx.energia);
       if (fx.mejora) a.media = Math.min(99, a.media + fx.mejora);
       if (fx.baja && !a.baja && disponibles(e) > 11) a.baja = { motivo: 'castigo', n: fx.baja };
+      const b2 = vivo(e, x.ids[1]);
+      if (b2) {
+        if (fx.moral2) b2.moral = acotar(b2.moral + fx.moral2);
+        if (fx.energia2) b2.energia = acotar(b2.energia + fx.energia2);
+        if (fx.mejora2) b2.media = Math.min(99, b2.media + fx.mejora2);
+      }
       if (fx.pareja) (e.parejas = e.parejas || []).push(x.ids.slice(0, 2));
       if ((fx.marcha || fx.vender) && (disponibles(e) > 11 || a.baja && e.plantilla.length > 11)) {
         if (fx.vender) e.dinero += x.cantidad;
@@ -124,17 +160,23 @@
     if (e.partidos === 2) poner('flechazo', e.plantilla.slice().sort(() => azar() - 0.5).slice(0, 2).map(b => b.id));
     if (e.partidos === 3) poner('visita');
     if (e.partidos === 9) poner('nota', [elige(e.plantilla.filter(b => b.id !== capitan(e).id)).id]);
+    // Un suceso cualquiera que no haya salido hace poco.
+    const suelto = () => {
+      e.vistas = e.vistas || [];
+      const id = elige(SUELTOS.filter(x => !e.vistas.includes(x) && !e.escenas.some(y => y.id === x)));
+      e.vistas = e.vistas.concat(id).slice(-14);
+      const n = DOS.includes(id) ? 2 : UNO.includes(id) ? 1 : 0;
+      poner(id, e.plantilla.slice().sort(() => azar() - 0.5).slice(0, n).map(b => b.id));
+    };
     const banquillo = e.plantilla.filter(b => !e.titulares.includes(b.id));
     const triste = banquillo.filter(b => b.moral < 35);
-    if (e.escenas.length === 0 && azar() < 0.65) {
-      if (triste.length && e.plantilla.length > 11) poner('adios', [elige(triste).id]);
-      else if (azar() < 0.4 && e.plantilla.length > 12) {
+    if (e.escenas.length === 0) {
+      if (triste.length && e.plantilla.length > 11 && azar() < 0.4) poner('adios', [elige(triste).id]);
+      else if (e.plantilla.length > 12 && azar() < 0.15) {
         const b = elige(e.plantilla), rival = elige(m.equipos.filter(x => !x.humano));
         if (rival) poner('oferta', [b.id], { rival: rival.nombre, cantidad: Math.round(Math.pow(b.media / 10, 3) * (8 + azar() * 6)) });
-      } else {
-        const suelta = elige(['anuncio', 'peque', 'prensa', 'seleccion', 'lluvia', 'viral', 'benefico', 'gripe', 'fichaje']);
-        poner(suelta, ['anuncio', 'seleccion', 'viral', 'gripe'].includes(suelta) ? [elige(e.plantilla).id] : []);
-      }
+      } else suelto();
+      if (azar() < 0.35) suelto();
     }
     // Las bajas anteriores descuentan una jornada y puede aparecer una nueva.
     e.plantilla.forEach(b => { if (b.baja && !b.baja.nueva && --b.baja.n <= 0) delete b.baja; });

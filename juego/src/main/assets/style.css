@@ -131,6 +131,36 @@ nav button { flex: 0 0 74px; position: relative; }
 .punteria u { position: absolute; width: 4%; top: -5px; bottom: -5px; background: #fff; border: 1px solid var(--tinta); }
 .baja { position: absolute; left: 2px; top: 18px; background: var(--rojo); color: #fff; border: 2px solid var(--tinta); font: 700 10px Pixel; padding: 0 3px; }
 .escena p { font-weight: 800; } .linea.gol { background: #ffeeb0; }
+/* copas */
+#modal.gala, .gala-panel { background: repeating-linear-gradient(135deg, #3b2a7e 0 22px, #34246f 22px 44px); color: #fff; text-align: center; }
+.gala-panel { border: 3px solid var(--tinta); padding: 10px 6px; margin-bottom: 10px; }
+.gala-panel p, .gala p { font-size: 12px; opacity: .85; margin: 6px 0; }
+.gala h1 { font: 700 34px Pixel; margin: 8px 0; text-shadow: 3px 3px 0 var(--tinta); color: #fff; justify-content: center; }
+.rotulo { display: inline-block; background: var(--amarillo); color: var(--tinta); border: 3px solid var(--tinta); font: 700 16px Pixel; padding: 3px 12px; }
+.equipo-copa { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--crema); color: var(--tinta); border: 3px solid var(--tinta); box-shadow: inset 0 -4px 0 var(--borde); padding: 6px 3px 8px; flex: 1; min-width: 0; }
+.equipo-copa.mia { border-color: var(--amarillo); box-shadow: 0 0 0 3px var(--amarillo); }
+.equipo-copa b { font: 700 14px Pixel; line-height: 1.1; } .equipo-copa small { font-size: 10px; }
+.figuras { display: flex; gap: 3px; } .figuras span { display: flex; flex-direction: column; align-items: center; } .figuras i { font: 700 10px Pixel; }
+.sorteado { display: flex; align-items: stretch; gap: 8px; margin: 10px 0; animation: entra .5s ease-out backwards; }
+.sorteado:nth-of-type(2) { animation-delay: .3s; } .sorteado:nth-of-type(3) { animation-delay: .6s; } .sorteado:nth-of-type(4) { animation-delay: .9s; }
+.sorteado em { align-self: center; font: 700 22px Pixel; color: var(--amarillo); }
+@keyframes entra { from { opacity: 0; transform: translateX(-40px); } }
+.escudo { display: inline-flex; flex: none; align-items: center; justify-content: center; color: #fff; font-family: Pixel; font-weight: 700; border: 2px solid var(--tinta); border-radius: 3px 3px 50% 50%; box-shadow: inset 0 3px 0 rgba(255,255,255,.3); }
+.cuadro { display: flex; gap: 4px; margin: 10px 0; text-align: left; }
+.columna { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-around; gap: 6px; }
+.columna > small { text-align: center; font: 700 11px Pixel; color: var(--amarillo); white-space: nowrap; }
+.llave { background: var(--crema); color: var(--tinta); border: 2px solid var(--tinta); }
+.lado { display: flex; align-items: center; gap: 3px; padding: 2px 3px; font-size: 9px; font-weight: 800; min-height: 22px; }
+.lado span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lado b { font: 700 13px Pixel; } .lado sup { font-size: 8px; }
+.lado.gana { background: #ffeeb0; } .lado.pierde { opacity: .5; } .lado.mia { color: var(--rojo); } .lado.vacio { justify-content: center; opacity: .4; }
+.coronado { font: 700 18px Pixel; color: var(--amarillo); }
+.trofeo { margin: 8px 0; animation: salta 1.2s ease-in-out infinite; }
+@keyframes salta { 50% { transform: translateY(-10px); } }
+.solo { display: flex; max-width: 220px; margin: 0 auto; }
+.lluvia { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.lluvia i { position: absolute; top: -12px; width: 8px; height: 12px; animation: cae 2.8s linear infinite; }
+@keyframes cae { to { transform: translateY(105vh) rotate(360deg); } }
 /* dibujos de Tuxemon */
 img[src^="tux/"] { image-rendering: pixelated; }
 img.sombra[src^="tux/"] { filter: brightness(0) opacity(.6); }
