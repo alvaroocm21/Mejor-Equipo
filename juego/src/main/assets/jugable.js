@@ -117,6 +117,11 @@
       return '<h2>¿Quién entra?</h2><div class="lista">' + e.plantilla.filter(b => !dentro.has(b.id)).map(b => `<button data-entra="${sel}:${b.id}">${esc(b.nombre)} <small>${b.puesto} ${b.media}</small></button>`).join('') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
     }
 
+    function listaPoderes(cual) {
+      if (!cual) return '<h2>Poderes · uno de cada por partido</h2>' + Object.entries(J.PODERES).map(([k, x]) => `<button class="ancho" data-poder="${k}" ${s.poderes[k] ? '' : 'disabled'}>${x.nombre}<br><small>${x.efecto}</small></button>`).join('') + '<button class="ancho" data-op2="menu">Atrás</button>';
+      return `<h2>${J.PODERES[cual].nombre}: ¿a quién?</h2><div class="lista">` + s.jugadores.filter(p => !p.lado && !p.mega && !p.gigante && !p.cristal).map(p => `<button data-usar="${p.n}:${cual}">${esc(p.bicho.nombre)} <small>${p.puesto} ${p.bicho.media}</small></button>`).join('') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
+    }
+
     function hoja(clave, html) {
       if (est.hoja === clave) return;
       est.hoja = clave;
@@ -124,7 +129,7 @@
       h.innerHTML = html;
       h.style.display = html ? 'block' : 'none';
     }
-    const menuHtml = () => `<h2>Pausa</h2><button class="verde ancho" data-op2="seguir">Seguir</button><button class="ancho" data-op2="cambios" ${s.cambios ? '' : 'disabled'}>Cambios (${s.cambios})</button><button class="rojo ancho" data-op2="salir">Abandonar (no cuenta)</button>`;
+    const menuHtml = () => `<h2>Pausa</h2><button class="verde ancho" data-op2="seguir">Seguir</button><button class="ancho" data-op2="cambios" ${s.cambios ? '' : 'disabled'}>Cambios (${s.cambios})</button><button class="rosa ancho" data-op2="poderes" ${Object.values(s.poderes).some(Boolean) ? '' : 'disabled'}>✨ Poderes</button><button class="rojo ancho" data-op2="salir">Abandonar (no cuenta)</button>`;
     est.abrirMenu = () => { est.menu = true; est.gesto = null; hoja('menu', menuHtml()); };
 
     function pintarPanel() {
@@ -148,11 +153,14 @@
       const b = ev.target.closest('button');
       if (!b) return;
       if (b.dataset.op) { s.elegir(b.dataset.op); return; }
+      if (b.dataset.poder) { est.hoja = null; hoja('quien', listaPoderes(b.dataset.poder)); return; }
+      if (b.dataset.usar) { const [n, cual] = b.dataset.usar.split(':'); s.poder(Number(n), cual); est.menu = false; est.hoja = null; return; }
       if (b.dataset.sale) { est.hoja = null; hoja('entra', listaCambios(Number(b.dataset.sale))); return; }
       if (b.dataset.entra) { const [n, id] = b.dataset.entra.split(':').map(Number); s.cambiar(n, id); est.menu = false; est.hoja = null; return; }
       switch (b.dataset.op2) {
         case 'seguir': est.menu = false; break;
         case 'cambios': est.menu = true; est.hoja = null; hoja('sale', listaCambios()); break;
+        case 'poderes': est.menu = true; est.hoja = null; hoja('poderes', listaPoderes()); break;
         case 'menu': if (s.estado === 'descanso') { est.menu = false; est.hoja = null; } else { est.hoja = null; est.abrirMenu(); } break;
         case 'segunda': s.seguirTrasDescanso(); est.hoja = null; break;
         case 'salir': alSalir(); break;

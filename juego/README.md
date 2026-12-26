@@ -43,6 +43,10 @@ Cada cuenta puede usar una imagen propia como escudo (panel «Escudo» en Inicio
 
 Los 18 tipos clásicos, con ventajas, resistencias e inmunidades (`TIPOS` en `engine.js`).
 
+## Mundial y poderes
+
+Mundial de selecciones con plantillas propias (`mundial.js`), poderes en el partido (Megaforma, Gigante, Cristalización) y metas de «me gusta».
+
 ## Editor
 
 Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.

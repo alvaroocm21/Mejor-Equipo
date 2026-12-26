@@ -31,6 +31,11 @@
     sonido: { tiro: 'Trallazo', regate: 'Amago', bloqueo: 'Barrera', parada: 'Manoplas' }
   };
   const COSTE = { tiro: 34, regate: 22, bloqueo: 22, parada: 28 };
+  const PODERES = {
+    mega: { nombre: 'Megaforma', efecto: '+20 % ataque y defensa y más rápido' },
+    gigante: { nombre: 'Gigante', efecto: '+40 % ataque y defensa, algo más lento' },
+    cristal: { nombre: 'Cristalización', efecto: 'Energía llena y técnicas un 30 % más fuertes' }
+  };
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const acotar = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -63,7 +68,7 @@
 
     const s = { jugadores, balon: { x: W / 2, y: H / 2 }, dueno: null, vuelo: null, tiempo: 0, goles: [0, 0], cronica: [],
       estado: 'saque', panel: null, barra: null, texto: '', espera: 0, pensar: 1, libreDuelo: 1, rugido: [0, 0],
-      cambios: 3, parte: 1, ladoSaque: 0 };
+      cambios: 3, parte: 1, ladoSaque: 0, poderes: { mega: 1, gigante: 1, cristal: 1 } };
 
     const minuto = () => Math.min(90, Math.floor(s.tiempo / DURACION * 90));
     const del = lado => jugadores.filter(p => p.lado === lado);
@@ -77,7 +82,7 @@
     function tecnicas(p, clase) {
       const res = [];
       const nombre = TECNICAS[p.bicho.tipo][clase];
-      if (p.pe >= COSTE[clase]) res.push({ id: 'tec', nombre, coste: COSTE[clase], tipo: p.bicho.tipo, fuerza: 1.35 });
+      if (p.pe >= COSTE[clase]) res.push({ id: 'tec', nombre, coste: COSTE[clase], tipo: p.bicho.tipo, fuerza: p.cristal ? 1.75 : 1.35 });
       if (tieneFirma(p)) res.push({ id: 'firma', nombre: '★ ' + nombre + ' de capitán', coste: 0, tipo: p.bicho.tipo, fuerza: 1.9 });
       return res;
     }
@@ -268,6 +273,21 @@
       return true;
     }
 
+    /* Poderes especiales: uno de cada por partido. */
+    function potenciar(p, poder) {
+      if (poder === 'mega') { p.atq *= 1.2; p.def *= 1.2; p.vel *= 1.12; p.mega = true; }
+      else if (poder === 'gigante') { p.atq *= 1.4; p.def *= 1.4; p.vel *= 0.92; p.gigante = true; }
+      else { p.pe = 100; p.cristal = true; }
+    }
+    function poder(n, cual) {
+      const p = jugadores[n];
+      if (!p || p.lado || !s.poderes[cual] || p.mega || p.gigante || p.cristal) return false;
+      s.poderes[cual]--;
+      potenciar(p, cual);
+      decir(`¡${PODERES[cual].nombre}! ${p.bicho.nombre}`, 1.8);
+      return true;
+    }
+
     function mover(p, x, y, dt, factor) {
       const cansancio = 0.72 + p.fis / 360;
       const d = Math.hypot(x - p.x, y - p.y), paso = p.vel * cansancio * (factor || 1) * dt;
@@ -322,6 +342,10 @@
       const tirando = s.vuelo && s.vuelo.tipo === 'tiro';
       if (s.parte === 1 && s.tiempo >= DURACION / 2 && !tirando) {
         s.parte = 2; s.estado = 'descanso'; s.texto = 'Descanso';
+        if (!auto) {                                     // el capitán rival vuelve en megaforma
+          const jefe = jugadores.find(q => q.lado && q.bicho.id === capitanes[1]);
+          if (jefe) potenciar(jefe, 'mega');
+        }
         jugadores.forEach(p => { p.pe = Math.min(100, p.pe + 40); p.fis = Math.min(100, p.fis + 10); });
         return;
       }
@@ -423,10 +447,10 @@
     const seguirTrasDescanso = () => { if (s.estado === 'descanso') { s.texto = ''; saque(1); } };
 
     saque(0);
-    return Object.assign(s, { actualizar, pasar, disparar, detenerBarra, elegir, correr, presionar, cambiar, minuto, distanciaTiro,
+    return Object.assign(s, { actualizar, pasar, disparar, detenerBarra, elegir, correr, presionar, cambiar, poder, minuto, distanciaTiro,
       seguirTrasDescanso, capitanes, tieneFirma });
   }
 
-  const api = { W, H, DURACION, ATAQUE, DEFENSA, GANA, PIERDE, TECNICAS, porteria, crear };
+  const api = { PODERES, W, H, DURACION, ATAQUE, DEFENSA, GANA, PIERDE, TECNICAS, porteria, crear };
   if (typeof module !== 'undefined') module.exports = api; else root.Juego = api;
 })(this);

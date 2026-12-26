@@ -26,7 +26,7 @@
   let enJuego = null;     // partido que se está jugando a mano
   let sub = '';           // pestaña o filtro dentro de un apartado
   let entrenoId = null, entrenoStat = 'atq', barraEntreno = null;
-  const D = window.Dex, H = window.Historias, C = window.Copas, N = window.Mini;
+  const W = window.Mundial, D = window.Dex, H = window.Historias, C = window.Copas, N = window.Mini;
   let porRestaurar = null;              // copia leída, pendiente de confirmar
   let pestana = 'partidos';             // pestaña del calendario
 
@@ -176,6 +176,9 @@
         : boton('⚽ Jugar el partido', 'previa', '', 'amarillo ancho') +
           boton(e.listo ? '✅ Listo para simular (tocar para cambiar)' : 'Simular: marcar como listo', 'listo', '', 'verde ancho')) + '</div>';
     const posicion = M.clasificacion(mundo).findIndex(f => f.id === e.id) + 1;
+    const meta = M.metaLikes(e);
+    h += `<div class="panel"><h2>♥ Meta de me gusta</h2><div class="suave">${Math.min(meta.lleva, meta.total)} / ${meta.total} · premio: ${meta.premio}. Se consiguen jugando partidos.</div><div class="progreso"><u style="width:${Math.min(100, meta.lleva * 100 / meta.total)}%"></u></div>` +
+      (meta.lleva >= meta.total ? boton('🎁 Recoger premio', 'meta', '', 'amarillo ancho') : '') + '</div>';
     h += `<div class="panel"><h2>El club</h2><div>${posicion}º en la liga · ${M.fase(e)} · afición ${e.aficion}/100<br>Álbum ${e.album.length}/${D.especies.length}</div></div>`;
     h += `<div class="panel" style="text-align:center"><h2>Escudo</h2>${escudo(e, 96)}<label>Elegir una imagen</label><input id="escudo" type="file" accept="image/*">` +
       (e.escudo ? boton('Quitar imagen', 'quitarEscudo', '', 'ancho') : '') + '</div>';
@@ -310,6 +313,30 @@
     }).join('') +
       `<div class="panel"><h2>Tu vitrina</h2>${(e.copas || []).map(t => `<div>🏆 ${t.nombre} · temporada ${t.temporada}</div>`).join('') || '<div class="suave">Todavía vacía.</div>'}</div>` +
       ((mundo.premios || []).length ? `<div class="panel"><h2>Gala de premios</h2>${mundo.premios.map(p => `<div class="linea">T${p.temporada}: Balón Dorado ${esc(p.balon)} · Bota de Oro ${esc(p.bota)} (${p.goles})</div>`).join('')}</div>` : '');
+  }
+
+  function vistaMundial(e) {
+    const w = e.mundial;
+    if (!w) {
+      return titulo('liga', 'Mundial') + `<div class="gala-panel"><span class="rotulo">Mundial de selecciones</span><h1>Elige tu selección</h1>` +
+        `<p>Grupos de cuatro, pasan dos y luego eliminatorias. Tu club no se toca. Ganarlo da ${eur(W.PREMIO.dinero)} y ${W.PREMIO.sobres} sobres, una vez por temporada.</p><div class="selecciones">` +
+        W.PAISES.map(([n, color, media]) => boton(`<span class="bandera" style="background:${color}"></span><b>${n}</b><small>Media ${media}</small>`, 'irMundial', n, 'sinmarco')).join('') + '</div></div>';
+    }
+    const nom = id => `<span class="${id === w.mio ? 'mio' : ''}">${esc(w.equipos[id].nombre)}</span>`;
+    const fila = r => `<div class="fila linea"><span class="crece">${nom(r.local)} - ${nom(r.visitante)}</span><b>${r.goles ? r.goles.join(' - ') + (r.penaltis ? ` (${r.penaltis.join('-')} p.)` : '') : ''}</b></div>`;
+    const p = W.miPartido(w);
+    let h = titulo('liga', 'Mundial') + `<div class="gala-panel"><span class="rotulo">${W.FASES[w.fase]}${w.fase === 0 ? ` · jornada ${Math.min(3, w.jornada + 1)}` : ''}</span>`;
+    if (w.campeon !== null) h += `<h1>${w.campeon === w.mio ? '¡CAMPEONES DEL MUNDO!' : 'Campeón: ' + esc(w.equipos[w.campeon].nombre)}</h1>` + boton('Nuevo Mundial', 'dejarMundial', '', 'amarillo ancho');
+    else if (p) h += `<h1>${esc(w.equipos[p[0]].nombre)} - ${esc(w.equipos[p[1]].nombre)}</h1>` + boton('⚽ Jugar', 'jugarMundial', '', 'amarillo ancho') + boton('Simular', 'simularMundial', '', 'verde ancho');
+    else h += '<h1>Estás eliminado</h1>' + boton('Ver cómo acaba', 'simularMundial', '', 'verde ancho') + boton('Nuevo Mundial', 'dejarMundial', '', 'ancho');
+    h += '</div>';
+    if (w.fase > 0 && w.campeon === null) h += `<div class="panel"><h2>${W.FASES[w.fase]}</h2>${w.llave.map(([a, b]) => fila({ local: a, visitante: b })).join('')}</div>`;
+    for (let f = w.fase; f >= 1; f--) {
+      const l = w.resultados.filter(r => r.fase === f);
+      if (l.length) h += `<div class="panel"><h2>${W.FASES[f]}</h2>${l.map(fila).join('')}</div>`;
+    }
+    h += w.grupos.map((g, i) => `<div class="panel"><h2>Grupo ${'ABCD'[i]}</h2><table><tr><th class="nom-t">Selección</th><th>PJ</th><th>DG</th><th>Pts</th></tr>${W.tabla(w, g).map(x => `<tr class="${x.id === w.mio ? 'humano' : ''}"><td class="nom-t">${esc(w.equipos[x.id].nombre)}</td><td>${x.pj}</td><td>${x.gf - x.gc}</td><td><b>${x.pts}</b></td></tr>`).join('')}</table></div>`).join('');
+    return h + (w.campeon === null ? boton('Abandonar el Mundial', 'dejarMundial', '', 'ancho') : '');
   }
 
   function vistaCantera(e) {
@@ -472,8 +499,8 @@
   }
 
   function vistaRedes(e) {
-    return titulo('redes', 'Redes') + `<div class="panel">Afición: <b>${e.aficion < 25 ? 'furiosa' : e.aficion < 45 ? 'inquieta' : e.aficion < 65 ? 'expectante' : e.aficion < 85 ? 'contenta' : 'entusiasmada'}</b><div class="progreso"><u style="width:${e.aficion}%"></u></div></div>` +
-      (e.redes.map(x => `<div class="panel"><b>${esc(x.autor)}</b><div>${esc(x.texto)}</div><div class="suave">♥ ${x.likes}</div></div>`).join('') || '<div class="panel suave">Juega un partido y la afición hablará.</div>') +
+    return titulo('redes', 'Redes') + (e.tema ? `<div class="panel">📈 Tendencia: <b>${esc(e.tema)}</b> · ♥ ${e.likes} en total</div>` : '') + `<div class="panel">Afición: <b>${e.aficion < 25 ? 'furiosa' : e.aficion < 45 ? 'inquieta' : e.aficion < 65 ? 'expectante' : e.aficion < 85 ? 'contenta' : 'entusiasmada'}</b><div class="progreso"><u style="width:${e.aficion}%"></u></div></div>` +
+      (e.redes.map(x => `<div class="panel"><b>${esc(x.autor)}</b><div>${esc(x.texto)}</div><div class="suave">♥ ${x.likes}${x.rt !== undefined ? ` · 🔁 ${x.rt} · 💬 ${x.resp}` : ''}</div></div>`).join('') || '<div class="panel suave">Juega un partido y la afición hablará.</div>') +
       (mundo.noticias.length ? `<div class="panel"><h2>Noticias de la liga</h2>${mundo.noticias.slice(0, 12).map(n => `<div class="linea">${esc(n)}</div>`).join('')}</div>` : '');
   }
 
@@ -522,6 +549,7 @@
   }
 
   const NOTAS = [
+    ['21.0', 'Mundial de selecciones, poderes en el partido y meta de me gusta.'],
     ['20.0', 'Los 18 tipos clásicos, con resistencias e inmunidades.'],
     ['19.0', '18 tipos con su tabla de ventajas.'],
     ['18.0', 'Pon tu propia imagen como escudo.'],
@@ -598,7 +626,7 @@
 
   const VISTAS = {
     inicio: ['Inicio', vistaInicio], formacion: ['Formación', vistaFormacion], plantilla: ['Plantilla', vistaPlantilla], entreno: ['Entreno', vistaEntreno],
-    calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], copas: ['Copas', vistaCopas], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
+    calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], copas: ['Copas', vistaCopas], mundial: ['Mundial', vistaMundial], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
     estadio: ['Estadio', vistaEstadio], finanzas: ['Finanzas', vistaFinanzas], cantera: ['Cantera', vistaCantera], album: ['Álbum', vistaAlbum],
     redes: ['Redes', vistaRedes], correo: ['Correo', vistaCorreo], novedades: ['Novedades', vistaNovedades], editor: ['Editor', vistaEditor]
   };
@@ -616,7 +644,7 @@
     else {
       const sinLeer = e.correo.filter(x => !x.leido).length;
       h = cabecera(e) + VISTAS[pantalla][1](e) + guia(e) + '<nav>' + Object.entries(VISTAS).map(([k, [t]]) =>
-        boton(A.icono({ editor: 'album', copas: 'liga', novedades: 'correo' }[k] || k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
+        boton(A.icono({ editor: 'album', copas: 'liga', mundial: 'liga', novedades: 'correo' }[k] || k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
     }
     const nav = app.querySelector('nav'), desliz = nav ? nav.scrollLeft : 0;
     app.innerHTML = h;
@@ -625,7 +653,7 @@
     if (e && pantalla === 'inicio' && modal.style.display !== 'block' && !cartelModal(e)) escenaModal(e);
     if (pantalla === 'jugando') {
       const partida = enJuego;
-      G.jugar(app, mundo, partida.id, partida.rival, s => { partida.final = s; }, () => { pantalla = 'inicio'; pintar(); window.scrollTo(0, 0); });
+      G.jugar(app, partida.mundo || mundo, partida.id, partida.rival, s => { partida.final = s; }, () => { pantalla = 'inicio'; pintar(); window.scrollTo(0, 0); });
     }
     if (pantalla === 'partido') {
       control = P.ver(document.getElementById('cancha'), mundo, ultima[viendo], (min, goles, fin) => {
@@ -760,8 +788,19 @@
       case 'seguirEscena': cerrarModal(); if (!escenaModal(e)) pintar(); return;
       case 'jugarMio': cerrarModal(); enJuego = { id: yo, rival: M.rivalDe(mundo, yo).rival }; pantalla = 'jugando'; arriba = true; break;
       case 'acabar':
-        M.registrarPartido(mundo, enJuego.id, enJuego.final.goles, enJuego.final.cronica);
-        pantalla = 'inicio'; arriba = true; break;
+        if (enJuego.mundial) { W.jugar(mundo, e, enJuego.final.goles); pantalla = 'mundial'; }
+        else { M.registrarPartido(mundo, enJuego.id, enJuego.final.goles, enJuego.final.cronica); pantalla = 'inicio'; }
+        arriba = true; break;
+      case 'irMundial': W.crear(mundo, e, d); arriba = true; break;
+      case 'simularMundial': { const r = W.jugar(mundo, e); if (r) avisar(`${e.mundial.equipos[r.local].nombre} ${r.goles[0]} - ${r.goles[1]} ${e.mundial.equipos[r.visitante].nombre}${r.penaltis ? ` (penaltis ${r.penaltis.join('-')})` : ''}`); break; }
+      case 'jugarMundial': {
+        const x = e.mundial, p = W.miPartido(x);
+        if (!p) return;
+        enJuego = { mundial: true, mundo: { equipos: x.equipos }, id: x.mio, rival: p[0] === x.mio ? p[1] : p[0] };
+        pantalla = 'jugando'; arriba = true; break;
+      }
+      case 'dejarMundial': e.mundial = null; break;
+      case 'meta': { const r = M.cobrarMeta(e); if (r.error) error = r.error; else avisar('¡Has ganado ' + r.premio + '!'); break; }
       case 'cerrar': cerrarModal(); return;
       case 'rapido': b.textContent = control.acelerar() === 4 ? 'Normal' : 'Rápido x4'; return;
       case 'saltar': control.saltar(); return;

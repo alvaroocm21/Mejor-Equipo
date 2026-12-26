@@ -196,6 +196,25 @@
   }
   const nacionales = m => m.equipos.filter(e => !e.extranjero);
 
+  /* Equipo suelto para torneos que no son la liga. */
+  const crearSeleccion = (m, nombre, base) => crearEquipo(m, nombre, base);
+
+  /* Metas de «me gusta»: cada una da un premio al recogerla. */
+  const METAS = [[500, 'un sobre', e => { e.sobres++; }], [1500, '1000 €', e => { e.dinero += 1000; }], [3000, 'un sobre', e => { e.sobres++; }],
+    [6000, '2000 €', e => { e.dinero += 2000; }], [10000, 'dos sobres', e => { e.sobres += 2; }]];
+  function metaLikes(e) {
+    const n = e.metas || 0;
+    const [total, premio] = n < METAS.length ? METAS[n] : [10000 + (n - METAS.length + 1) * 5000, 'un sobre'];
+    return { total, premio, lleva: e.likes || 0 };
+  }
+  function cobrarMeta(e) {
+    const x = metaLikes(e), n = e.metas || 0;
+    if (x.lleva < x.total) return { error: 'Todavía no llegas.' };
+    (n < METAS.length ? METAS[n][2] : q => { q.sobres++; })(e);
+    e.metas = n + 1;
+    return { premio: x.premio };
+  }
+
   function nuevoMundo(semilla) {
     const m = { version: 7, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], mercado: [], resultados: [], historial: [] };
@@ -235,7 +254,7 @@
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
     const e = m.equipos.find(x => !x.humano && !x.extranjero);
     if (!e) return { error: 'No quedan plazas en la liga.' };
-    Object.assign(e, { guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
+    Object.assign(e, { likes: 0, metas: 0, mundial: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
     prepararClub(m, e);
     carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
     return { equipo: e };
@@ -904,7 +923,14 @@
       : dif < 0 ? ['Fichad un portero, por favor.', 'Míster, ¿tú has visto el partido?', 'Yo ya no vuelvo… hasta el domingo.', `Perder contra ${rival.nombre} duele.`]
         : ['Un punto es un punto.', 'Me he dormido en el descanso.', 'Faltó pegada.'];
     const autores = ['@grada_sur', '@la_peña_del_bombo', '@abuela_ultra', '@tactico_de_sofá', '@odio_todo', '@canterano07'];
-    e.redes = [0, 1, 2].map(() => ({ autor: elegir(m, autores), texto: `${marcador}. ${elegir(m, frases)}`, likes: entero(m, 3, 900) })).concat(e.redes).slice(0, 24);
+    const tema = '#' + e.nombre.replace(/[^A-Za-zÀ-ÿ0-9]/g, '') + (dif > 0 ? 'Imparable' : dif < 0 ? 'Despierta' : 'SumaYSigue');
+    const nuevos = [0, 1, 2].map(() => {
+      const likes = entero(m, 3, 300) + (dif > 0 ? 150 : 0);
+      return { autor: elegir(m, autores), texto: `${marcador}. ${elegir(m, frases)} ${tema}`, likes, rt: Math.round(likes / entero(m, 4, 9)), resp: entero(m, 0, 40) };
+    });
+    e.likes = (e.likes || 0) + nuevos.reduce((s, x) => s + x.likes, 0);
+    e.tema = tema;
+    e.redes = nuevos.concat(e.redes).slice(0, 24);
     const goleador = r.cronica.find(g => g.equipo === e.id);
     const b = elegir(m, e.plantilla);
     const suplente = !e.titulares.includes(b.id);
@@ -946,7 +972,7 @@
     m.resultados = [];
   }
 
-  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, crearSeleccion, simularPartido, METAS, metaLikes, cobrarMeta, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
