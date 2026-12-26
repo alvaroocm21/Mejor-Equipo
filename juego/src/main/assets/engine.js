@@ -96,6 +96,35 @@
     b.media = acotar(b.media, a.min, a.max);
     b.potencial = acotar(b.potencial, b.media, a.max);
   }
+  /* Estado de forma, de -5 a +5: se suma a la media y se deshace cuando la forma vuelve a cero. */
+  const FORMA_MAX = 5;
+  function cambiarForma(b, delta) {
+    const antes = b.media, forma = b.forma || 0;
+    b.media = acotar(b.media + acotar(forma + delta, -FORMA_MAX, FORMA_MAX) - forma, 30, 99);
+    ceñir(b);
+    b.forma = forma + b.media - antes;
+    return b.media - antes;
+  }
+  /* Cómo sale cada jugador de un partido. */
+  function formaTrasPartido(m, e, dif, goles) {
+    const titulares = new Set(e.titulares), cambios = [];
+    e.plantilla.forEach(b => {
+      let d = 0;
+      const jugo = titulares.has(b.id) && !b.baja, suerte = azar(m);
+      if (jugo) {
+        if (dif > 0 && suerte < 0.4) d++; else if (dif < 0 && suerte < 0.4) d--;
+        d += Math.min(2, goles.filter(id => id === b.id).length * 2);
+        if (b.energia < 40) d--;
+      } else if (suerte < 0.25) d--;
+      const otra = azar(m);
+      if (!d && otra < 0.12) d = otra < 0.06 ? 1 : -1;
+      else if (!d && otra < 0.35) d = -Math.sign(b.forma || 0);          // con el tiempo vuelve a su nivel
+      const real = d ? cambiarForma(b, d) : 0;
+      if (real) cambios.push({ nombre: b.nombre, real });
+    });
+    return cambios.sort((a, b) => Math.abs(b.real) - Math.abs(a.real));
+  }
+
   /* Al cambiar un ajuste, los jugadores que ya existen se adaptan. */
   function aplicarAjuste(m, id) {
     const a = D.ajuste(id);
@@ -165,7 +194,7 @@
   /* Cambia de forma cuando su media alcanza la de la siguiente etapa. */
   function evolucionar(b, forzar) {
     const esp = D.especie(b.especie), sig = esp && D.especie(esp.a);
-    if (!sig || (!forzar && b.media < minimo(sig) - 2)) return null;
+    if (!sig || (!forzar && b.media - (b.forma || 0) < minimo(sig) - 2)) return null;
     const antes = b.nombre;
     poner(b, sig);
     if (forzar) b.media = acotar(Math.max(b.media + 3, sig.base - 2), 30, 99);
@@ -479,7 +508,7 @@
         const autor = rematadores.length ? elegir(m, rematadores).b : null;
         goles[i]++;
         if (autor) autor.goles++;
-        cronica.push({ minuto: minuto - entero(m, 0, 4), equipo: eq[i].id, autor: autor ? autor.nombre : 'En propia' });
+        cronica.push({ minuto: minuto - entero(m, 0, 4), equipo: eq[i].id, autor: autor ? autor.nombre : 'En propia', id: autor && autor.id });
       }
     }
     cronica.sort((a, b) => a.minuto - b.minuto);
@@ -612,7 +641,8 @@
     b.entrenado = claveJornada(m);
     const puntos = acierto > 0.85 ? 3 : acierto > 0.6 ? 2 : acierto > 0.3 ? 1 : 0;
     b.mas[stat] += puntos;
-    if (puntos && b.media < b.potencial && azar(m) < 0.25 * puntos + e.estadio.personal * 0.06) b.media++;
+    if (puntos >= 2) cambiarForma(b, 1);
+    if (puntos && b.media - (b.forma || 0) < b.potencial && azar(m) < 0.25 * puntos + e.estadio.personal * 0.06) b.media++;
     ceñir(b);
     return { puntos, evolucion: evolucionar(b) };
   }
@@ -628,7 +658,8 @@
     let subidas = 0;
     linea.forEach(b => {
       b.mas[STAT_LINEA[puesto]] += puntos;
-      if (puntos && b.media < b.potencial && azar(m) < 0.08 * puntos) { b.media++; subidas++; }
+      if (puntos === 3) cambiarForma(b, 1);
+      if (puntos && b.media - (b.forma || 0) < b.potencial && azar(m) < 0.08 * puntos) { b.media++; subidas++; }
       ceñir(b);
       if (evolucionar(b)) anotarAlbum(e, b);
     });
@@ -807,7 +838,7 @@
     const { rival, casa } = rivalDe(m, id);
     const local = casa ? id : rival, visitante = casa ? rival : id;
     const r = { local, visitante, jugado: true, goles: casa ? goles.slice() : [goles[1], goles[0]],
-      cronica: cronica.map(g => ({ minuto: g.minuto, equipo: g.lado ? rival : id, autor: g.autor })) };
+      cronica: cronica.map(g => ({ minuto: g.minuto, equipo: g.lado ? rival : id, autor: g.autor, id: g.id })) };
     cronica.forEach(g => {
       const b = m.equipos[g.lado ? rival : id].plantilla.find(x => x.id === g.id);
       if (b) b.goles++;
@@ -854,11 +885,12 @@
           const gasto = titulares.has(b.id) ? -18 / (b.objeto === 'tentempie' ? 2 : 1) / (1 + (b.mas.est || 0) / 40) : 30;
           b.energia = Math.round(acotar(b.energia + gasto + 8 + e.estadio.instalaciones * 2, 0, 100));
           b.moral = acotar(b.moral + (dif > 0 ? 6 : dif < 0 ? -6 : 0) + (titulares.has(b.id) ? 1 : -3), 0, 100);
-          if (titulares.has(b.id) && b.media < b.potencial && azar(m) < (b.edad < 24 ? 0.18 : 0.04)) b.media++;
+          if (titulares.has(b.id) && b.media - (b.forma || 0) < b.potencial && azar(m) < (b.edad < 24 ? 0.18 : 0.04)) b.media++;
           ceñir(b);
           const ev = evolucionar(b);
           if (ev) { anotarAlbum(e, b); if (e.humano) carta(e, b.nombre, 'Evolución', ev); }
         });
+        const formas = formaTrasPartido(m, e, dif, r.cronica.filter(g => g.equipo === e.id).map(g => g.id));
         if (!e.humano) return;
         H.trasPartido(m, e, dif, dado);
         const rival = m.equipos[i ? r.local : r.visitante];
@@ -889,7 +921,7 @@
           e.medicinas[k] = (e.medicinas[k] || 0) + 1;
           regalo = MEDICINAS[k][0];
         }
-        e.resumen = { dif, marcador: `${r.goles[i]} - ${r.goles[1 - i]}`, rival: rival.nombre, movimientos: movimientos.filter(x => x[1]), total, regalo, aMano: !!r.aMano,
+        e.resumen = { dif, marcador: `${r.goles[i]} - ${r.goles[1 - i]}`, rival: rival.nombre, movimientos: movimientos.filter(x => x[1]), total, regalo, aMano: !!r.aMano, formas: formas.slice(0, 6),
           copa: copa ? `${copa.nombre} · ${copa.fase}${r.penaltis ? ` (penaltis ${r.penaltis[i]}-${r.penaltis[1 - i]})` : ''}: ${gana ? (campeonCopa === e.id ? '¡CAMPEONES!' : 'pasáis de ronda') : 'eliminados'}` : '' };
         if (gana && campeonCopa === e.id) {
           e.copas = (e.copas || []).concat({ temporada: m.temporada, nombre: copa.nombre });
@@ -991,6 +1023,7 @@
       }
       e.plantilla.forEach((b, i) => {
         b.edad++;
+        cambiarForma(b, -(b.forma || 0));
         b.goles = 0;
         b.energia = 100;
         if (b.edad > 31) b.media = Math.max(30, b.media - entero(m, 1, 4));
@@ -1007,7 +1040,7 @@
     m.resultados = [];
   }
 
-  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,

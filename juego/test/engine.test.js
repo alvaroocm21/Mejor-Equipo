@@ -170,12 +170,12 @@ test('rango de media y precio fijados por el usuario', () => {
   const D = require('../src/main/assets/dex.js');
   const m = M.nuevoMundo(10);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
-  const b = e.plantilla[0];
+  const b = e.plantilla[0], especie = b.especie;
   D.ajustes({ [b.especie]: { min: 90, max: 92, precio: 1234 } });
   M.aplicarAjuste(m, b.especie);
   assert.ok(b.media >= 90 && b.media <= 92);
   assert.strictEqual(M.valor(b), 1234);
-  for (let i = 0; i < 18; i++) { e.listo = true; M.jugarJornada(m); assert.ok(e.plantilla.filter(x => x.especie === b.especie).every(x => x.media >= 90 && x.media <= 92)); }
+  for (let i = 0; i < 18; i++) { e.listo = true; M.jugarJornada(m); assert.ok(e.plantilla.filter(x => x.especie === especie).every(x => x.media >= 90 && x.media <= 92)); }
   D.ajustes({ [b.especie]: { min: null, max: null, precio: 0 } });
   assert.strictEqual(M.valor(b), 0);
   D.ajustes({});
@@ -267,4 +267,25 @@ test('18 tipos: tabla completa, criaturas repartidas y partidas anteriores', () 
   assert.strictEqual(m.version, 7);
   assert.strictEqual(p[0].tipo, prisma);
   assert.ok(p.slice(1).every(b => b.tipo === D.especie(b.especie).tipo));
+});
+
+test('estado de forma: sube y baja la media y se deshace', () => {
+  const m = M.nuevoMundo(30);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const b = e.plantilla[0];
+  b.media = 70; b.forma = 0;
+  assert.strictEqual(M.cambiarForma(b, 3), 3);
+  assert.strictEqual(M.cambiarForma(b, 9), 2);
+  assert.deepStrictEqual([b.media, b.forma], [75, 5]);
+  M.cambiarForma(b, -5);
+  assert.deepStrictEqual([b.media, b.forma], [70, 0]);
+  b.media = 98;
+  M.cambiarForma(b, 4);
+  assert.deepStrictEqual([b.media, b.forma], [99, 1]);
+  const vistos = new Set();
+  for (let i = 0; i < 40; i++) {
+    e.listo = true; M.jugarJornada(m);
+    e.plantilla.forEach(x => { assert.ok(Math.abs(x.forma || 0) <= 5 && x.media >= 30 && x.media <= 99); if (x.forma) vistos.add(Math.sign(x.forma)); });
+  }
+  assert.strictEqual(vistos.size, 2);
 });

@@ -56,7 +56,7 @@
   function carta(b, o) {
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span>${b.media}</span><small>${o.et || b.puesto}</small></div>` +
-      `<div class="foto"><img alt="" src="${A.criatura(b)}"></div><span class="cara">${animo(b)}</span><div class="nom">${esc(b.nombre)}</div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"></div><span class="cara">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom">${esc(b.nombre)}</div>` +
       `<div class="precio">${M.valor(b)} €</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
@@ -193,6 +193,10 @@
   const pestanas = lista => `<div class="pestanas">${lista.map(([k, t]) => boton(t, 'sub', k, (sub || lista[0][0]) === k ? 'amarillo' : '')).join('')}</div>`;
   const lista = l => l.map(k => M.TIPOS[k].nombre).join(', ') || 'ninguno';
   const ventajas = tipo => `<div class="suave">Fuerte contra: <b>${lista(M.TIPOS[tipo].gana)}</b><br>Débil contra: <b>${lista(Object.keys(M.TIPOS).filter(k => M.TIPOS[k].gana.includes(tipo)))}</b></div>`;
+  const forma = b => {
+    const f = b.forma || 0;
+    return f ? `${f >= 3 ? 'en racha' : f > 0 ? 'buena' : f <= -3 ? 'muy baja' : 'floja'} (${f > 0 ? '+' : ''}${f} de media)` : 'normal';
+  };
   const STATS = { atq: 'Ataque', def: 'Defensa', vel: 'Velocidad' };
 
   function campo(e) {
@@ -545,6 +549,7 @@
   }
 
   const NOTAS = [
+    ['23.0', 'Estado de forma: la media sube y baja según cómo rinde cada jugador.'],
     ['22.0', 'Eventos especiales, Clásico contra tu gran rival y suerte de los sobres a tu gusto. Se va el Mundial.'],
     ['21.0', 'Poderes en el partido y meta de me gusta.'],
     ['20.0', 'Los 18 tipos clásicos, con resistencias e inmunidades.'],
@@ -610,6 +615,7 @@
       return `<div class="panel">${x.copa ? `<b>🏆 ${x.copa}</b>` : ''}<h2>${esc(e.nombre)}: ${x.dif > 0 ? '¡Victoria!' : x.dif < 0 ? 'Derrota' : 'Empate'} ${x.marcador}</h2>` +
         x.movimientos.map(([c, n]) => `<div class="fila linea"><span class="crece">${esc(c)}</span><b class="${n < 0 ? 'menos' : 'mas'}">${n > 0 ? '+' : ''}${eur(n)}</b></div>`).join('') +
         `<div class="fila"><span class="crece"><b>Total</b></span><b class="${x.total < 0 ? 'menos' : 'mas'}">${eur(x.total)}</b></div>` +
+        ((x.formas || []).length ? `<div class="suave">Forma: ${x.formas.map(f => `<b class="${f.real > 0 ? 'mas' : 'menos'}">${esc(f.nombre)} ${f.real > 0 ? '▲' : '▼'}${Math.abs(f.real)}</b>`).join(' · ')}</div>` : '') +
         (x.aMano ? '<div class="suave">Jugado por ti: 30 % más de taquilla.</div>' : '') + (x.regalo ? `<div>🎁 Regalo: <b>${x.regalo}</b></div>` : '') + '</div>';
     }).join('');
     return h.replace('</h1>', '</h1>' + resumenes) + tabla() + boton('Continuar', 'salir', '', 'amarillo ancho');
@@ -682,7 +688,7 @@
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
-      ventajas(b.tipo) +
+      `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo) +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
       usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(Math.round(M.valor(b) * 0.8))}`, 'vender', b.id, 'rojo ancho') +

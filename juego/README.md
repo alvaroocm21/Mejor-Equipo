@@ -47,6 +47,10 @@ Los 18 tipos clásicos, con ventajas, resistencias e inmunidades (`TIPOS` en `en
 
 Eventos especiales con premio y Clásico contra un rival a elegir (`eventos.js`), porcentaje de cartas buenas en la Tienda, poderes en el partido y metas de «me gusta».
 
+## Forma
+
+De -5 a +5 según resultados, goles, minutos, cansancio y entreno; se suma a la media y se reinicia cada temporada.
+
 ## Editor
 
 Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.
