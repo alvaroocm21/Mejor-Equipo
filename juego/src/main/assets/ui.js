@@ -1,8 +1,8 @@
 (function () {
   'use strict';
-  const M = window.Motor;
+  const M = window.Motor, A = window.Arte, P = window.Partido;
   const CLAVE = 'faunagol.v1';
-  const app = document.getElementById('app');
+  const app = document.getElementById('app'), modal = document.getElementById('modal');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   let mundo = cargar();
@@ -11,11 +11,13 @@
   let entrando = null;    // cuenta que está pidiendo PIN
   let confirmando = '';   // acción peligrosa a la espera de un segundo toque
   let ultima = null;      // partidos de la última jornada
+  let viendo = null;      // partido que se está viendo
+  let control = null;
 
   function cargar() {
     try {
-      const m = JSON.parse(localStorage.getItem(CLAVE));
-      if (m && m.version === 1) return m;
+      const m = M.migrar(JSON.parse(localStorage.getItem(CLAVE)));
+      if (m) return m;
     } catch (e) { /* partida dañada: se empieza otra */ }
     return M.nuevoMundo(Date.now() | 0);
   }
@@ -30,56 +32,47 @@
     reloj = setTimeout(() => { a.style.display = 'none'; }, 2500);
   }
 
-  /* Cada criatura se dibuja a partir de su número de aspecto. */
-  function dibujo(b) {
-    const n = b.aspecto, color = M.TIPOS[b.tipo].color;
-    const orejas = [
-      '<path d="M12 22L8 4l16 11zM52 22l4-18-16 11z"/>',
-      '<ellipse cx="17" cy="11" rx="6" ry="12"/><ellipse cx="47" cy="11" rx="6" ry="12"/>',
-      '<circle cx="14" cy="16" r="9"/><circle cx="50" cy="16" r="9"/>',
-      '<path d="M32 2l7 16H25z"/>'
-    ][n % 4];
-    const rx = 21 + (n >> 2) % 6, ry = 19 + (n >> 5) % 7;
-    const ojo = 3 + (n >> 8) % 3;
-    const boca = ['M24 45q8 8 16 0', 'M25 46h14', 'M24 44l4 5 4-5 4 5 4-5'][(n >> 10) % 3];
-    return `<svg class="bicho" viewBox="0 0 64 64"><g fill="${color}">${orejas}<ellipse cx="32" cy="36" rx="${rx}" ry="${ry}"/></g>` +
-      `<g fill="#fff"><circle cx="23" cy="32" r="${ojo + 2}"/><circle cx="41" cy="32" r="${ojo + 2}"/></g>` +
-      `<g fill="#111"><circle cx="23" cy="33" r="${ojo}"/><circle cx="41" cy="33" r="${ojo}"/></g>` +
-      `<path d="${boca}" fill="none" stroke="#111" stroke-width="2.5" stroke-linecap="round"/></svg>`;
-  }
-
-  function ficha(b, extra) {
-    const t = M.TIPOS[b.tipo];
-    return `<div class="caja"><div class="fila">${dibujo(b)}<div class="crece"><b>${esc(b.nombre)}</b> ` +
-      `<span class="tipo" style="background:${t.color}">${t.nombre}</span>` +
-      `<div class="peque">${M.PUESTOS[b.puesto]} · ${b.edad} años · energía ${b.energia} · moral ${b.moral} · ${b.goles} goles</div></div>` +
-      `<div class="media">${b.media}</div></div>${extra || ''}</div>`;
-  }
-
   const boton = (texto, accion, dato, clase, apagado) =>
     `<button class="${clase || ''}" data-a="${accion}" data-d="${dato === undefined ? '' : dato}" ${apagado ? 'disabled' : ''}>${texto}</button>`;
+  const rareza = b => b.media >= 75 ? 'oro' : b.media >= 65 ? 'plata' : 'bronce';
+  const animo = b => b.moral >= 60 ? '◡' : b.moral >= 35 ? '–' : '︵';
+
+  function carta(b, o) {
+    o = o || {};
+    return `<div class="carta ${rareza(b)}">${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span>${b.media}</span><small>${o.et || b.puesto}</small></div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"></div><span class="cara">${animo(b)}</span><div class="nom">${esc(b.nombre)}</div>` +
+      `<div class="precio">${M.valor(b)} €</div><div class="energia" style="width:${b.energia}%"></div></div>`;
+  }
+  const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
+
+  const mascota = (texto, extra) => `<div class="panel globo"><div class="retrato-mascota">${A.icono('mascota', 52)}</div><div class="crece">` +
+    `<span class="etiqueta">Chispa</span><div>${texto}</div>${extra || ''}</div></div>`;
+  const titulo = (icono, texto) => `<h1>${A.icono(icono, 40)}${texto}</h1>`;
+
+  function cabecera(e) {
+    return `<div class="barra"><div class="club" style="background:${esc(A.tono(e.color, -0.15))}"><b>${esc(e.nombre)}</b><span>Temporada ${mundo.temporada} · Jornada ${mundo.jornada + 1}</span></div>` +
+      `<div class="dato">${A.icono('moneda', 18)}${e.dinero} €</div>` +
+      boton(A.icono('sobre', 20) + e.sobres, 'sobre', '', 'amarillo') + boton('Salir', 'salir') + '</div>';
+  }
 
   function vistaCuentas() {
     const humanos = mundo.equipos.filter(e => e.humano);
-    let h = `<h1>⚽ FaunaGol</h1><p class="sub">Temporada ${mundo.temporada} · Jornada ${mundo.jornada + 1} de ${mundo.calendario.length}</p><h2>Tus cuentas</h2>`;
-    if (!humanos.length) h += '<p class="sub">Crea tu primer equipo para empezar.</p>';
+    let h = titulo('partido', 'FaunaGol') + mascota(humanos.length ? '¿Quién juega ahora? Cuando todas las cuentas estén listas, se juega la jornada.' : 'Bienvenido. Crea tu primer equipo para empezar la liga.');
     humanos.forEach(e => {
-      h += `<div class="caja"><div class="fila"><span class="escudo" style="background:${esc(e.color)}"></span>` +
-        `<div class="crece"><b>${esc(e.nombre)}</b><div class="peque">${e.listo ? '✅ Listo para la jornada' : '⏳ Pendiente'} · ${e.titulos} títulos</div></div>` +
-        `${boton('Entrar', 'entrar', e.id)}</div>`;
-      if (entrando === e.id) h += `<input id="pinEntrar" type="password" inputmode="numeric" maxlength="4" placeholder="PIN">${boton('Abrir', 'abrir', e.id, 'ancho')}`;
+      h += `<div class="panel"><div class="fila"><img alt="" width="48" height="48" src="${A.criatura(mejorDe(e))}" style="background:${esc(e.color)};border:3px solid #2a1c3f">` +
+        `<div class="crece"><h2 style="margin:0">${esc(e.nombre)}</h2><div class="suave">${e.listo ? '✅ Listo' : '⏳ Pendiente'} · media ${M.fuerza(e).media} · ${e.titulos} títulos</div></div>` +
+        `${boton('Entrar', 'entrar', e.id, 'amarillo')}</div>`;
+      if (entrando === e.id) h += `<input id="pinEntrar" type="password" inputmode="numeric" maxlength="4" placeholder="PIN">${boton('Abrir', 'abrir', e.id, 'verde ancho')}`;
       h += '</div>';
     });
+    if (humanos.length) h += boton(M.todosListos(mundo) ? '▶ Jugar jornada ' + (mundo.jornada + 1) : 'Faltan cuentas por marcarse listas', 'jugar', '', 'verde ancho', !M.todosListos(mundo));
     if (humanos.length < M.MAX_PERFILES) {
-      h += `<h2>Nueva cuenta</h2><div class="caja"><input id="nombre" maxlength="24" placeholder="Nombre del equipo">` +
+      h += `<div class="panel"><h2>Nueva cuenta</h2><input id="nombre" maxlength="24" placeholder="Nombre del equipo">` +
         `<input id="color" type="color" value="#e8603c"><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN de 4 cifras (opcional)">` +
-        `${boton('Crear equipo', 'crear', '', 'ancho')}</div>`;
-    }
-    if (humanos.length) {
-      h += boton(M.todosListos(mundo) ? '▶ Jugar jornada' : 'Faltan cuentas por marcarse listas', 'jugar', '', 'ancho', !M.todosListos(mundo));
+        `${boton('Crear equipo', 'crear', '', 'rosa ancho')}</div>`;
     }
     if (mundo.historial.length) {
-      h += '<h2>Campeones</h2><div class="caja">' + mundo.historial.map(x => `<div>Temporada ${x.temporada}: <b>${esc(x.campeon)}</b></div>`).join('') + '</div>';
+      h += '<div class="panel"><h2>Campeones</h2>' + mundo.historial.map(x => `<div>Temporada ${x.temporada}: <b>${esc(x.campeon)}</b></div>`).join('') + '</div>';
     }
     h += boton(confirmando === 'reiniciar' ? 'Toca otra vez para borrarlo TODO' : 'Empezar de cero', 'reiniciar', '', 'rojo ancho');
     return h;
@@ -88,93 +81,179 @@
   function vistaInicio(e) {
     const { rival, casa } = M.rivalDe(mundo, e.id);
     const r = mundo.equipos[rival];
-    let h = `<h1>${esc(e.nombre)}</h1><p class="sub">${e.dinero} € · Temporada ${mundo.temporada}, jornada ${mundo.jornada + 1}</p>`;
-    e.avisos.forEach(a => { h += `<div class="caja">${esc(a)}</div>`; });
+    let h = titulo('inicio', 'Inicio') + mascota(e.avisos.length ? e.avisos.map(esc).join('<br>') : 'Revisa la formación, ficha lo que te falte y márcate como listo.',
+      e.sobres ? boton(`Abrir sobre (${e.sobres})`, 'sobre', '', 'rosa') : '');
     if (e.evento) {
-      h += `<div class="caja"><b>📣 Vestuario</b><p>${esc(M.textoEvento(e))}</p>` +
-        M.EVENTOS[e.evento.tipo].opciones.map((o, i) => boton(o.texto, 'evento', i, 'gris ancho')).join('') + '</div>';
+      h += `<div class="panel"><h2>📣 Vestuario</h2><p>${esc(M.textoEvento(e))}</p>` +
+        M.EVENTOS[e.evento.tipo].opciones.map((o, i) => boton(o.texto, 'evento', i, 'ancho')).join('') + '</div>';
     }
-    h += `<div class="caja"><b>Próximo partido</b> (${casa ? 'en casa' : 'fuera'})<p>Contra <b>${esc(r.nombre)}</b> · media ${M.fuerza(r).media} (la tuya: ${M.fuerza(e).media})</p>` +
-      `Táctica<select id="tactica">${Object.entries(M.TACTICAS).map(([k, t]) => `<option value="${k}" ${k === e.tactica ? 'selected' : ''}>${t.nombre}</option>`).join('')}</select>` +
-      boton(e.listo ? '✅ Listo (tocar para cambiar)' : 'Marcar como listo', 'listo', '', 'ancho') + '</div>';
-    h += boton('Cambiar de cuenta', 'salir', '', 'gris ancho');
+    h += `<div class="panel"><h2>Próximo partido (${casa ? 'en casa' : 'fuera'})</h2><div class="fila"><div class="crece marcador">${esc(e.nombre)}<div class="suave">media ${M.fuerza(e).media}</div></div>` +
+      `<b class="pf">VS</b><div class="crece marcador">${esc(r.nombre)}<div class="suave">media ${M.fuerza(r).media}</div></div></div>` +
+      `<select id="tactica">${Object.entries(M.TACTICAS).map(([k, t]) => `<option value="${k}" ${k === e.tactica ? 'selected' : ''}>Táctica ${t.nombre.toLowerCase()}</option>`).join('')}</select>` +
+      boton(e.listo ? '✅ Listo (tocar para cambiar)' : 'Marcar como listo', 'listo', '', 'verde ancho') + '</div>';
     h += boton(confirmando === 'borrar' ? 'Toca otra vez para borrar esta cuenta' : 'Borrar cuenta', 'borrar', '', 'rojo ancho');
     return h;
   }
 
+  function campo(e) {
+    const hs = M.huecos(e), cap = mejorDe(e).id;
+    let lineas = '<g stroke="#eaffea" stroke-width=".6" fill="none" opacity=".8"><rect x="3" y="3" width="94" height="134"/><path d="M3 70h94"/><circle cx="50" cy="70" r="13"/>' +
+      '<rect x="24" y="3" width="52" height="22"/><rect x="24" y="115" width="52" height="22"/></g>';
+    M.quimica(e).forEach(([a, b]) => { lineas += `<path d="M${hs[a].x} ${hs[a].y * 1.4}L${hs[b].x} ${hs[b].y * 1.4}" stroke="#ffd04a" stroke-width="1.6"/>`; });
+    let h = `<div class="campo"><svg viewBox="0 0 100 140" preserveAspectRatio="none">${lineas}</svg>`;
+    hs.forEach((x, i) => {
+      const b = e.plantilla.find(p => p.id === e.titulares[i]);
+      h += `<button class="puesto" style="left:${x.x}%;top:${x.y}%" data-a="hueco" data-d="${i}">${b ? carta(b, { et: x.et, capitan: b.id === cap }) : `<i>${x.et}</i>?`}</button>`;
+    });
+    return h + '</div>';
+  }
+
+  function vistaFormacion(e) {
+    const f = M.fuerza(e);
+    const reservas = e.plantilla.filter(b => !e.titulares.includes(b.id));
+    return titulo('formacion', 'Formación') +
+      `<div class="panel"><div class="fila"><select id="formacion" class="crece">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${boton('Mejor once', 'auto', '', 'amarillo')}</div>` +
+      `<div class="fila pf"><span class="crece">Media ${f.media}</span><span class="crece">Ataque ${Math.round(f.ataque)}</span><span class="crece">Defensa ${Math.round(f.defensa)}</span><span>Química ${M.quimica(e).length}</span></div></div>` +
+      campo(e) + '<p class="panel suave">Toca un puesto para elegir quién juega. Las líneas doradas unen compañeros del mismo tipo.</p>' +
+      `<div class="panel"><h2>Reservas</h2><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
+  }
+
   function vistaPlantilla(e) {
-    let h = '<h2>Titulares</h2>' + boton('Alinear a los mejores', 'auto', '', 'gris ancho') + '<div class="caja">';
-    M.ALINEACION.forEach((puesto, i) => {
-      h += `<div class="fila"><span style="width:84px">${M.PUESTOS[puesto]}</span><select data-hueco="${i}">` +
-        e.plantilla.map(b => `<option value="${b.id}" ${e.titulares[i] === b.id ? 'selected' : ''}>${esc(b.nombre)} (${b.puesto} ${b.media}, ⚡${b.energia})</option>`).join('') +
-        '</select></div>';
-    });
-    h += `</div><p class="sub">Tipos: Fuego gana a Hoja, Hoja a Agua, Agua a Fuego; Rayo a Viento, Viento a Roca, Roca a Rayo.</p><h2>Plantilla (${e.plantilla.length}/${M.MAX_PLANTILLA})</h2>`;
-    e.plantilla.forEach(b => {
-      h += ficha(b, '<div class="fila" style="margin-top:8px">' +
-        boton(b.media >= b.potencial ? 'Al máximo' : `Entrenar ${M.costeEntreno(b)} €`, 'entrenar', b.id, 'gris crece', b.media >= b.potencial) +
-        boton(confirmando === 'vender' + b.id ? '¿Seguro?' : `Vender ${Math.round(M.valor(b) * 0.8)} €`, 'vender', b.id, 'rojo crece') + '</div>');
-    });
-    return h;
+    const orden = ['POR', 'DEF', 'MED', 'DEL'];
+    const lista = e.plantilla.slice().sort((a, b) => orden.indexOf(a.puesto) - orden.indexOf(b.puesto) || b.media - a.media);
+    return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div><br>` +
+      `<div class="rejilla">${lista.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
+  }
+
+  function vistaEntreno(e) {
+    return titulo('entreno', 'Entreno') + mascota(`Cada entrenamiento sube 1 de media y gasta energía. Tienes ${e.dinero} €.`) +
+      e.plantilla.slice().sort((a, b) => b.media - a.media).map(b =>
+        `<div class="panel fila"><img alt="" width="48" height="48" src="${A.criatura(b)}"><div class="crece"><b>${esc(b.nombre)}</b> <span class="pf">${b.media}</span><div class="suave">${M.PUESTOS[b.puesto]} · energía ${b.energia} · tope ${b.potencial}</div></div>` +
+        boton(b.media >= b.potencial ? 'Tope' : `${M.costeEntreno(b)} €`, 'entrenar', b.id, 'amarillo', b.media >= b.potencial) + '</div>').join('');
   }
 
   function vistaMercado(e) {
-    let h = `<h2>Mercado</h2><p class="sub">Tienes ${e.dinero} €. Cambia cada jornada y lo comparten todas tus cuentas.</p>`;
-    mundo.mercado.forEach(b => {
-      h += ficha(b, boton(`Fichar por ${M.valor(b)} € (sueldo ${M.sueldo(b)})`, 'fichar', b.id, 'ancho', e.dinero < M.valor(b)));
-    });
-    return h;
+    const cuantos = p => e.plantilla.filter(b => b.puesto === p).length;
+    const falta = { POR: 2, DEF: 6, MED: 5, DEL: 4 };
+    return titulo('mercado', 'Mercado') + mascota(`Tienes <b>${e.dinero} €</b>. El mercado cambia cada jornada y lo comparten todas las cuentas. Marco en rosa los puestos donde vas corto.`) +
+      mundo.mercado.map(b => {
+        const n = cuantos(b.puesto) < falta[b.puesto], [atq, def, vel] = M.atributos(b);
+        return `<div class="panel oferta ${n ? 'necesita' : ''}">${n ? '<span class="cinta">Lo necesitas</span>' : ''}${carta(b)}<div><h2>${esc(b.nombre)}</h2>` +
+          `<div class="suave">${M.TIPOS[b.tipo].nombre} · ${M.PUESTOS[b.puesto]} · ${b.edad} años<br>ATQ ${atq} · DEF ${def} · VEL ${vel} · sueldo ${M.sueldo(b)}</div>` +
+          boton(`Fichar · ${M.valor(b)} €`, 'fichar', b.id, 'amarillo ancho', e.dinero < M.valor(b)) + '</div></div>';
+      }).join('');
   }
 
   function tabla() {
-    let h = '<div class="caja"><table><tr><th>#</th><th class="nom">Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr>';
+    let h = '<div class="panel"><table><tr><th>#</th><th class="nom-t">Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr>';
     M.clasificacion(mundo).forEach((f, i) => {
       const e = mundo.equipos[f.id];
-      h += `<tr class="${e.humano ? 'humano' : ''}"><td>${i + 1}</td><td class="nom">${esc(e.nombre)}</td><td>${f.pj}</td><td>${f.g}</td><td>${f.emp}</td><td>${f.p}</td><td>${f.gf - f.gc}</td><td><b>${f.pts}</b></td></tr>`;
+      h += `<tr class="${e.humano ? 'humano' : ''}"><td>${i + 1}</td><td class="nom-t">${esc(e.nombre)}</td><td>${f.pj}</td><td>${f.g}</td><td>${f.emp}</td><td>${f.p}</td><td>${f.gf - f.gc}</td><td><b>${f.pts}</b></td></tr>`;
     });
     return h + '</table></div>';
   }
 
-  function vistaResultados() {
-    let h = '<h1>Resultados</h1>';
+  function vistaLiga(e) {
     const nombre = id => esc(mundo.equipos[id].nombre);
-    ultima.forEach(r => {
-      const mio = mundo.equipos[r.local].humano || mundo.equipos[r.visitante].humano;
-      h += `<div class="caja"><div class="marcador">${nombre(r.local)} ${r.goles[0]} - ${r.goles[1]} ${nombre(r.visitante)}</div>`;
-      if (mio) h += r.cronica.map(g => `<div class="peque">${g.minuto}' ⚽ ${esc(g.autor)} (${nombre(g.equipo)})</div>`).join('');
-      h += '</div>';
-    });
-    return h + '<h2>Clasificación</h2>' + tabla() + boton('Continuar', 'salir', '', 'ancho');
+    const cal = mundo.calendario.slice(mundo.jornada, mundo.jornada + 5).map((j, k) => {
+      const p = j.find(x => x.includes(e.id));
+      return `<div>Jornada ${mundo.jornada + k + 1}: <b>${nombre(p[0])}</b> - <b>${nombre(p[1])}</b></div>`;
+    }).join('');
+    return titulo('liga', 'Liga') + tabla() + `<div class="panel"><h2>Tus próximos partidos</h2>${cal}</div>`;
   }
 
+  function vistaResultados() {
+    let h = titulo('partido', 'Resultados');
+    const nombre = id => esc(mundo.equipos[id].nombre);
+    ultima.forEach((r, i) => {
+      const mio = mundo.equipos[r.local].humano || mundo.equipos[r.visitante].humano;
+      h += `<div class="panel"><div class="marcador">${nombre(r.local)} ${r.goles[0]} - ${r.goles[1]} ${nombre(r.visitante)}</div>`;
+      if (mio) h += r.cronica.map(g => `<div class="suave">${g.minuto}' ⚽ ${esc(g.autor)} (${nombre(g.equipo)})</div>`).join('') + boton('▶ Ver partido', 'ver', i, 'verde ancho');
+      h += '</div>';
+    });
+    return h + tabla() + boton('Continuar', 'salir', '', 'amarillo ancho');
+  }
+
+  function vistaPartido() {
+    const r = ultima[viendo], nombre = id => esc(mundo.equipos[id].nombre);
+    return `<div class="panel"><div class="marcador">${nombre(r.local)} <span id="goles">0 - 0</span> ${nombre(r.visitante)}</div><div class="marcador suave" id="minuto">0'</div></div>` +
+      `<canvas id="cancha" width="180" height="270"></canvas><div class="fila">${boton('Rápido x4', 'rapido', '', 'amarillo ancho')}${boton('Al final', 'saltar', '', 'ancho')}</div>` + boton('Volver', 'volver', '', 'verde ancho');
+  }
+
+  const DOCK = [['inicio', 'Inicio'], ['formacion', 'Formación'], ['plantilla', 'Plantilla'], ['entreno', 'Entreno'], ['mercado', 'Mercado'], ['liga', 'Liga']];
+
   function pintar() {
+    P.parar();
     const e = yo === null ? null : mundo.equipos[yo];
     let h;
-    if (pantalla === 'resultados') h = vistaResultados();
+    if (pantalla === 'partido') h = vistaPartido();
+    else if (pantalla === 'resultados') h = vistaResultados();
     else if (!e) h = vistaCuentas();
     else {
-      h = { inicio: () => vistaInicio(e), plantilla: () => vistaPlantilla(e), mercado: () => vistaMercado(e), liga: () => '<h2>Liga</h2>' + tabla() }[pantalla]();
-      h += '<nav>' + [['inicio', 'Inicio'], ['plantilla', 'Plantilla'], ['mercado', 'Mercado'], ['liga', 'Liga']]
-        .map(([k, t]) => boton(t, 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
+      const vistas = { inicio: vistaInicio, formacion: vistaFormacion, plantilla: vistaPlantilla, entreno: vistaEntreno, mercado: vistaMercado, liga: vistaLiga };
+      h = cabecera(e) + vistas[pantalla](e) + '<nav>' + DOCK.map(([k, t]) => boton(A.icono(k, 30) + t, 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
     }
+    const nav = app.querySelector('nav'), desliz = nav ? nav.scrollLeft : 0;
     app.innerHTML = h;
+    const nuevo = app.querySelector('nav');
+    if (nuevo) nuevo.scrollLeft = desliz;
+    if (pantalla === 'partido') {
+      control = P.ver(document.getElementById('cancha'), mundo, ultima[viendo], (min, goles, fin) => {
+        document.getElementById('minuto').textContent = fin ? 'Final' : min + "'";
+        document.getElementById('goles').textContent = goles[0] + ' - ' + goles[1];
+      });
+    }
+  }
+
+  const abrirModal = h => { modal.innerHTML = `<div>${h}</div>`; modal.style.display = 'block'; modal.scrollTop = 0; };
+  const cerrarModal = () => { modal.style.display = 'none'; modal.innerHTML = ''; };
+
+  function fichaModal(e, b) {
+    const [atq, def, vel] = M.atributos(b);
+    abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}</h2>` +
+      `<div>${M.TIPOS[b.tipo].nombre} · ${M.PUESTOS[b.puesto]} · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €</div>` +
+      boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${Math.round(M.valor(b) * 0.8)} €`, 'vender', b.id, 'rojo ancho') +
+      boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
+  }
+
+  function elegirModal(e, i) {
+    const x = M.huecos(e)[i];
+    const lista = e.plantilla.slice().sort((a, b) => (b.puesto === x.puesto) - (a.puesto === x.puesto) || b.media - a.media);
+    abrirModal(`<div class="panel"><h2>Elige ${x.et}</h2><div class="rejilla">` +
+      lista.map(b => boton(carta(b) + (e.titulares.includes(b.id) ? '<div class="suave">titular</div>' : ''), 'poner', i + ':' + b.id, 'sinmarco')).join('') +
+      '</div>' + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
 
   const abrirSesion = id => { yo = id; pantalla = 'inicio'; entrando = null; };
   const cerrarSesion = () => { yo = null; pantalla = 'cuentas'; entrando = null; };
   const valorDe = id => document.getElementById(id).value;
 
-  app.addEventListener('click', ev => {
+  document.addEventListener('click', ev => {
     const b = ev.target.closest('button[data-a]');
     if (!b) return;
     const a = b.dataset.a, d = b.dataset.d, id = Number(d);
     const e = yo === null ? null : mundo.equipos[yo];
     const clave = a === 'vender' ? a + d : a;
-    if (['reiniciar', 'borrar', 'vender'].includes(a) && confirmando !== clave) { confirmando = clave; pintar(); return; }
+    if (['reiniciar', 'borrar', 'vender'].includes(a) && confirmando !== clave) {
+      confirmando = clave;
+      if (a === 'vender') fichaModal(e, e.plantilla.find(x => x.id === id)); else pintar();
+      return;
+    }
     confirmando = '';
-    let error = '';
-    let arriba = false;
+    let error = '', arriba = false;
     switch (a) {
+      case 'cerrar': cerrarModal(); return;
+      case 'rapido': b.textContent = control.acelerar() === 4 ? 'Normal' : 'Rápido x4'; return;
+      case 'saltar': control.saltar(); return;
+      case 'ficha': fichaModal(e, e.plantilla.find(x => x.id === id)); return;
+      case 'hueco': elegirModal(e, id); return;
+      case 'poner': { const [i, quien] = d.split(':').map(Number); M.ponerTitular(e, i, quien); cerrarModal(); break; }
+      case 'sobre': {
+        const r = M.abrirSobre(mundo, e);
+        if (r.error) { error = r.error; break; }
+        abrirModal(`<div class="panel" style="text-align:center"><h2>¡Nuevo fichaje!</h2><div class="revelar">${carta(r.bicho)}</div>${boton('¡Genial!', 'cerrar', '', 'rosa ancho')}</div>`);
+        break;
+      }
       case 'crear': {
         const r = M.crearPerfil(mundo, valorDe('nombre'), valorDe('color'), valorDe('pin'));
         if (r.error) error = r.error; else { abrirSesion(r.equipo.id); arriba = true; }
@@ -189,10 +268,12 @@
       case 'auto': M.autoAlinear(e); break;
       case 'entrenar': error = M.entrenar(mundo, e, id); break;
       case 'fichar': error = M.fichar(mundo, e, id); if (!error) avisar('¡Fichado!'); break;
-      case 'vender': error = M.vender(mundo, e, id); break;
+      case 'vender': error = M.vender(mundo, e, id); cerrarModal(); break;
       case 'borrar': M.borrarPerfil(mundo, yo); cerrarSesion(); arriba = true; break;
       case 'reiniciar': mundo = M.nuevoMundo(Date.now() | 0); cerrarSesion(); arriba = true; break;
       case 'jugar': ultima = M.jugarJornada(mundo); if (ultima) { pantalla = 'resultados'; arriba = true; } break;
+      case 'ver': viendo = id; pantalla = 'partido'; arriba = true; break;
+      case 'volver': pantalla = 'resultados'; arriba = true; break;
     }
     if (error) { avisar(error); return; }
     guardar();
@@ -204,7 +285,7 @@
     const e = yo === null ? null : mundo.equipos[yo];
     if (!e) return;
     if (ev.target.id === 'tactica') e.tactica = ev.target.value;
-    else if (ev.target.dataset.hueco !== undefined) M.ponerTitular(e, Number(ev.target.dataset.hueco), Number(ev.target.value));
+    else if (ev.target.id === 'formacion') M.cambiarFormacion(e, ev.target.value);
     else return;
     guardar();
     pintar();
@@ -212,11 +293,15 @@
 
   /* Botón Atrás de Android. Devuelve true si el juego lo ha usado. */
   window.atras = () => {
-    if (yo === null && pantalla !== 'resultados') return false;
-    if (yo !== null && pantalla !== 'inicio') pantalla = 'inicio'; else cerrarSesion();
+    if (modal.style.display === 'block') { cerrarModal(); return true; }
+    if (pantalla === 'partido') pantalla = 'resultados';
+    else if (yo === null && pantalla !== 'resultados') return false;
+    else if (yo !== null && pantalla !== 'inicio') pantalla = 'inicio';
+    else cerrarSesion();
     pintar();
     return true;
   };
 
-  pintar();
+  A.estadio();
+  (document.fonts ? document.fonts.ready : Promise.resolve()).then(pintar);
 })();

@@ -1,10 +1,11 @@
 # FaunaGol
 
 Juego Android de fútbol con criaturas originales y modo carrera. Varias cuentas (equipos) en un mismo móvil
-comparten una liga de 10 equipos; los que no son de una cuenta los lleva la máquina. Funciona sin internet.
+comparten una liga de 10 equipos de 11 jugadores; los que no son de una cuenta los lleva la máquina. Funciona sin internet.
 
 - Cada cuenta puede tener PIN. La jornada se juega cuando todas las cuentas están marcadas como listas.
-- Plantilla, alineación, táctica, mercado, entrenamiento, sucesos de vestuario y temporadas.
+- Formaciones con química, cartas, sobres, mercado, entrenamiento, vestuario, partidos animados y temporadas.
+- Estilo pixel art propio (criaturas, iconos y estadio se dibujan en `arte.js`). Fuentes Jersey 15 y Nunito (OFL).
 - La partida se guarda en el móvil; al desinstalar la app se puede perder.
 
 ```

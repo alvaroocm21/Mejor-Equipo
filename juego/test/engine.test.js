@@ -36,7 +36,7 @@ test('varias temporadas completas sin romper la partida', () => {
   assert.strictEqual(m.temporada, 7);
   assert.strictEqual(m.historial.length, 6);
   assert.ok(goles / partidos > 1.2 && goles / partidos < 5, 'goles por partido: ' + goles / partidos);
-  assert.ok(m.equipos.every(x => M.once(x).length === 7));
+  assert.ok(m.equipos.every(x => M.once(x).length === 11));
   assert.ok(e.plantilla.every(b => b.media >= 30 && b.media <= 99));
 });
 
@@ -56,4 +56,25 @@ test('fichar y vender mueven el dinero', () => {
   assert.strictEqual(e.dinero, 100000 - M.valor(b));
   assert.strictEqual(M.vender(m, e, b.id), '');
   assert.ok(e.dinero < 100000);
+});
+
+test('formaciones, química, sobres y partidas antiguas', () => {
+  const m = M.nuevoMundo(6);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  for (const f of Object.keys(M.FORMACIONES)) {
+    M.cambiarFormacion(e, f);
+    assert.strictEqual(M.FORMACIONES[f].length, 11);
+    assert.strictEqual(new Set(e.titulares).size, 11);
+  }
+  e.plantilla.forEach(b => { b.tipo = 'agua'; });
+  assert.ok(M.quimica(e).length > 5);
+  const antes = e.plantilla.length;
+  assert.ok(M.abrirSobre(m, e).bicho);
+  assert.strictEqual(e.plantilla.length, antes + 1);
+  assert.strictEqual(e.sobres, 2);
+  const viejo = M.nuevoMundo(7);
+  viejo.version = 1;
+  viejo.equipos.forEach(x => { x.plantilla.length = 11; delete x.formacion; });
+  assert.strictEqual(M.migrar(viejo).version, 2);
+  assert.ok(viejo.equipos.every(x => M.once(x).length === 11));
 });

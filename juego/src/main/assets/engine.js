@@ -11,7 +11,21 @@
     roca:  { nombre: 'Roca',  color: '#9c7b5b', gana: 'rayo' }
   };
   const PUESTOS = { POR: 'Portero', DEF: 'Defensa', MED: 'Medio', DEL: 'Delantero' };
-  const ALINEACION = ['POR', 'DEF', 'DEF', 'MED', 'MED', 'DEL', 'DEL'];
+  // Cada hueco: puesto que cuenta, etiqueta y sitio en el campo (% del ancho y del alto; se ataca hacia arriba).
+  const hueco = (puesto, et, x, y) => ({ puesto, et, x, y });
+  const POR = hueco('POR', 'POR', 50, 90);
+  const DEFENSA4 = [hueco('DEF', 'LI', 12, 68), hueco('DEF', 'DFC', 37, 72), hueco('DEF', 'DFC', 63, 72), hueco('DEF', 'LD', 88, 68)];
+  const FORMACIONES = {
+    '4-3-3': [POR, ...DEFENSA4, hueco('MED', 'MC', 25, 46), hueco('MED', 'MCD', 50, 52), hueco('MED', 'MC', 75, 46),
+      hueco('DEL', 'EI', 16, 22), hueco('DEL', 'DC', 50, 12), hueco('DEL', 'ED', 84, 22)],
+    '4-4-2': [POR, ...DEFENSA4, hueco('MED', 'MI', 12, 42), hueco('MED', 'MC', 37, 47), hueco('MED', 'MC', 63, 47), hueco('MED', 'MD', 88, 42),
+      hueco('DEL', 'DC', 34, 16), hueco('DEL', 'DC', 66, 16)],
+    '3-5-2': [POR, hueco('DEF', 'DFC', 24, 72), hueco('DEF', 'DFC', 50, 74), hueco('DEF', 'DFC', 76, 72),
+      hueco('MED', 'CI', 10, 44), hueco('MED', 'MC', 32, 48), hueco('MED', 'MCO', 50, 32), hueco('MED', 'MC', 68, 48), hueco('MED', 'CD', 90, 44),
+      hueco('DEL', 'DC', 30, 14), hueco('DEL', 'DC', 70, 14)]
+  };
+  const huecos = e => FORMACIONES[e.formacion] || FORMACIONES['4-3-3'];
+  const BANQUILLO = ['POR', 'DEF', 'DEF', 'MED', 'DEL'];
   const TACTICAS = {
     defensiva:  { nombre: 'Defensiva',  ataque: 0.85, defensa: 1.15 },
     equilibrada:{ nombre: 'Equilibrada',ataque: 1,    defensa: 1 },
@@ -22,7 +36,7 @@
   const CLUBES = ['Atlético Ribera', 'Deportivo Cumbre', 'Real Marisma', 'Unión Pinar', 'CF Volcán', 'Racing Niebla',
     'Sporting Dunas', 'CD Glaciar', 'Olímpico Sauce', 'Juventud Faro'];
   const MAX_PERFILES = CLUBES.length;
-  const MAX_PLANTILLA = 14;
+  const MAX_PLANTILLA = 22;
 
   // Aleatorio con semilla guardada en el mundo, para que las pruebas sean repetibles.
   function azar(m) {
@@ -57,14 +71,14 @@
 
   function crearEquipo(m, nombre, base) {
     const e = { id: m.equipos.length, nombre, humano: false, color: '#888888', pin: '', dinero: 3000,
-      tactica: 'equilibrada', plantilla: [], titulares: [], listo: false, avisos: [], evento: null, titulos: 0 };
-    ALINEACION.concat(['POR', 'DEF', 'MED', 'DEL']).forEach(p => e.plantilla.push(crearBicho(m, p, base)));
+      tactica: 'equilibrada', formacion: '4-3-3', sobres: 0, plantilla: [], titulares: [], listo: false, avisos: [], evento: null, titulos: 0 };
+    huecos(e).map(h => h.puesto).concat(BANQUILLO).forEach(p => e.plantilla.push(crearBicho(m, p, base)));
     autoAlinear(e);
     return e;
   }
 
   function nuevoMundo(semilla) {
-    const m = { version: 1, semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 2, semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], mercado: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.length);
@@ -101,7 +115,7 @@
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
     const e = m.equipos.find(x => !x.humano);
     if (!e) return { error: 'No quedan plazas en la liga.' };
-    Object.assign(e, { nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0 });
+    Object.assign(e, { nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
     return { equipo: e };
   }
 
@@ -117,7 +131,7 @@
 
   function autoAlinear(e) {
     const libres = e.plantilla.slice();
-    e.titulares = ALINEACION.map(puesto => {
+    e.titulares = huecos(e).map(({ puesto }) => {
       libres.sort((a, b) => rendimiento(b, puesto) - rendimiento(a, puesto));
       const b = libres.shift();
       return b ? b.id : null;
@@ -125,7 +139,8 @@
   }
 
   function once(e) {
-    return e.titulares.map((id, i) => ({ b: e.plantilla.find(x => x.id === id), puesto: ALINEACION[i] })).filter(x => x.b);
+    const h = huecos(e);
+    return e.titulares.map((id, i) => ({ b: e.plantilla.find(x => x.id === id), puesto: h[i].puesto, hueco: i })).filter(x => x.b);
   }
 
   function ponerTitular(e, hueco, id) {
@@ -138,19 +153,70 @@
     const t = TACTICAS[e.tactica];
     const suma = { POR: 0, DEF: 0, MED: 0, DEL: 0 };
     once(e).forEach(({ b, puesto }) => { suma[puesto] += rendimiento(b, puesto); });
-    const por = suma.POR, def = suma.DEF / 2, med = suma.MED / 2, del = suma.DEL / 2;
+    const n = puesto => huecos(e).filter(h => h.puesto === puesto).length;
+    const por = suma.POR, def = suma.DEF / n('DEF'), med = suma.MED / n('MED'), del = suma.DEL / n('DEL');
+    const q = 1 + quimica(e).length * 0.005;
+    // Más delanteros atacan más; más defensas defienden mejor.
     return {
-      ataque: (del * 0.65 + med * 0.35) * t.ataque,
-      defensa: (def * 0.45 + por * 0.35 + med * 0.2) * t.defensa,
-      media: Math.round((por + suma.DEF + suma.MED + suma.DEL) / ALINEACION.length)
+      ataque: (del * 0.65 + med * 0.35) * (1 + (n('DEL') - 2.5) * 0.04) * q * t.ataque,
+      defensa: (def * 0.45 + por * 0.35 + med * 0.2) * (1 + (n('DEF') - 3.5) * 0.04) * q * t.defensa,
+      media: Math.round((por + suma.DEF + suma.MED + suma.DEL) / huecos(e).length)
     };
+  }
+
+  /* Química: compañeros del mismo tipo colocados cerca. */
+  function quimica(e) {
+    const h = huecos(e), t = once(e), lineas = [];
+    for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
+      const a = h[t[i].hueco], b = h[t[j].hueco];
+      if (t[i].b.tipo === t[j].b.tipo && Math.hypot(a.x - b.x, a.y - b.y) <= 36) lineas.push([t[i].hueco, t[j].hueco]);
+    }
+    return lineas;
+  }
+
+  function cambiarFormacion(e, f) {
+    if (!FORMACIONES[f]) return;
+    e.formacion = f;
+    autoAlinear(e);
+  }
+
+  /* Ataque, defensa y velocidad para enseñar en la carta. */
+  function atributos(b) {
+    const extra = { POR: [-20, 8, -8], DEF: [-8, 9, -3], MED: [1, -2, 3], DEL: [9, -12, 5] }[b.puesto];
+    return extra.map((x, i) => acotar(b.media + x + ((b.aspecto >> (i * 3)) % 7) - 3, 20, 99));
+  }
+
+  function abrirSobre(m, e) {
+    if (!e.sobres) return { error: 'No te quedan sobres.' };
+    if (e.plantilla.length >= MAX_PLANTILLA) return { error: 'Plantilla llena: vende a alguien.' };
+    e.sobres--;
+    const suerte = azar(m);
+    const b = crearBicho(m, elegir(m, Object.keys(PUESTOS)), suerte > 0.93 ? 82 : suerte > 0.7 ? 70 : 57);
+    e.plantilla.push(b);
+    return { bicho: b };
+  }
+
+  /* Partidas de la primera versión (equipos de 7). */
+  function migrar(m) {
+    if (!m || (m.version !== 1 && m.version !== 2)) return null;
+    if (m.version === 1) {
+      m.equipos.forEach(e => {
+        const base = Math.round(e.plantilla.reduce((s, b) => s + b.media, 0) / e.plantilla.length);
+        e.formacion = '4-3-3';
+        e.sobres = e.humano ? 3 : 0;
+        ['DEF', 'DEF', 'DEF', 'MED', 'DEL'].forEach(p => e.plantilla.push(crearBicho(m, p, base)));
+        autoAlinear(e);
+      });
+      m.version = 2;
+    }
+    return m;
   }
 
   function ventajaTipos(a, b) {
     const rivales = once(b).map(x => x.b.tipo);
     let v = 0;
     once(a).forEach(({ b: x }) => { v += rivales.filter(t => t === TIPOS[x.tipo].gana).length; });
-    return 1 + Math.min(v, 20) * 0.006;
+    return 1 + Math.min(v, 40) * 0.003;
   }
 
   function simularPartido(m, local, visitante) {
@@ -224,7 +290,7 @@
   function vender(m, e, id) {
     const i = e.plantilla.findIndex(b => b.id === id);
     if (i < 0) return 'No está en tu plantilla.';
-    if (e.plantilla.length <= ALINEACION.length) return 'Necesitas al menos 7.';
+    if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
     const [b] = e.plantilla.splice(i, 1);
     e.dinero += Math.round(valor(b) * 0.8);
     autoAlinear(e);
@@ -281,10 +347,11 @@
           if (titulares.has(b.id) && b.media < b.potencial && azar(m) < (b.edad < 24 ? 0.18 : 0.04)) b.media++;
         });
         if (!e.humano) return;
-        const taquilla = i === 0 ? 350 : 100, prima = dif > 0 ? 400 : dif === 0 ? 150 : 0;
+        const taquilla = i === 0 ? 700 : 300, prima = dif > 0 ? 400 : dif === 0 ? 150 : 0;
         const nomina = e.plantilla.reduce((s, b) => s + sueldo(b), 0);
         e.dinero = Math.max(0, e.dinero + taquilla + prima - nomina);
         e.avisos = [`Taquilla ${taquilla} € · Premio ${prima} € · Sueldos -${nomina} €`];
+        if ((m.jornada + 1) % 3 === 0) { e.sobres++; e.avisos.push('Has ganado un sobre.'); }
         e.evento = null;
         if (azar(m) < 0.35) {
           const a = elegir(m, e.plantilla);
@@ -326,7 +393,7 @@
     m.resultados = [];
   }
 
-  const api = { TIPOS, PUESTOS, ALINEACION, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, costeEntreno, fichar, vender, entrenar, clasificacion,
     todosListos, rivalDe, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
