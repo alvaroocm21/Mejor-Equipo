@@ -1,6 +1,7 @@
 /* Reglas de FaunaGol. Sin nada de pantalla, para poder probarlas con Node. */
 (function (root) {
   'use strict';
+  const D = typeof module !== 'undefined' ? require('./dex.js') : root.Dex;
 
   const TIPOS = {
     fuego: { nombre: 'Fuego', color: '#e8603c', gana: 'hoja' },
@@ -24,6 +25,25 @@
       hueco('MED', 'CI', 10, 44), hueco('MED', 'MC', 32, 48), hueco('MED', 'MCO', 50, 32), hueco('MED', 'MC', 68, 48), hueco('MED', 'CD', 90, 44),
       hueco('DEL', 'DC', 30, 14), hueco('DEL', 'DC', 70, 14)]
   };
+  /* El resto de dibujos, línea a línea: [puesto, altura, etiquetas]. */
+  const linea = (puesto, y, etiquetas) => etiquetas.map((et, i) => {
+    const n = etiquetas.length;
+    const x = n === 1 ? 50 : n === 2 ? 34 + i * 32 : n === 3 ? 22 + i * 28 : 12 + i * (76 / (n - 1));
+    return hueco(puesto, et, Math.round(x), y);
+  });
+  const D4 = ['LI', 'DFC', 'DFC', 'LD'], D5 = ['CI', 'DFC', 'DFC', 'DFC', 'CD'], D3 = ['DFC', 'DFC', 'DFC'];
+  Object.assign(FORMACIONES, {
+    '4-3-3 ofensiva': [POR, ...linea('DEF', 72, D4), ...linea('MED', 48, ['MC', 'MCO', 'MC']), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
+    '4-2-3-1': [POR, ...linea('DEF', 72, D4), ...linea('MED', 56, ['MCD', 'MCD']), ...linea('MED', 34, ['MI', 'MCO', 'MD']), ...linea('DEL', 12, ['DC'])],
+    '4-1-4-1': [POR, ...linea('DEF', 72, D4), ...linea('MED', 58, ['MCD']), ...linea('MED', 36, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 12, ['DC'])],
+    '4-5-1': [POR, ...linea('DEF', 72, D4), ...linea('MED', 44, ['MI', 'MC', 'MCD', 'MC', 'MD']), ...linea('DEL', 14, ['DC'])],
+    '5-3-2': [POR, ...linea('DEF', 70, D5), ...linea('MED', 44, ['MC', 'MCD', 'MC']), ...linea('DEL', 16, ['DC', 'DC'])],
+    '5-4-1': [POR, ...linea('DEF', 70, D5), ...linea('MED', 42, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 14, ['DC'])],
+    '3-2-5': [POR, ...linea('DEF', 72, D3), ...linea('MED', 50, ['MC', 'MC']), ...linea('DEL', 18, ['EI', 'DC', 'DC', 'DC', 'ED'])],
+    '3-4-3': [POR, ...linea('DEF', 72, D3), ...linea('MED', 46, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
+    '4-3-1-2': [POR, ...linea('DEF', 72, D4), ...linea('MED', 52, ['MC', 'MCD', 'MC']), ...linea('MED', 32, ['MCO']), ...linea('DEL', 12, ['DC', 'DC'])],
+    '4-1-2-1-2': [POR, ...linea('DEF', 72, D4), ...linea('MED', 58, ['MCD']), ...linea('MED', 42, ['MC', 'MC']), ...linea('MED', 28, ['MCO']), ...linea('DEL', 12, ['DC', 'DC'])]
+  });
   const huecos = e => FORMACIONES[e.formacion] || FORMACIONES['4-3-3'];
   const BANQUILLO = ['POR', 'DEF', 'DEF', 'MED', 'DEL'];
   const TACTICAS = {
@@ -49,36 +69,51 @@
   const elegir = (m, lista) => lista[Math.floor(azar(m) * lista.length)];
   const acotar = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  function crearBicho(m, puesto, base) {
-    const b = {
-      id: ++m.ultimoId,
-      nombre: elegir(m, INICIOS) + elegir(m, FINALES),
-      tipo: elegir(m, Object.keys(TIPOS)),
-      puesto,
-      media: acotar(base + entero(m, -7, 7), 30, 99),
-      edad: entero(m, 17, 32),
-      energia: 100,
-      moral: 70,
-      aspecto: entero(m, 0, 99999),
-      goles: 0
-    };
-    b.potencial = acotar(b.media + Math.max(0, entero(m, 0, 30) - (b.edad - 17)), b.media, 99);
+  const poner = (b, esp) => Object.assign(b, { especie: esp.id, tipo: esp.tipo, nombre: esp.nombre });
+
+  /* Una especie cuya media ronde la pedida (las leyendas solo si se pide muy alto). */
+  function especiePara(m, objetivo, puesto) {
+    const vale = e => (e.rareza === 3) === (objetivo >= 88) && Math.abs(e.base - objetivo) <= 6;
+    let lista = D.especies.filter(e => vale(e) && e.puesto === puesto);
+    if (lista.length < 3 || azar(m) < 0.25) lista = D.especies.filter(vale);
+    return lista.length ? elegir(m, lista) : elegir(m, D.especies.filter(e => e.rareza < 3));
+  }
+
+  function crearBicho(m, puesto, base, suerte) {
+    const objetivo = acotar(base + entero(m, -7, 7), 44, 96);
+    const esp = especiePara(m, objetivo, puesto);
+    const b = poner({ id: ++m.ultimoId, puesto, media: acotar(esp.base + entero(m, -3, 3), 30, 99), edad: entero(m, 17, 32),
+      energia: 100, moral: 70, goles: 0, mas: { atq: 0, def: 0, vel: 0, est: 0 }, objeto: '', entrenado: '',
+      variocolor: azar(m) < (suerte || 0.015), aspecto: esp.rasgos }, esp);
+    b.potencial = acotar(b.media + Math.max(4, entero(m, 6, 30) - (b.edad - 17)), b.media, 99);
     return b;
   }
 
-  const valor = b => Math.round(Math.pow(b.media / 10, 3) * (b.edad < 23 ? 1.5 : b.edad > 30 ? 0.6 : 1)) * 10;
-  const sueldo = b => Math.round(valor(b) / 100) * 2;
+  /* Cambia de forma cuando su media alcanza la de la siguiente etapa. */
+  function evolucionar(b, forzar) {
+    const esp = D.especie(b.especie), sig = esp && D.especie(esp.a);
+    if (!sig || (!forzar && b.media < sig.base - 2)) return null;
+    const antes = b.nombre;
+    poner(b, sig);
+    if (forzar) b.media = acotar(Math.max(b.media + 3, sig.base - 2), 30, 99);
+    b.potencial = Math.max(b.potencial, b.media);
+    return `¡${antes} ha evolucionado a ${b.nombre}!`;
+  }
+
+  const valor = b => Math.round(Math.pow(b.media / 10, 3) * (b.edad < 23 ? 1.5 : b.edad > 30 ? 0.6 : 1)) * 10 * (b.variocolor ? 2 : 1);
+  const sueldo = b => Math.round(valor(b) / (b.variocolor ? 200 : 100)) * 2;
 
   function crearEquipo(m, nombre, base) {
     const e = { id: m.equipos.length, nombre, humano: false, color: '#888888', pin: '', dinero: 3000,
       tactica: 'equilibrada', formacion: '4-3-3', sobres: 0, plantilla: [], titulares: [], listo: false, avisos: [], evento: null, titulos: 0 };
     huecos(e).map(h => h.puesto).concat(BANQUILLO).forEach(p => e.plantilla.push(crearBicho(m, p, base)));
     autoAlinear(e);
+    prepararClub(m, e);
     return e;
   }
 
   function nuevoMundo(semilla) {
-    const m = { version: 2, semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 3, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], mercado: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.length);
@@ -104,7 +139,7 @@
 
   function renovarMercado(m) {
     m.mercado = [];
-    for (let i = 0; i < 8; i++) m.mercado.push(crearBicho(m, elegir(m, Object.keys(PUESTOS)), entero(m, 48, 72)));
+    for (let i = 0; i < 10; i++) m.mercado.push(crearBicho(m, elegir(m, Object.keys(PUESTOS)), entero(m, 48, 72)));
   }
 
   /* Crear una cuenta = quedarse con uno de los equipos de la máquina. */
@@ -116,6 +151,8 @@
     const e = m.equipos.find(x => !x.humano);
     if (!e) return { error: 'No quedan plazas en la liga.' };
     Object.assign(e, { nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
+    prepararClub(m, e);
+    carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
     return { equipo: e };
   }
 
@@ -183,22 +220,32 @@
   /* Ataque, defensa y velocidad para enseñar en la carta. */
   function atributos(b) {
     const extra = { POR: [-20, 8, -8], DEF: [-8, 9, -3], MED: [1, -2, 3], DEL: [9, -12, 5] }[b.puesto];
-    return extra.map((x, i) => acotar(b.media + x + ((b.aspecto >> (i * 3)) % 7) - 3, 20, 99));
+    const mas = b.mas || {};
+    return extra.map((x, i) => {
+      const base = b.media + x + ((b.aspecto >> (i * 3)) % 7) - 3 + (mas[['atq', 'def', 'vel'][i]] || 0);
+      const obj = OBJETOS[b.objeto];
+      return Math.round(acotar(base * (obj && obj.stat === i ? 1.1 : 1), 20, 110));
+    });
   }
 
   function abrirSobre(m, e) {
     if (!e.sobres) return { error: 'No te quedan sobres.' };
     if (e.plantilla.length >= MAX_PLANTILLA) return { error: 'Plantilla llena: vende a alguien.' };
     e.sobres--;
-    const suerte = azar(m);
-    const b = crearBicho(m, elegir(m, Object.keys(PUESTOS)), suerte > 0.93 ? 82 : suerte > 0.7 ? 70 : 57);
-    e.plantilla.push(b);
-    return { bicho: b };
+    const cartas = [];
+    for (let i = 0; i < 3 && e.plantilla.length < MAX_PLANTILLA; i++) {
+      const suerte = azar(m);
+      const b = crearBicho(m, elegir(m, Object.keys(PUESTOS)), suerte > 0.985 ? 93 : suerte > 0.9 ? 78 : suerte > 0.65 ? 66 : 54, 0.04);
+      e.plantilla.push(b);
+      anotarAlbum(e, b);
+      cartas.push(b);
+    }
+    return { cartas, bicho: cartas[0] };
   }
 
   /* Partidas de la primera versión (equipos de 7). */
   function migrar(m) {
-    if (!m || (m.version !== 1 && m.version !== 2)) return null;
+    if (!m || ![1, 2, 3].includes(m.version)) return null;
     if (m.version === 1) {
       m.equipos.forEach(e => {
         const base = Math.round(e.plantilla.reduce((s, b) => s + b.media, 0) / e.plantilla.length);
@@ -208,6 +255,21 @@
         autoAlinear(e);
       });
       m.version = 2;
+    }
+    if (m.version === 2) {
+      m.semilla = m.semilla | 0;
+      const adaptar = b => {
+        const nombre = b.nombre, tipo = b.tipo;
+        const esp = D.especies.filter(x => x.tipo === tipo && x.rareza < 3).sort((a, c) => Math.abs(a.base - b.media) - Math.abs(c.base - b.media))[b.aspecto % 6];
+        poner(b, esp);
+        b.nombre = nombre;
+        b.aspecto = esp.rasgos;
+        Object.assign(b, { mas: { atq: 0, def: 0, vel: 0, est: 0 }, objeto: '', entrenado: '', variocolor: false });
+      };
+      m.equipos.forEach(e => { e.plantilla.forEach(adaptar); prepararClub(m, e); });
+      m.mercado.forEach(adaptar);
+      m.noticias = []; m.pujas = []; m.jugados = m.jugados || [];
+      m.version = 3;
     }
     return m;
   }
@@ -226,7 +288,7 @@
     for (let minuto = 5; minuto <= 90; minuto += 5) {
       for (let i = 0; i < 2; i++) {
         const o = 1 - i;
-        const ataque = f[i].ataque * vt[i] * (i === 0 ? 1.05 : 1);
+        const ataque = f[i].ataque * vt[i] * (i === 0 ? 1.05 + (local.estadio ? local.estadio.cesped * 0.012 : 0) : 1);
         const p = acotar(0.075 * Math.pow(ataque / Math.max(1, f[o].defensa), 2.5), 0.01, 0.3);
         if (azar(m) >= p) continue;
         const rematadores = once(eq[i]).filter(x => x.puesto === 'DEL' || (x.puesto === 'MED' && azar(m) < 0.4));
@@ -282,7 +344,9 @@
     if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
     if (e.dinero < valor(b)) return 'No te llega el dinero.';
     e.dinero -= valor(b);
+    apunte(m, e, 'Fichaje de ' + b.nombre, -valor(b));
     e.plantilla.push(b);
+    anotarAlbum(e, b);
     m.mercado.splice(i, 1);
     return '';
   }
@@ -293,22 +357,188 @@
     if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
     const [b] = e.plantilla.splice(i, 1);
     e.dinero += Math.round(valor(b) * 0.8);
+    apunte(m, e, 'Venta de ' + b.nombre, Math.round(valor(b) * 0.8));
     autoAlinear(e);
     return '';
   }
 
-  const costeEntreno = b => 80 + b.media * 3;
+  /* ---- club: estadio, afición, álbum, correo, dinero ---- */
+  const AREAS = {
+    gradas: ['Gradas', 'Más aforo y más taquilla'], personal: ['Personal', 'El entrenamiento rinde más'],
+    infraestructura: ['Infraestructura', 'Atrae mejores patrocinadores'], instalaciones: ['Instalaciones', 'Se recupera antes la energía'],
+    cesped: ['Césped', 'Más ventaja en casa'], tienda: ['Tienda oficial', 'Ingresos por camisetas']
+  };
+  const NIVEL_MAX = 5;
+  const FASES = ['Campo en ruinas', 'Campo de barrio', 'Estadio municipal', 'Estadio moderno', 'Gran estadio', 'Estadio de élite'];
+  const PATROCINADORES = [['Bicis Colibrí', 0, 200], ['Lácteos La Vega', 4, 300], ['Talleres Orbital', 9, 420], ['Banco Faro', 16, 560], ['Aerolíneas Cumbre', 23, 750]];
+  const nivelEstadio = e => Object.values(e.estadio).reduce((a, b) => a + b, 0);
+  const fase = e => FASES[Math.min(5, Math.floor(nivelEstadio(e) / 6))];
+  const aforo = e => 8000 + e.estadio.gradas * 6000;
+  const patrocinador = e => PATROCINADORES.filter(p => nivelEstadio(e) + e.estadio.infraestructura + Math.floor(e.aficion / 25) >= p[1] + 2).pop() || PATROCINADORES[0];
+  const costeArea = (e, k) => 500 * (e.estadio[k] + 1) * (e.estadio[k] + 1);
 
-  function entrenar(m, e, id) {
+  const anotarAlbum = (e, b) => { if (e.album && !e.album.includes(b.especie)) e.album.push(b.especie); };
+  function carta(e, de, asunto, texto) {
+    e.correo.unshift({ de, asunto, texto, leido: false });
+    e.correo.length = Math.min(e.correo.length, 30);
+  }
+  function apunte(m, e, concepto, cantidad) {
+    if (!e.libro) return;
+    e.libro.unshift({ t: `T${m.temporada} J${m.jornada + 1}`, concepto, cantidad });
+    e.libro.length = Math.min(e.libro.length, 60);
+  }
+  function prepararClub(m, e) {
+    Object.assign(e, { estadio: { gradas: 0, personal: 0, infraestructura: 0, instalaciones: 0, cesped: 0, tienda: 0 }, aficion: 30,
+      album: [], correo: [], redes: [], libro: [], cantera: [], medicinas: {}, objetos: {}, piedras: 0 });
+    e.plantilla.forEach(b => anotarAlbum(e, b));
+    for (let i = 0; i < 3; i++) e.cantera.push(juvenil(m));
+  }
+  function juvenil(m) {
+    const b = crearBicho(m, elegir(m, Object.keys(PUESTOS)), 48);
+    b.edad = entero(m, 15, 17);
+    b.potencial = acotar(b.media + entero(m, 18, 38), b.media, 99);
+    return b;
+  }
+  function subirJuvenil(m, e, id) {
+    const i = e.cantera.findIndex(b => b.id === id);
+    if (i < 0) return 'Ya no está en la cantera.';
+    if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
+    const [b] = e.cantera.splice(i, 1);
+    e.plantilla.push(b);
+    anotarAlbum(e, b);
+    return '';
+  }
+  function mejorarEstadio(m, e, k) {
+    if (e.estadio[k] >= NIVEL_MAX) return 'Ya está al máximo.';
+    const c = costeArea(e, k);
+    if (e.dinero < c) return 'No te llega el dinero.';
+    e.dinero -= c;
+    e.estadio[k]++;
+    e.aficion = acotar(e.aficion + 3, 0, 100);
+    apunte(m, e, 'Obras: ' + AREAS[k][0], -c);
+    return '';
+  }
+
+  /* ---- entrenamiento: una vez por jornada, gratis, según lo bien que salga el minijuego ---- */
+  const claveJornada = m => m.temporada + '-' + m.jornada;
+  function entrenar(m, e, id, stat, acierto) {
+    const b = e.plantilla.find(x => x.id === id);
+    if (!b) return { error: 'No está en tu plantilla.' };
+    if (b.entrenado === claveJornada(m)) return { error: 'Ya ha entrenado esta jornada.' };
+    b.entrenado = claveJornada(m);
+    const puntos = acierto > 0.85 ? 3 : acierto > 0.6 ? 2 : acierto > 0.3 ? 1 : 0;
+    b.mas[stat] += puntos;
+    if (puntos && b.media < b.potencial && azar(m) < 0.25 * puntos + e.estadio.personal * 0.06) b.media++;
+    return { puntos, evolucion: evolucionar(b) };
+  }
+
+  /* ---- tienda ---- */
+  const MEDICINAS = {
+    proteina: ['Proteína', '+3 de ataque', 500, { atq: 3 }], hierro: ['Hierro', '+3 de defensa', 500, { def: 3 }],
+    carburante: ['Carburante', '+3 de velocidad', 500, { vel: 3 }], vitamina: ['Más aguante', '+3 de estamina', 500, { est: 3 }],
+    caramelo: ['Caramelo dorado', '+1 a todo', 1000, { atq: 1, def: 1, vel: 1, est: 1 }]
+  };
+  const OBJETOS = {
+    cinta: { nombre: 'Cinta de ataque', efecto: '10 % más de ataque', precio: 1200, stat: 0 },
+    casco: { nombre: 'Casco dentado', efecto: '10 % más de defensa', precio: 1200, stat: 1 },
+    panuelo: { nombre: 'Pañuelo veloz', efecto: '10 % más de velocidad', precio: 1200, stat: 2 },
+    tentempie: { nombre: 'Tentempié', efecto: 'Gasta la mitad de energía', precio: 900 }
+  };
+  const PRECIO_PIEDRA = 1500, PRECIO_SOBRE = 800;
+  function comprar(m, e, clase, k) {
+    const precio = clase === 'medicina' ? MEDICINAS[k][2] : clase === 'objeto' ? OBJETOS[k].precio : clase === 'piedra' ? PRECIO_PIEDRA : PRECIO_SOBRE;
+    if (e.dinero < precio) return 'No te llega el dinero.';
+    e.dinero -= precio;
+    if (clase === 'medicina') e.medicinas[k] = (e.medicinas[k] || 0) + 1;
+    else if (clase === 'objeto') e.objetos[k] = (e.objetos[k] || 0) + 1;
+    else if (clase === 'piedra') e.piedras++;
+    else e.sobres++;
+    apunte(m, e, 'Tienda', -precio);
+    return '';
+  }
+  function usarMedicina(e, id, k) {
+    const b = e.plantilla.find(x => x.id === id);
+    if (!b || !e.medicinas[k]) return { error: 'No te queda.' };
+    e.medicinas[k]--;
+    const veces = b.variocolor ? 3 : 1;
+    Object.entries(MEDICINAS[k][3]).forEach(([s, n]) => { b.mas[s] += n * veces; });
+    if (k === 'caramelo') b.media = acotar(b.media + veces, 30, 99);
+    return { evolucion: evolucionar(b) };
+  }
+  function usarPiedra(e, id) {
+    const b = e.plantilla.find(x => x.id === id);
+    if (!b || !e.piedras) return { error: 'No tienes piedras.' };
+    const evolucion = evolucionar(b, true);
+    if (!evolucion) return { error: b.nombre + ' no puede evolucionar.' };
+    e.piedras--;
+    anotarAlbum(e, b);
+    return { evolucion };
+  }
+  function equipar(e, id, k) {
     const b = e.plantilla.find(x => x.id === id);
     if (!b) return 'No está en tu plantilla.';
-    if (b.media >= b.potencial) return b.nombre + ' ya ha llegado a su tope.';
-    if (b.energia < 30) return b.nombre + ' está demasiado cansado.';
-    if (e.dinero < costeEntreno(b)) return 'No te llega el dinero.';
-    e.dinero -= costeEntreno(b);
-    b.media++;
-    b.energia -= 25;
+    if (k && !e.objetos[k]) return 'No te queda.';
+    if (b.objeto) e.objetos[b.objeto] = (e.objetos[b.objeto] || 0) + 1;
+    b.objeto = k;
+    if (k) e.objetos[k]--;
     return '';
+  }
+
+  /* ---- pujas a ciegas y cláusulas ---- */
+  function pujar(m, e, id, cantidad) {
+    const b = m.mercado.find(x => x.id === id);
+    cantidad = Math.floor(cantidad);
+    if (!b) return 'Ya no está disponible.';
+    const previa = m.pujas.find(p => p.equipo === e.id && p.id === id);
+    if (!(cantidad > 0) || cantidad > e.dinero + (previa ? previa.cantidad : 0)) return 'No te llega el dinero.';
+    if (previa) { e.dinero += previa.cantidad; m.pujas.splice(m.pujas.indexOf(previa), 1); }
+    e.dinero -= cantidad;
+    m.pujas.push({ equipo: e.id, id, cantidad });
+    return '';
+  }
+  function resolverPujas(m) {
+    const porBicho = {};
+    m.pujas.forEach(p => { (porBicho[p.id] = porBicho[p.id] || []).push(p); });
+    Object.entries(porBicho).forEach(([id, ofertas]) => {
+      const i = m.mercado.findIndex(b => b.id === Number(id));
+      const b = m.mercado[i];
+      const rival = Math.round(valor(b) * (0.75 + azar(m) * 0.45));
+      ofertas.sort((x, y) => y.cantidad - x.cantidad);
+      const gana = ofertas[0].cantidad >= rival && m.equipos[ofertas[0].equipo].plantilla.length < MAX_PLANTILLA ? ofertas[0] : null;
+      ofertas.forEach(o => {
+        const e = m.equipos[o.equipo];
+        if (o === gana) {
+          e.plantilla.push(b); anotarAlbum(e, b); apunte(m, e, 'Puja ganada: ' + b.nombre, -o.cantidad);
+          carta(e, 'Mercado', 'Puja ganada', `${b.nombre} es tuyo por ${o.cantidad} €.`);
+        } else { e.dinero += o.cantidad; carta(e, 'Mercado', 'Puja perdida', `Otro club se llevó a ${b.nombre}. Recuperas ${o.cantidad} €.`); }
+      });
+      if (gana) m.mercado.splice(i, 1);
+    });
+    m.pujas = [];
+  }
+  const clausula = b => Math.round(valor(b) * 1.2);
+  function pagarClausula(m, e, deId, id) {
+    const rival = m.equipos[deId], i = rival.plantilla.findIndex(b => b.id === id);
+    if (i < 0 || rival.humano) return 'No se puede.';
+    const b = rival.plantilla[i];
+    if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
+    if (e.dinero < clausula(b)) return 'No te llega el dinero.';
+    if (e.clausulado === claveJornada(m)) return 'Solo una cláusula por jornada.';
+    e.clausulado = claveJornada(m);
+    e.dinero -= clausula(b);
+    apunte(m, e, 'Cláusula: ' + b.nombre, -clausula(b));
+    rival.plantilla.splice(i, 1);
+    e.plantilla.push(b);
+    anotarAlbum(e, b);
+    rival.plantilla.push(crearBicho(m, b.puesto, b.media - 6));
+    autoAlinear(rival);
+    m.noticias.unshift(`${e.nombre} paga la cláusula de ${b.nombre} (${rival.nombre}).`);
+    return '';
+  }
+  function goleadores(m) {
+    const l = [];
+    m.equipos.forEach(e => e.plantilla.forEach(b => { if (b.goles) l.push({ b, e }); }));
+    return l.sort((a, b) => b.b.goles - a.b.goles).slice(0, 10);
   }
 
   function clasificacion(m) {
@@ -349,6 +579,7 @@
 
   function jugarJornada(m) {
     if (!todosListos(m)) return null;
+    resolverPujas(m);
     m.equipos.filter(e => !e.humano).forEach(e => {
       autoAlinear(e);
       e.tactica = 'equilibrada';
@@ -363,15 +594,27 @@
         const e = m.equipos[id], dif = r.goles[i] - r.goles[1 - i];
         const titulares = new Set(e.titulares);
         e.plantilla.forEach(b => {
-          b.energia = acotar(b.energia + (titulares.has(b.id) ? -18 : 30) + 8, 0, 100);
+          const gasto = titulares.has(b.id) ? -18 / (b.objeto === 'tentempie' ? 2 : 1) / (1 + (b.mas.est || 0) / 40) : 30;
+          b.energia = Math.round(acotar(b.energia + gasto + 8 + e.estadio.instalaciones * 2, 0, 100));
           b.moral = acotar(b.moral + (dif > 0 ? 6 : dif < 0 ? -6 : 0) + (titulares.has(b.id) ? 1 : -3), 0, 100);
           if (titulares.has(b.id) && b.media < b.potencial && azar(m) < (b.edad < 24 ? 0.18 : 0.04)) b.media++;
+          const ev = evolucionar(b);
+          if (ev) { anotarAlbum(e, b); if (e.humano) carta(e, b.nombre, 'Evolución', ev); }
         });
         if (!e.humano) return;
-        const taquilla = i === 0 ? 700 : 300, prima = dif > 0 ? 400 : dif === 0 ? 150 : 0;
+        const rival = m.equipos[i ? r.local : r.visitante];
+        e.aficion = acotar(e.aficion + (dif > 0 ? 5 : dif < 0 ? -4 : 1), 0, 100);
+        const taquilla = i === 0 ? Math.round(aforo(e) * (0.45 + e.aficion / 200) / 7) : 350;
+        const prima = dif > 0 ? 400 : dif === 0 ? 150 : 0;
+        const [marca, , paga] = patrocinador(e);
+        const camisetas = Math.round(e.estadio.tienda * (40 + e.aficion));
         const nomina = e.plantilla.reduce((s, b) => s + sueldo(b), 0);
-        e.dinero = Math.max(0, e.dinero + taquilla + prima - nomina);
-        e.avisos = [`Taquilla ${taquilla} € · Premio ${prima} € · Sueldos -${nomina} €`];
+        const movimientos = [['Taquilla', taquilla], ['Premio del partido', prima], ['Patrocinador ' + marca, paga], ['Camisetas', camisetas], ['Sueldos', -nomina]];
+        movimientos.filter(x => x[1]).forEach(([c, n]) => apunte(m, e, c, n));
+        const total = movimientos.reduce((s, x) => s + x[1], 0);
+        e.dinero = Math.max(0, e.dinero + total);
+        e.avisos = [`${r.goles[i]}-${r.goles[1 - i]} contra ${rival.nombre}. Balance del partido: ${total >= 0 ? '+' : ''}${total} €.`];
+        redactar(m, e, rival, dif, r, i);
         if ((m.jornada + 1) % 3 === 0) { e.sobres++; e.avisos.push('Has ganado un sobre.'); }
         e.evento = null;
         if (azar(m) < 0.35) {
@@ -386,6 +629,24 @@
     renovarMercado(m);
     if (m.jornada >= m.calendario.length) finTemporada(m);
     return partidos;
+  }
+
+  /* Lo que se comenta después de cada partido. */
+  function redactar(m, e, rival, dif, r, lado) {
+    const marcador = `${r.goles[lado]}-${r.goles[1 - lado]}`;
+    const frases = dif > 0
+      ? ['¡Qué partidazo! Así sí.', `El ${rival.nombre} no ha olido el balón.`, 'Ya estoy sacando el abono del año que viene.', 'Este míster me gusta.']
+      : dif < 0 ? ['Fichad un portero, por favor.', 'Míster, ¿tú has visto el partido?', 'Yo ya no vuelvo… hasta el domingo.', `Perder contra ${rival.nombre} duele.`]
+        : ['Un punto es un punto.', 'Me he dormido en el descanso.', 'Faltó pegada.'];
+    const autores = ['@grada_sur', '@la_peña_del_bombo', '@abuela_ultra', '@tactico_de_sofá', '@odio_todo', '@canterano07'];
+    e.redes = [0, 1, 2].map(() => ({ autor: elegir(m, autores), texto: `${marcador}. ${elegir(m, frases)}`, likes: entero(m, 3, 900) })).concat(e.redes).slice(0, 24);
+    const goleador = r.cronica.find(g => g.equipo === e.id);
+    const b = elegir(m, e.plantilla);
+    const suplente = !e.titulares.includes(b.id);
+    carta(e, b.nombre, suplente ? 'Quiero jugar' : dif > 0 ? '¡Vamos!' : 'Sobre el partido',
+      suplente ? 'Llevo demasiado en el banquillo. Dame minutos.' : dif > 0 ? `El vestuario está feliz${goleador ? `, y ${goleador.autor} no para de contar su gol` : ''}.` : 'Tenemos que entrenar más. Cuenta conmigo.');
+    m.noticias.unshift(`${m.equipos[r.local].nombre} ${r.goles[0]}-${r.goles[1]} ${m.equipos[r.visitante].nombre}`);
+    m.noticias.length = Math.min(m.noticias.length, 40);
   }
 
   function finTemporada(m) {
@@ -406,8 +667,10 @@
         b.energia = 100;
         if (b.edad > 31) b.media = Math.max(30, b.media - entero(m, 1, 4));
         if (b.edad > 36) e.plantilla[i] = crearBicho(m, b.puesto, 50);
+        else evolucionar(b);
       });
       autoAlinear(e);
+      e.cantera = [juvenil(m), juvenil(m), juvenil(m)];
     });
     m.temporada++;
     m.jornada = 0;
@@ -415,7 +678,9 @@
   }
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
-    autoAlinear, ponerTitular, once, fuerza, valor, sueldo, costeEntreno, fichar, vender, entrenar, clasificacion,
+    autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
+    AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
 })(this);

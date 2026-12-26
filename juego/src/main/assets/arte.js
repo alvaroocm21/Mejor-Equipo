@@ -7,72 +7,91 @@
     return Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0');
   }).join('');
 
-  /* ---- criaturas de 32x32 ---- */
+  /* ---- criaturas de 32x32: seis cuerpos y muchos rasgos, fijos por especie ---- */
   const cache = {};
-  function criatura(b) {
-    const clave = b.tipo + b.aspecto;
+  const CONTRASTE = { fuego: '#ffd04a', hoja: '#f28fc0', agua: '#9be8ff', rayo: '#3b3b58', viento: '#ffffff', roca: '#6fbf73' };
+  function criatura(b, sombraSola) {
+    const esp = window.Dex.especie(b.especie);
+    const clave = esp.id + (b.variocolor ? 's' : '') + (sombraSola ? 'x' : '');
     if (cache[clave]) return cache[clave];
-    const N = 32, rejilla = Array.from({ length: N }, () => Array(N).fill(null));
-    let s = b.aspecto * 7919 + 13;
+    const N = 32, R = Array.from({ length: N }, () => Array(N).fill(null));
+    let s = (esp.rasgos + 1) * 7919;
     const al = n => { s = (s * 1103515245 + 12345) % 2147483648; return Math.floor(s / 65536) % n; };
-    const base = window.Motor.TIPOS[b.tipo].color;
-    const claro = tono(base, 0.55), sombra = tono(base, -0.25);
-    const pon = (x, y, c) => { if (x >= 0 && y >= 0 && x < N && y < N) rejilla[y][x] = c; };
-    const elipse = (cx, cy, rx, ry, c) => {
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++)
-        if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) pon(x, y, c);
-    };
-    const par = f => { f(1); f(-1); };               // dibuja a los dos lados
+    let base = window.Motor.TIPOS[esp.tipo].color;
+    base = [base, tono(base, 0.18), tono(base, -0.18), base][al(4)];
+    let extra = al(3) ? CONTRASTE[esp.tipo] : tono(base, 0.5);
+    if (b.variocolor) [base, extra] = [extra === '#ffffff' ? '#b77cf0' : extra, base];
+    const claro = tono(base, 0.55), sombra = tono(base, -0.28), T = '#1d1433';
+    const pon = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < N && y < N) R[y][x] = c; };
+    const elipse = (cx, cy, rx, ry, c) => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) pon(x, y, c); };
+    const par = f => { f(1); f(-1); };
     const tri = (cx, y0, y1, ancho, inclina, c) => {
-      for (let y = y0; y <= y1; y++) {
-        const k = (y - y0) / Math.max(1, y1 - y0), x = cx + inclina * (1 - k);
-        for (let d = -Math.round(ancho * k); d <= Math.round(ancho * k); d++) pon(Math.round(x) + d, y, c);
-      }
+      for (let y = y0; y <= y1; y++) { const k = (y - y0) / Math.max(1, y1 - y0), x = cx + inclina * (1 - k); for (let d = -Math.round(ancho * k); d <= Math.round(ancho * k); d++) pon(x + d, y, c); }
     };
+    const etapa = esp.rareza === 3 ? 2 : esp.etapas === 1 ? 1 : esp.etapa;   // las crías son más cabezonas y pequeñas
+    const g = [0.8, 0.93, 1.05][etapa];
+    let cy = 15, rx = 10 * g, ry = 9 * g, ojoY = 14;
 
-    const orejas = al(6), cabeza = al(3), cuerpoAncho = 9 + al(4);
-    const rx = [10, 11, 9][cabeza], ry = [9, 8, 10][cabeza], cy = 15;
-    elipse(15.5, 29, cuerpoAncho, 8, base);
-    if (orejas === 0) par(k => tri(15.5 + k * 8, 1, 10, 4, k * 3, base));
-    if (orejas === 1) par(k => { elipse(15.5 + k * 6, 6, 2.6, 7, base); elipse(15.5 + k * 6, 6, 1, 5, claro); });
-    if (orejas === 2) par(k => { elipse(15.5 + k * 9, 8, 4.5, 4.5, base); elipse(15.5 + k * 9, 8, 2, 2, claro); });
-    if (orejas === 3) { tri(15.5, 0, 9, 4, 0, claro); par(k => tri(15.5 + k * 9, 6, 12, 3, k * 2, base)); }
-    if (orejas === 4) par(k => tri(15.5 + k * 7, 1, 9, 2, k * 5, '#f4e6c1'));
-    if (orejas === 5) [-7, 0, 7].forEach((d, i) => tri(15.5 + d, i === 1 ? 0 : 3, 10, 3, d / 4, sombra));
+    // alas, colas y melenas van detrás del cuerpo
+    if (etapa === 2 || (esp.forma === 1 && etapa)) par(k => { for (let i = 0; i < 4; i++) tri(15.5 + k * (10 + i), 8 + i * 4, 15 + i * 4, 3, k * 5, i % 2 ? extra : sombra); });
+    if (esp.forma === 2) for (let i = 0; i < 12; i++) elipse(25 + Math.sin(i / 2) * 3, 28 - i, 2.5 - i * 0.12, 2.5 - i * 0.12, i % 3 ? base : extra);
+    if (esp.rareza === 3) for (let a = 0; a < 12; a++) tri(15.5 + Math.cos(a / 12 * 6.28) * 12, 3 + Math.round(Math.sin(a / 12 * 6.28) * 11) + 8, 3 + Math.round(Math.sin(a / 12 * 6.28) * 11) + 13, 2, Math.cos(a / 12 * 6.28) * 3, extra);
+
+    if (esp.forma === 0) { elipse(15.5, 28, 9 * g, 8 * g, base); }                                  // bípedo
+    if (esp.forma === 1) { cy = 16; rx = 8 * g; ry = 8 * g; elipse(15.5, 27, 7 * g, 7 * g, base); }     // ave
+    if (esp.forma === 2) { elipse(15.5, 27, 8 * g, 6 * g, base); elipse(15.5, 22, 5, 6, base); cy = 13; rx = 9 * g; ry = 7.5 * g; ojoY = 12; }   // serpiente
+    if (esp.forma === 3) { elipse(15.5, 25, 12 * g, 7 * g, base); par(k => { elipse(15.5 + k * 8 * g, 29, 3, 3, base); }); cy = 14; }              // cuadrúpedo
+    if (esp.forma === 4) { cy = 19; rx = 12 * g; ry = 11 * g; ojoY = 17; par(k => elipse(15.5 + k * 11 * g, 26, 3, 4, extra)); }                  // bola
+    if (esp.forma === 5) { cy = 17; rx = 9 * g; ry = 10 * g; ojoY = 16; par(k => { elipse(15.5 + k * 11 * g, 20, 2.5, 5, base); }); elipse(15.5, 29, 6, 4, sombra); }  // gólem/pez
+
+    const orejas = al(8), alto = cy - ry;
+    if (orejas === 0) par(k => tri(15.5 + k * rx * 0.75, alto - 5, alto + 4, 4, k * 3, base));
+    if (orejas === 1) par(k => { elipse(15.5 + k * 5, alto - 1, 2.6, 6 * g, base); elipse(15.5 + k * 5, alto - 1, 1, 4 * g, extra); });
+    if (orejas === 2) par(k => { elipse(15.5 + k * rx * 0.85, alto + 2, 4.2, 4.2, base); elipse(15.5 + k * rx * 0.85, alto + 2, 2, 2, extra); });
+    if (orejas === 3) tri(15.5, alto - 7, alto + 3, 3 + etapa, 0, extra);
+    if (orejas === 4) par(k => tri(15.5 + k * 6, alto - 5, alto + 3, 2, k * (4 + etapa), '#f4e6c1'));
+    if (orejas === 5) [-7, 0, 7].forEach((d, i) => tri(15.5 + d, alto - (i === 1 ? 6 : 3), alto + 3, 3, d / 4, extra));
+    if (orejas === 6) par(k => { for (let i = 0; i < 6; i++) pon(15.5 + k * (3 + i), alto - i + 1, T); elipse(15.5 + k * 9, alto - 5, 2, 2, extra); });
+    if (orejas === 7) { elipse(12, alto, 2, 4, extra); elipse(16, alto - 1, 2, 5, extra); elipse(20, alto, 2, 4, extra); }
+
     elipse(15.5, cy, rx, ry, base);
-    // sombra abajo a la derecha y brillo arriba a la izquierda
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++)
-      if (rejilla[y][x] === base && ((x - 15.5) + (y - cy) * 1.3 > 11)) rejilla[y][x] = sombra;
-    elipse(10.5, 9.5, 2, 1.2, tono(base, 0.3));
-    elipse(15.5, 30, cuerpoAncho - 5, 6, claro);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (R[y][x] === base && (x - 15.5) + (y - cy) * 1.3 > rx * 1.1) R[y][x] = sombra;
+    elipse(15.5 - rx * 0.45, cy - ry * 0.55, 2, 1.2, tono(base, 0.3));
+    if (esp.forma !== 4) elipse(15.5, 30, 5 * g, 5 * g, claro); else elipse(15.5, cy + 7, 7 * g, 4 * g, claro);
 
-    const morro = al(3);
-    if (morro === 0) elipse(15.5, 19.5, 6, 3.6, claro);
-    if (morro === 1) { elipse(15.5, 19, 4, 3, '#f2a93b'); for (let x = 12; x < 20; x++) pon(x, 19, '#a96a1c'); }
-    const marca = al(4);
-    if (marca === 1) par(k => elipse(15.5 + k * 7.5, 18, 1.6, 1.2, tono('#e8556d', 0.15)));
-    if (marca === 2) tri(15.5, 7, 10, 2, 0, claro);
-    if (marca === 3) [-5, 0, 5].forEach(d => { pon(15 + d, 7, sombra); pon(16 + d, 7, sombra); pon(15 + d, 8, sombra); });
+    const marca = al(6);
+    if (marca === 1) par(k => elipse(15.5 + k * rx * 0.72, ojoY + 4, 1.6, 1.2, '#f07a90'));
+    if (marca === 2) tri(15.5, alto + 2, alto + 5, 2, 0, extra);
+    if (marca === 3) [-5, 0, 5].forEach(d => { pon(15 + d, alto + 2, sombra); pon(16 + d, alto + 2, sombra); pon(15 + d, alto + 3, sombra); });
+    if (marca === 4) par(k => { elipse(15.5 + k * 4.5, ojoY, 4, 4.5, claro); });
+    if (marca === 5) par(k => [0, 2].forEach(d => { pon(15.5 + k * (rx - 1), ojoY + 3 + d, T); pon(15.5 + k * (rx - 2), ojoY + 3 + d, T); }));
 
-    const ojos = al(3), sep = 4 + al(2);
+    const morro = al(4), bocaY = ojoY + 6;
+    if (morro === 0) elipse(15.5, bocaY - 1, 6 * g, 3.4 * g, claro);
+    if (morro === 1) { tri(15.5, bocaY - 4, bocaY + 1, 4, 0, '#f2a93b'); for (let x = 12; x < 20; x++) pon(x, bocaY - 1, '#a96a1c'); }
+
+    const ojos = al(5), sep = 4 + al(2);
     par(k => {
-      const x = Math.round(15.5 + k * sep - 0.5 * k);
-      if (ojos === 0) { elipse(x, 14, 2.2, 2.8, '#fff'); [[0, 14], [0, 15], [-k, 14], [-k, 15]].forEach(([d, y]) => pon(x + d, y, '#1d1433')); pon(x, 13, '#1d1433'); pon(x - k, 14, '#fff'); }
-      if (ojos === 1) { elipse(x, 14, 1.6, 2.4, '#1d1433'); pon(x, 13, '#fff'); }
-      if (ojos === 2) { elipse(x, 14.5, 2.4, 1.9, '#fff'); pon(x, 14, '#1d1433'); pon(x, 15, '#1d1433'); [-2, -1, 0, 1, 2].forEach(d => pon(x + d, 12 + (d * k < 0 ? 0 : -1), '#1d1433')); }
+      const x = Math.round(15.5 + k * sep - 0.5 * k), y = ojoY;
+      if (ojos === 0 || (ojos === 4 && !etapa)) { elipse(x, y, 2.2, 2.8, '#fff'); [[0, 0], [0, 1], [-k, 0], [-k, 1]].forEach(([d, e]) => pon(x + d, y + e, T)); pon(x - k, y, '#fff'); }
+      else if (ojos === 1) { elipse(x, y, 1.6, 2.4, T); pon(x, y - 1, '#fff'); }
+      else if (ojos === 2) { elipse(x, y + 0.5, 2.4, 1.9, '#fff'); pon(x, y, T); pon(x, y + 1, T); [-2, -1, 0, 1, 2].forEach(d => pon(x + d, y - 2 + (d * k < 0 ? 0 : -1), T)); }
+      else if (ojos === 3) { [-1, 0, 1].forEach(d => pon(x + d, y + Math.abs(d), T)); }
+      else { elipse(x, y, 2.4, 2, '#ffe25a'); pon(x, y - 1, T); pon(x, y, T); pon(x, y + 1, T); [-2, -1, 0, 1, 2].forEach(d => pon(x + d, y - 3 + (d * k < 0 ? 0 : -1), T)); }
     });
     if (morro !== 1) {
-      const boca = al(3);
-      if (morro === 0) { pon(15, 18, '#1d1433'); pon(16, 18, '#1d1433'); }
-      [[13, 20], [14, 21], [15, 21], [16, 21], [17, 21], [18, 20]].forEach(([x, y]) => pon(x, boca === 1 ? 21 : y, '#1d1433'));
-      if (boca === 2) { pon(14, 22, '#fff'); pon(17, 22, '#fff'); }
+      const boca = al(4);
+      if (morro === 0) { pon(15, bocaY - 3, T); pon(16, bocaY - 3, T); }
+      if (boca === 3) elipse(15.5, bocaY, 2, 1.6, T);
+      else [[13, -1], [14, 0], [15, 0], [16, 0], [17, 0], [18, -1]].forEach(([x, d]) => pon(x, bocaY + (boca === 1 ? 0 : d), T));
+      if (boca === 2 || (etapa === 2 && boca !== 3)) { pon(14, bocaY + 1, '#fff'); pon(17, bocaY + 1, '#fff'); }
     }
 
-    const c = lienzo(N, N), g = c.getContext('2d');
+    const c = lienzo(N, N), ctx = c.getContext('2d');
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      let color = rejilla[y][x];
-      if (!color && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (rejilla[y + dy] || [])[x + dx])) color = '#2a1c3f';
-      if (color) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
+      let color = R[y][x];
+      if (!color && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (R[y + dy] || [])[x + dx])) color = '#2a1c3f';
+      if (color) { ctx.fillStyle = sombraSola ? '#4a3d66' : color; ctx.fillRect(x, y, 1, 1); }
     }
     return (cache[clave] = c.toDataURL());
   }
@@ -89,6 +108,14 @@
     mercado: ['.nnnnnnnnnn.', 'nrrwwrrwwrrn', 'nrrwwrrwwrrn', 'nnnnnnnnnnnn', '.nwwwwwwwwn.', '.nwbbwwmmwn.', '.nwbbwwmmwn.', '.nwwwwwmmwn.', '.nwwwwwmmwn.', '.nnnnnnnnnn.'],
     moneda: ['...nnnnnn...', '..nyyyyyyn..', '.nyymmmmyyn.', 'nyymyyyyyyyn', 'nyymmmmyyyyn', 'nyymmmmyyyyn', 'nyymyyyyyyyn', '.nyymmmmyyn.', '..nyyyyyyn..', '...nnnnnn...'],
     sobre: ['..nnnnnnnn..', '..nrrrrrrn..', '..nwwwwwwn..', '..nrrrrrrn..', '..nrrwwrrn..', '..nrwyywrn..', '..nrrwwrrn..', '..nrrrrrrn..', '..nwwwwwwn..', '..nnnnnnnn..'],
+    calendario: ['..n......n..', '.nnnnnnnnnn.', '.nrrrrrrrrn.', '.nrrrrrrrrn.', '.nwwwwwwwwn.', '.nwnwnwnwwn.', '.nwwwwwwwwn.', '.nwnwnwrrwn.', '.nwwwwwrrwn.', '.nnnnnnnnnn.'],
+    tienda: ['....nnnn....', '....nssn....', '.....nn.....', '....nwwn....', '...nwwwwn...', '..nwppppwn..', '.nppppppppn.', '.npwppppppn.', '.nppppppppn.', '..nnnnnnnn..'],
+    estadio: ['.n........n.', 'nyn......nyn', '.n.nnnnnn.n.', '.nnssssssnn.', 'nssggggggssn', 'nsgggwwgggsn', 'nssggggggssn', '.nnssssssnn.', '...nnnnnn...'],
+    finanzas: ['.........nn.', '........nggn', '....nn..nggn', '...nyynnnggn', '...nyynnnggn', '.nnnyynnnggn', 'nrrnyynnnggn', 'nrrnyynnnggn', 'nnnnnnnnnnnn'],
+    redes: ['..nnnnnnnn..', '.nbbbbbbbbn.', 'nbbbbbbbbbbn', 'nbwwbwwbwwbn', 'nbwwbwwbwwbn', 'nbbbbbbbbbbn', '.nbbbbbbbbn.', '..nbbnnnnn..', '..nbn.......', '..nn........'],
+    correo: ['............', 'nnnnnnnnnnnn', 'nmwwwwwwwwmn', 'nwmwwwwwwmwn', 'nwwmwrrwmwwn', 'nwwwmrrmwwwn', 'nwwwwmmwwwwn', 'nwwwwwwwwwwn', 'nnnnnnnnnnnn'],
+    album: ['.nnnnnnnnnn.', '.nrrrrrrrrn.', '.nrbbnrrrrn.', '.nrbbnrggrn.', '.nrnnrrrrrn.', '.nrrrrrrrrn.', '.nrwwwwwwrn.', '.nrwwwwwwrn.', '.nrrrrrrrrn.', '.nnnnnnnnnn.'],
+    cantera: ['.....nn.....', '....nggn....', '.nnnnggnnnn.', 'nggggnngggn.', '.ngggnnggggn', '..nnnggnnnn.', '.....nn.....', '...nnnnnn...', '..nmmmmmmn..', '...nnnnnn...'],
     mascota: ['.....nn.....', '.....ny.....', '...nnnnnn...', '..nbbbbbbn..', '.nbwwbbwwbn.', 'nnbwnbbwnbnn', 'nsbbbbbbbbsn', 'nnbbnnnnbbnn', '.nbbbwwbbbn.', '..nnbbbbnn..', '....nnnn....']
   };
   function icono(nombre, lado) {

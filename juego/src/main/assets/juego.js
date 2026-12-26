@@ -38,7 +38,8 @@
     }
     [mundo.equipos[miId], mundo.equipos[rivalId]].forEach((e, lado) => {
       const hs = M.huecos(e);
-      capitanes[lado] = e.plantilla.reduce((a, b) => b.media > a.media ? b : a).id;
+      const onceE = M.once(e).map(x => x.b);
+      capitanes[lado] = (onceE.find(b => b.id === e.capitan) || onceE.reduce((a, b) => b.media > a.media ? b : a)).id;
       M.once(e).forEach(x => {
         const px = hs[x.hueco].x / 100 * W, py = hs[x.hueco].y / 100 * H;
         // En el saque cada equipo está en su campo.
@@ -353,7 +354,7 @@
           const y = p.casa.y + (p.lado ? avance : -avance) + (s.balon.y - H / 2) * 0.32;
           mover(p, p.casa.x + (s.balon.x - p.casa.x) * 0.2 + Math.sin(s.tiempo * 0.7 + p.n) * 9, acotar(y, 24, H - 24), dt, 0.75);
         }
-        p.fis = Math.max(20, p.fis - dt * (corre > 1 ? 0.35 : 0.08));
+        p.fis = Math.max(20, p.fis - dt * (corre > 1 ? 0.35 : 0.08) / (1 + p.bicho.mas.est / 40) / (p.bicho.objeto === 'tentempie' ? 2 : 1));
         p.x = acotar(p.x, 5, W - 5); p.y = acotar(p.y, 5, H - 5);
       });
 

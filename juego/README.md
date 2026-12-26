@@ -4,7 +4,7 @@ Juego Android de fútbol con criaturas originales y modo carrera. Varias cuentas
 comparten una liga de 10 equipos de 11 jugadores; los que no son de una cuenta los lleva la máquina. Funciona sin internet.
 
 - Cada cuenta puede tener PIN. La jornada se juega cuando todas las cuentas están marcadas como listas.
-- Formaciones con química, cartas, sobres, mercado, entrenamiento, vestuario, partidos simulados o jugables (cámara, choques hasta 3 contra 3, técnicas, tiros, paradas y cambios) y temporadas.
+- Formaciones con química, cartas, sobres, mercado, entrenamiento, vestuario, partidos simulados o jugables (cámara, choques hasta 3 contra 3, técnicas, tiros, paradas y cambios) y temporadas. Colección de 420 criaturas propias con evoluciones y álbum, 13 formaciones, entrenamiento, mercado con pujas y cláusulas, tienda, estadio, finanzas, cantera, correo y redes.
 - Estilo pixel art propio (criaturas, iconos y estadio se dibujan en `arte.js`). Fuentes Jersey 15 y Nunito (OFL).
 - La partida se guarda en el móvil; al desinstalar la app se puede perder.
 

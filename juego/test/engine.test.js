@@ -70,11 +70,11 @@ test('formaciones, química, sobres y partidas antiguas', () => {
   assert.ok(M.quimica(e).length > 5);
   const antes = e.plantilla.length;
   assert.ok(M.abrirSobre(m, e).bicho);
-  assert.strictEqual(e.plantilla.length, antes + 1);
+  assert.strictEqual(e.plantilla.length, antes + 3);
   assert.strictEqual(e.sobres, 2);
   const viejo = M.nuevoMundo(7);
   viejo.version = 1;
   viejo.equipos.forEach(x => { x.plantilla.length = 11; delete x.formacion; });
-  assert.strictEqual(M.migrar(viejo).version, 2);
+  assert.strictEqual(M.migrar(viejo).version, 3);
   assert.ok(viejo.equipos.every(x => M.once(x).length === 11));
 });

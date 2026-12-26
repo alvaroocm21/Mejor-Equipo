@@ -107,3 +107,25 @@ canvas.jugable { touch-action: none; user-select: none; max-height: 72vh; width:
 button small { display: block; font: 800 10px/1.4 Texto; }
 .opciones .tecnica { text-align: left; }
 .lista { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+/* ---- apartados nuevos ---- */
+nav { scrollbar-width: none; }
+nav button { flex: 0 0 74px; position: relative; }
+.globito { position: absolute; top: 0; right: 8px; background: var(--rojo); color: #fff; border: 2px solid var(--tinta); border-radius: 9px; font: 800 10px Texto; padding: 0 4px; }
+.pestanas { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; } .pestanas button { flex: 1 0 28%; }
+.linea { padding: 4px 0; border-bottom: 2px solid rgba(0,0,0,.08); }
+.suelto { color: #fff; text-shadow: 2px 2px 0 var(--tinta); }
+.mas { color: #1c7d33; } .menos { color: #c02640; }
+.progreso { height: 10px; border: 2px solid var(--tinta); background: rgba(0,0,0,.15); margin-top: 6px; } .progreso u { display: block; height: 100%; background: var(--amarillo); }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+.album button, .cadena div { text-align: center; }
+.cadena { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0; } .cadena small { display: block; }
+.mensaje { text-align: left; } .mensaje.nuevo { background: #ffeeb0; }
+.ahora { border-color: var(--rojo); } .mio { font-weight: 800; color: #1466c4; }
+.estadio { width: 100%; border: 3px solid var(--tinta); }
+.trio { display: flex; justify-content: center; gap: 8px; } .trio .revelar { width: 30%; margin: 10px 0; }
+.carta.leyenda { background: #c9a6ff; }
+.carta .vario { position: absolute; left: -5px; top: 30%; color: #fff; text-shadow: 0 0 3px #7b2fd0, 0 0 2px #2a1c3f; font-size: 15px; }
+.punteria { position: relative; height: 30px; background: #453577; border: 3px solid var(--tinta); margin: 10px 0; }
+.punteria b { position: absolute; left: 35%; width: 30%; top: 0; bottom: 0; background: #f08a2a; }
+.punteria s { position: absolute; left: 45%; width: 10%; top: 0; bottom: 0; background: #55c75a; }
+.punteria u { position: absolute; width: 4%; top: -5px; bottom: -5px; background: #fff; border: 1px solid var(--tinta); }
