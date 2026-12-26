@@ -1,6 +1,7 @@
 /* Reglas de FaunaGol. Sin nada de pantalla, para poder probarlas con Node. */
 (function (root) {
   'use strict';
+  const H = typeof module !== 'undefined' ? require('./historias.js') : root.Historias;
   const D = typeof module !== 'undefined' ? require('./dex.js') : root.Dex;
 
   const TIPOS = {
@@ -115,6 +116,14 @@
     b.nombre = nombre || D.especie(b.especie).nombre;
   }
 
+  function usarPrisma(e, id, tipo) {
+    const b = e.plantilla.find(x => x.id === id);
+    if (!b || !e.prismas || !TIPOS[tipo]) return 'No puedes usarlo.';
+    e.prismas--;
+    b.tipo = tipo;
+    return '';
+  }
+
   /* Cambia de forma cuando su media alcanza la de la siguiente etapa. */
   function evolucionar(b, forzar) {
     const esp = D.especie(b.especie), sig = esp && D.especie(esp.a);
@@ -195,15 +204,22 @@
   function autoAlinear(e) {
     const libres = e.plantilla.slice();
     e.titulares = huecos(e).map(({ puesto }) => {
-      libres.sort((a, b) => rendimiento(b, puesto) - rendimiento(a, puesto));
+      libres.sort((a, b) => !!a.baja - !!b.baja || rendimiento(b, puesto) - rendimiento(a, puesto));
       const b = libres.shift();
       return b ? b.id : null;
     });
   }
 
   function once(e) {
-    const h = huecos(e);
-    return e.titulares.map((id, i) => ({ b: e.plantilla.find(x => x.id === id), puesto: h[i].puesto, hueco: i })).filter(x => x.b);
+    const h = huecos(e), usados = new Set(e.titulares);
+    return e.titulares.map((id, i) => {
+      let b = e.plantilla.find(x => x.id === id);
+      if (!b || b.baja) {                       // juega el mejor suplente disponible
+        const s = e.plantilla.filter(x => !x.baja && !usados.has(x.id)).sort((a, c) => rendimiento(c, h[i].puesto) - rendimiento(a, h[i].puesto))[0];
+        if (s) { usados.add(s.id); b = s; }
+      }
+      return { b, puesto: h[i].puesto, hueco: i };
+    }).filter(x => x.b);
   }
 
   function ponerTitular(e, hueco, id) {
@@ -232,7 +248,8 @@
     const h = huecos(e), t = once(e), lineas = [];
     for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
       const a = h[t[i].hueco], b = h[t[j].hueco];
-      if (t[i].b.tipo === t[j].b.tipo && Math.hypot(a.x - b.x, a.y - b.y) <= 36) lineas.push([t[i].hueco, t[j].hueco]);
+      const pareja = (e.parejas || []).some(p => p.includes(t[i].b.id) && p.includes(t[j].b.id));
+      if (pareja || t[i].b.tipo === t[j].b.tipo && Math.hypot(a.x - b.x, a.y - b.y) <= 36) lineas.push([t[i].hueco, t[j].hueco]);
     }
     return lineas;
   }
@@ -605,6 +622,7 @@
     });
     (m.jugados = m.jugados || []).push(r);
     m.equipos[id].listo = true;
+    r.aMano = true;
     return r;
   }
 
@@ -625,6 +643,8 @@
     const partidos = m.calendario[m.jornada].map(([a, b]) =>
       jugados.find(r => r.local === a && r.visitante === b) || simularPartido(m, m.equipos[a], m.equipos[b]));
     m.jugados = [];
+    m.reloj = (m.reloj || 0) + 1;
+    const dado = () => azar(m);
     partidos.forEach(r => {
       m.resultados.push(r);
       [r.local, r.visitante].forEach((id, i) => {
@@ -639,9 +659,10 @@
           if (ev) { anotarAlbum(e, b); if (e.humano) carta(e, b.nombre, 'Evolución', ev); }
         });
         if (!e.humano) return;
+        H.trasPartido(m, e, dif, dado);
         const rival = m.equipos[i ? r.local : r.visitante];
         e.aficion = acotar(e.aficion + (dif > 0 ? 5 : dif < 0 ? -4 : 1), 0, 100);
-        const taquilla = i === 0 ? Math.round(aforo(e) * (0.45 + e.aficion / 200) / 7) : 350;
+        const taquilla = Math.round((i === 0 ? aforo(e) * (0.45 + e.aficion / 200) / 7 : 350) * (r.aMano ? 1.3 : 1));
         const prima = dif > 0 ? 400 : dif === 0 ? 150 : 0;
         const [marca, , paga] = patrocinador(e);
         const camisetas = Math.round(e.estadio.tienda * (40 + e.aficion));
@@ -651,6 +672,13 @@
         const total = movimientos.reduce((s, x) => s + x[1], 0);
         e.dinero = Math.max(0, e.dinero + total);
         e.avisos = [`${r.goles[i]}-${r.goles[1 - i]} contra ${rival.nombre}. Balance del partido: ${total >= 0 ? '+' : ''}${total} €.`];
+        let regalo = '';
+        if (dif > 0 && azar(m) < 0.35) {
+          const k = elegir(m, Object.keys(MEDICINAS));
+          e.medicinas[k] = (e.medicinas[k] || 0) + 1;
+          regalo = MEDICINAS[k][0];
+        }
+        e.resumen = { dif, marcador: `${r.goles[i]} - ${r.goles[1 - i]}`, rival: rival.nombre, movimientos: movimientos.filter(x => x[1]), total, regalo, aMano: !!r.aMano };
         redactar(m, e, rival, dif, r, i);
         if ((m.jornada + 1) % 3 === 0) { e.sobres++; e.avisos.push('Has ganado un sobre.'); }
         e.evento = null;
@@ -660,6 +688,10 @@
           e.evento = { tipo: entero(m, 0, EVENTOS.length - 1), ids: [a.id, b.id] };
         }
       });
+    });
+    partidos.forEach(r => {
+      const eq = [m.equipos[r.local], m.equipos[r.visitante]];
+      if (eq.some(x => x.humano)) r.relato = H.relato(m, r, eq, dado);
     });
     m.equipos.forEach(e => { e.listo = false; });
     m.jornada++;
@@ -716,7 +748,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

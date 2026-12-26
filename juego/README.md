@@ -15,6 +15,10 @@ node --test juego/test/*.test.js          # pruebas de las reglas
 
 APK listo para instalar: `dist/FaunaGol.apk` (Android 7.0+).
 
+## Sucesos
+
+Previa y resumen de cada jornada, minuto a minuto con estadísticas, lesiones y sanciones, e historias del vestuario con decisiones (`historias.js`).
+
 ## Editor
 
 En «Editor» se crean criaturas propias (nombre, tipo, posición, media, evolución y dibujo) y en la ficha de cada jugador se le cambia el nombre.

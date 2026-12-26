@@ -98,3 +98,24 @@ test('criaturas propias: se crean, se fichan, se renombran y evolucionan', () =>
   D.propias([]);
   assert.strictEqual(D.especie(10001), undefined);
 });
+
+test('sucesos: historias, bajas y relato a lo largo de varias temporadas', () => {
+  const H = require('../src/main/assets/historias.js');
+  const m = M.nuevoMundo(9);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const vistas = new Set();
+  let lineas = 0, bajas = 0;
+  for (let i = 0; i < 54; i++) {
+    e.listo = true;
+    M.autoAlinear(e);
+    const r = M.jugarJornada(m).find(x => x.relato);
+    lineas += r.relato.lineas.length;
+    assert.strictEqual(r.relato.lineas.filter(l => l.tipo === 'GOL').length, r.goles[0] + r.goles[1]);
+    for (let x; (x = H.actual(e)); ) { vistas.add(e.escenas[0].id); assert.ok(H.resolver(m, e, i % x.opciones.length)); }
+    bajas += e.plantilla.filter(b => b.baja).length;
+    assert.strictEqual(M.once(e).length, 11);
+    assert.ok(M.once(e).every(x => !x.b.baja));
+  }
+  assert.ok(lineas > 400 && bajas > 0);
+  ['flechazo', 'cita', 'visita', 'nota', 'chivato'].forEach(id => assert.ok(vistas.has(id), id));
+});

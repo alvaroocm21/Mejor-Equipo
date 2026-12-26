@@ -21,7 +21,7 @@
   let enJuego = null;     // partido que se está jugando a mano
   let sub = '';           // pestaña o filtro dentro de un apartado
   let entrenoId = null, entrenoStat = 'atq', barraEntreno = null;
-  const D = window.Dex;
+  const D = window.Dex, H = window.Historias;
 
   function cargar() {
     try {
@@ -50,7 +50,7 @@
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span>${b.media}</span><small>${o.et || b.puesto}</small></div>` +
       `<div class="foto"><img alt="" src="${A.criatura(b)}"></div><span class="cara">${animo(b)}</span><div class="nom">${esc(b.nombre)}</div>` +
-      `<div class="precio">${M.valor(b)} €</div><div class="energia" style="width:${b.energia}%"></div></div>`;
+      `<div class="precio">${M.valor(b)} €</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
 
@@ -105,7 +105,7 @@
       `<select id="tactica">${Object.entries(M.TACTICAS).map(([k, t]) => `<option value="${k}" ${k === e.tactica ? 'selected' : ''}>Táctica ${t.nombre.toLowerCase()}</option>`).join('')}</select>` +
       (M.partidoJugado(mundo, e.id)
         ? `<p class="marcador">Jugado: ${resumen(M.partidoJugado(mundo, e.id))}</p><div class="suave">Se anota cuando se juegue la jornada.</div>`
-        : boton('⚽ Jugar el partido', 'jugarMio', '', 'amarillo ancho') +
+        : boton('⚽ Jugar el partido', 'previa', '', 'amarillo ancho') +
           boton(e.listo ? '✅ Listo para simular (tocar para cambiar)' : 'Simular: marcar como listo', 'listo', '', 'verde ancho')) + '</div>';
     const posicion = M.clasificacion(mundo).findIndex(f => f.id === e.id) + 1;
     h += `<div class="panel"><h2>El club</h2><div>${posicion}º en la liga · ${M.fase(e)} · afición ${e.aficion}/100<br>Álbum ${e.album.length}/${D.especies.length}</div></div>`;
@@ -341,10 +341,18 @@
     ultima.forEach((r, i) => {
       const mio = mundo.equipos[r.local].humano || mundo.equipos[r.visitante].humano;
       h += `<div class="panel"><div class="marcador">${nombre(r.local)} ${r.goles[0]} - ${r.goles[1]} ${nombre(r.visitante)}</div>`;
-      if (mio) h += r.cronica.map(g => `<div class="suave">${g.minuto}' ⚽ ${esc(g.autor)} (${nombre(g.equipo)})</div>`).join('') + boton('▶ Ver partido', 'ver', i, 'verde ancho');
+      if (mio) h += r.cronica.map(g => `<div class="suave">${g.minuto}' ⚽ ${esc(g.autor)} (${nombre(g.equipo)})</div>`).join('') +
+        (r.relato ? boton('Minuto a minuto', 'relato', i, 'ancho') : '') + boton('▶ Ver partido', 'ver', i, 'verde ancho');
       h += '</div>';
     });
-    return h + tabla() + boton('Continuar', 'salir', '', 'amarillo ancho');
+    const resumenes = mundo.equipos.filter(e => e.humano && e.resumen).map(e => {
+      const x = e.resumen;
+      return `<div class="panel"><h2>${esc(e.nombre)}: ${x.dif > 0 ? '¡Victoria!' : x.dif < 0 ? 'Derrota' : 'Empate'} ${x.marcador}</h2>` +
+        x.movimientos.map(([c, n]) => `<div class="fila linea"><span class="crece">${esc(c)}</span><b class="${n < 0 ? 'menos' : 'mas'}">${n > 0 ? '+' : ''}${eur(n)}</b></div>`).join('') +
+        `<div class="fila"><span class="crece"><b>Total</b></span><b class="${x.total < 0 ? 'menos' : 'mas'}">${eur(x.total)}</b></div>` +
+        (x.aMano ? '<div class="suave">Jugado por ti: 30 % más de taquilla.</div>' : '') + (x.regalo ? `<div>🎁 Regalo: <b>${x.regalo}</b></div>` : '') + '</div>';
+    }).join('');
+    return h.replace('</h1>', '</h1>' + resumenes) + tabla() + boton('Continuar', 'salir', '', 'amarillo ancho');
   }
 
   function vistaPartido() {
@@ -378,6 +386,7 @@
     app.innerHTML = h;
     const nuevo = app.querySelector('nav');
     if (nuevo) nuevo.scrollLeft = desliz;
+    if (e && pantalla === 'inicio' && modal.style.display !== 'block') escenaModal(e);
     if (pantalla === 'jugando') {
       const partida = enJuego;
       G.jugar(app, mundo, partida.id, partida.rival, s => { partida.final = s; }, () => { pantalla = 'inicio'; pintar(); window.scrollTo(0, 0); });
@@ -403,6 +412,8 @@
       `<div>${M.TIPOS[b.tipo].nombre} · ${M.PUESTOS[b.puesto]} · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €` +
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') +
+      (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
+      (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
       usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(Math.round(M.valor(b) * 0.8))}`, 'vender', b.id, 'rojo ancho') +
       boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
@@ -438,6 +449,32 @@
     mover();
   }
 
+  function escenaModal(e) {
+    const x = H.actual(e);
+    if (!x) return false;
+    abrirModal(`<div class="panel escena" style="text-align:center">${x.quien ? foto(x.quien, 96) : `<div class="retrato-mascota">${A.icono('mascota', 72)}</div>`}` +
+      `<div><span class="etiqueta">${esc(x.nombre)}</span></div><p>${esc(x.texto)}</p>${x.opciones.map((t, i) => boton(t, 'escena', i, 'ancho')).join('')}</div>`);
+    return true;
+  }
+
+  function previaModal(e) {
+    const { rival, casa } = M.rivalDe(mundo, e.id), r = mundo.equipos[rival];
+    const bajas = e.plantilla.filter(b => b.baja);
+    abrirModal(`<div class="panel"><h2>Previa · ${casa ? 'en casa' : 'fuera'}</h2><div class="marcador">${esc(e.nombre)} (${M.fuerza(e).media}) VS ${esc(r.nombre)} (${M.fuerza(r).media})</div>` +
+      (bajas.length ? `<p class="menos">Bajas: ${bajas.map(b => `${esc(b.nombre)} (${b.baja.motivo})`).join(', ')}</p>` : '') +
+      `<select id="formacion">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>` +
+      `<h2>Alineación rival</h2>${M.once(r).map(({ b, puesto }) => `<div class="fila linea">${foto(b, 32)}<span class="crece">${puesto} · ${esc(b.nombre)}</span><b>${b.media}</b></div>`).join('')}` +
+      boton('⚽ ¡Que empiece!', 'jugarMio', '', 'amarillo ancho') + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
+  }
+
+  function relatoModal(r) {
+    const s = r.relato.stats, fila = (t, v, pct) => `<div class="fila linea"><b>${v[0]}${pct ? '%' : ''}</b><span class="crece" style="text-align:center">${t}</span><b>${v[1]}${pct ? '%' : ''}</b></div>`;
+    abrirModal(`<div class="panel"><div class="marcador">${esc(mundo.equipos[r.local].nombre)} ${r.goles[0]} - ${r.goles[1]} ${esc(mundo.equipos[r.visitante].nombre)}</div>` +
+      fila('Posesión', s.posesion, true) + fila('Tiros', s.tiros) + fila('A puerta', s.puerta) + fila('Córners', s.corners) + fila('Faltas', s.faltas) + fila('Amarillas', s.amarillas) + fila('Rojas', s.rojas) +
+      `<h2>Minuto a minuto</h2>${r.relato.lineas.map(l => `<div class="linea ${l.tipo === 'GOL' ? 'gol' : ''}"><b class="pf">${l.min}' ${l.tipo}</b> ${esc(l.texto)}</div>`).join('')}` +
+      boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
+  }
+
   function elegirModal(e, i) {
     const x = M.huecos(e)[i];
     const lista = e.plantilla.slice().sort((a, b) => (b.puesto === x.puesto) - (a.puesto === x.puesto) || b.media - a.media);
@@ -466,7 +503,16 @@
     confirmando = '';
     let error = '', arriba = false;
     switch (a) {
-      case 'jugarMio': enJuego = { id: yo, rival: M.rivalDe(mundo, yo).rival }; pantalla = 'jugando'; arriba = true; break;
+      case 'previa': previaModal(e); return;
+      case 'relato': relatoModal(ultima[id]); return;
+      case 'escena': {
+        const respuesta = H.resolver(mundo, e, id);
+        guardar(); pintar();
+        abrirModal(`<div class="panel escena" style="text-align:center"><p>${esc(respuesta)}</p>${boton('Continuar', 'seguirEscena', '', 'verde ancho')}</div>`);
+        return;
+      }
+      case 'seguirEscena': cerrarModal(); if (!escenaModal(e)) pintar(); return;
+      case 'jugarMio': cerrarModal(); enJuego = { id: yo, rival: M.rivalDe(mundo, yo).rival }; pantalla = 'jugando'; arriba = true; break;
       case 'acabar':
         M.registrarPartido(mundo, enJuego.id, enJuego.final.goles, enJuego.final.cronica);
         pantalla = 'inicio'; arriba = true; break;
@@ -565,7 +611,8 @@
     if (!e) return;
     const t = ev.target;
     if (t.id === 'tactica') e.tactica = t.value;
-    else if (t.id === 'formacion') M.cambiarFormacion(e, t.value);
+    else if (t.id === 'formacion') { M.cambiarFormacion(e, t.value); if (modal.style.display === 'block') previaModal(e); }
+    else if (t.id === 'prisma') { const id = Number(t.dataset.b); if (M.usarPrisma(e, id, t.value)) return; fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else if (t.id === 'capitan') e.capitan = Number(t.value);
     else if (t.id === 'stat') entrenoStat = t.value;
     else if (t.id === 'objeto') { const id = Number(t.dataset.b); M.equipar(e, id, t.value); fichaModal(e, e.plantilla.find(x => x.id === id)); }
