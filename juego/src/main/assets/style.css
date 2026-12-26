@@ -129,3 +129,7 @@ nav button { flex: 0 0 74px; position: relative; }
 .punteria b { position: absolute; left: 35%; width: 30%; top: 0; bottom: 0; background: #f08a2a; }
 .punteria s { position: absolute; left: 45%; width: 10%; top: 0; bottom: 0; background: #55c75a; }
 .punteria u { position: absolute; width: 4%; top: -5px; bottom: -5px; background: #fff; border: 1px solid var(--tinta); }
+/* dibujos de Tuxemon */
+img[src^="tux/"] { image-rendering: pixelated; }
+img.sombra[src^="tux/"] { filter: brightness(0) opacity(.6); }
+.carta .vario ~ .foto img[src^="tux/"] { filter: hue-rotate(140deg); }

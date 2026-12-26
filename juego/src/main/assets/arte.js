@@ -12,6 +12,7 @@
   const CONTRASTE = { fuego: '#ffd04a', hoja: '#f28fc0', agua: '#9be8ff', rayo: '#3b3b58', viento: '#ffffff', roca: '#6fbf73' };
   function criatura(b, sombraSola) {
     const esp = window.Dex.especie(b.especie);
+    if (esp.tux) return 'tux/' + esp.tux + '.png';
     const clave = esp.id + (b.variocolor ? 's' : '') + (sombraSola ? 'x' : '');
     if (cache[clave]) return cache[clave];
     const N = 32, R = Array.from({ length: N }, () => Array(N).fill(null));

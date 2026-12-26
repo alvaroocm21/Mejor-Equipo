@@ -14,3 +14,8 @@ node --test juego/test/*.test.js          # pruebas de las reglas
 ```
 
 APK listo para instalar: `dist/FaunaGol.apk` (Android 7.0+).
+
+## Criaturas de Tuxemon
+
+`src/main/assets/tux/` y `tux.js` salen del proyecto [Tuxemon](https://tuxemon.org) con `tools/tuxemon.py`.
+Autores y licencias en `src/main/assets/tux/CREDITOS.md`.

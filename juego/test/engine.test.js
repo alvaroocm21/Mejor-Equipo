@@ -75,6 +75,8 @@ test('formaciones, química, sobres y partidas antiguas', () => {
   const viejo = M.nuevoMundo(7);
   viejo.version = 1;
   viejo.equipos.forEach(x => { x.plantilla.length = 11; delete x.formacion; });
-  assert.strictEqual(M.migrar(viejo).version, 3);
+  assert.strictEqual(M.migrar(viejo).version, 4);
+  const D = require('../src/main/assets/dex.js');
+  assert.ok(viejo.equipos.every(x => x.plantilla.every(b => D.especie(b.especie).tux)));
   assert.ok(viejo.equipos.every(x => M.once(x).length === 11));
 });

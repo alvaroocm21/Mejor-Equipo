@@ -205,7 +205,8 @@
         if (p.inmune && p === s.dueno) { g.strokeStyle = '#fff'; g.beginPath(); g.ellipse(p.x, p.y + 5, 11, 6, 0, 0, 7); g.stroke(); }
         const salto = p.parado ? 0 : Math.abs(Math.sin(t / 130 + p.n)) * (s.estado === 'juego' ? 1.2 : 0);
         g.globalAlpha = p.parado ? 0.5 : 1;
-        g.drawImage(foto(p.bicho), p.x - 9, p.y - 12 - salto, 18, 18);
+        const lado = window.Dex.especie(p.bicho.especie).tux ? 24 : 18;
+        g.drawImage(foto(p.bicho), p.x - lado / 2, p.y + 6 - lado - salto, lado, lado);
         g.globalAlpha = 1;
         if (p.por) { g.fillStyle = '#ffd04a'; g.fillRect(p.x - 5, p.y + 8, 10, 1.6); }
         if (p === s.dueno) {

@@ -76,6 +76,12 @@
     const vale = e => (e.rareza === 3) === (objetivo >= 88) && Math.abs(e.base - objetivo) <= 6;
     let lista = D.especies.filter(e => vale(e) && e.puesto === puesto);
     if (lista.length < 3 || azar(m) < 0.25) lista = D.especies.filter(vale);
+    // Nueve de cada diez veces, una de Tuxemon (aunque su media se aleje algo más).
+    if (objetivo < 88 && azar(m) < 0.9) {
+      const tux = D.especies.filter(e => e.tux && Math.abs(e.base - objetivo) <= 9);
+      const suyas = tux.filter(e => e.puesto === puesto);
+      if (tux.length) return elegir(m, suyas.length >= 3 ? suyas : tux);
+    }
     return lista.length ? elegir(m, lista) : elegir(m, D.especies.filter(e => e.rareza < 3));
   }
 
@@ -113,7 +119,7 @@
   }
 
   function nuevoMundo(semilla) {
-    const m = { version: 3, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 4, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], mercado: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.length);
@@ -245,7 +251,7 @@
 
   /* Partidas de la primera versión (equipos de 7). */
   function migrar(m) {
-    if (!m || ![1, 2, 3].includes(m.version)) return null;
+    if (!m || ![1, 2, 3, 4].includes(m.version)) return null;
     if (m.version === 1) {
       m.equipos.forEach(e => {
         const base = Math.round(e.plantilla.reduce((s, b) => s + b.media, 0) / e.plantilla.length);
@@ -270,6 +276,17 @@
       m.mercado.forEach(adaptar);
       m.noticias = []; m.pujas = []; m.jugados = m.jugados || [];
       m.version = 3;
+    }
+    if (m.version === 3) {                                // los jugadores pasan a ser criaturas de Tuxemon
+      const cambiar = b => {
+        const tux = D.especies.filter(x => x.tux).sort((a, c) => (c.tipo === b.tipo) - (a.tipo === b.tipo) || Math.abs(a.base - b.media) - Math.abs(c.base - b.media));
+        const esp = tux[b.aspecto % 4];
+        poner(b, esp);
+        b.aspecto = esp.rasgos;
+      };
+      m.equipos.forEach(e => { e.plantilla.forEach(cambiar); (e.cantera || []).forEach(cambiar); e.plantilla.forEach(b => anotarAlbum(e, b)); });
+      m.mercado.forEach(cambiar);
+      m.version = 4;
     }
     return m;
   }

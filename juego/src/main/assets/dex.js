@@ -41,6 +41,22 @@
     LEYENDAS[tipo].forEach((nombre, i) => especies.push({ id: especies.length + 1, tipo, forma: i * 2 + 1, rasgos: al(100000), etapa: 2,
       etapas: 1, rareza: 3, puesto: i ? 'DEL' : 'MED', base: 91 + al(5), nombre, de: 0, a: 0 }));
   });
+  /* Las criaturas de Tuxemon van detrás (ids 421 en adelante) y son las que salen casi siempre. */
+  const TUX = typeof module !== 'undefined' ? require('./tux.js') : root.Tux;
+  const TIPO = { wood: 'hoja', venom: 'hoja', fire: 'fuego', water: 'agua', frost: 'agua', lightning: 'rayo', metal: 'rayo',
+    sky: 'viento', cosmic: 'viento', earth: 'roca', normal: 'roca', shadow: 'roca' };
+  const porSlug = {}, base = especies.length;
+  TUX.forEach((x, i) => { porSlug[x.s] = base + i + 1; });
+  const dentro = l => l.map(s => porSlug[s]).filter(Boolean);
+  const anteriores = x => { const d = dentro(x.de); return d.length ? 1 + anteriores(TUX[d[0] - base - 1]) : 0; };
+  const posteriores = x => { const a = dentro(x.a); return a.length ? 1 + posteriores(TUX[a[0] - base - 1]) : 0; };
+  TUX.forEach((x, i) => {
+    const h = [...x.s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 100003, 7);
+    const etapa = Math.min(2, anteriores(x)), etapas = Math.min(3, etapa + 1 + posteriores(x)), rareza = h % 7 === 0 ? 2 : h % 3 === 0 ? 1 : 0;
+    const media = (etapas === 1 ? 66 : etapas === 2 ? [54, 70][Math.min(1, etapa)] : [48, 62, 76][etapa]) + rareza * 3 + h % 5 - 2;
+    especies.push({ id: base + i + 1, tux: x.s, autor: x.autor, tipo: TIPO[x.t] || 'roca', forma: 0, rasgos: h, etapa, etapas, rareza,
+      puesto: ['POR', 'DEF', 'DEF', 'MED', 'MED', 'DEL', 'DEL'][h % 7], base: media, nombre: x.n, de: dentro(x.de)[0] || 0, a: dentro(x.a)[0] || 0 });
+  });
   const api = { especies, RAREZAS, especie: id => especies[id - 1] };
   if (typeof module !== 'undefined') module.exports = api; else root.Dex = api;
 })(this);

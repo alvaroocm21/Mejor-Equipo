@@ -78,6 +78,8 @@
     if (mundo.historial.length) {
       h += '<div class="panel"><h2>Campeones</h2>' + mundo.historial.map(x => `<div>Temporada ${x.temporada}: <b>${esc(x.campeon)}</b></div>`).join('') + '</div>';
     }
+    h += `<div class="panel suave">${D.especies.filter(x => x.tux).length} criaturas son del proyecto <b>Tuxemon</b> (tuxemon.org), con licencias Creative Commons (creativecommons.org/licenses), recortadas.` +
+      `<details><summary>Ver autores</summary>${window.Tux.map(x => `<div>${esc(x.n)}: ${esc(x.autor)} (${x.lic})</div>`).join('')}</details></div>`;
     h += boton(confirmando === 'reiniciar' ? 'Toca otra vez para borrarlo TODO' : 'Empezar de cero', 'reiniciar', '', 'rojo ancho');
     return h;
   }
@@ -108,7 +110,7 @@
 
   const capitanDe = e => (e.plantilla.find(b => b.id === e.capitan) || mejorDe(e)).id;
   const eur = n => n.toLocaleString('es-ES') + ' €';
-  const foto = (b, lado, sombra) => `<img alt="" width="${lado}" height="${lado}" src="${A.criatura(b, sombra)}">`;
+  const foto = (b, lado, sombra) => `<img alt="" class="${sombra ? 'sombra' : ''}" width="${lado}" height="${lado}" src="${A.criatura(b, sombra)}">`;
   const comoBicho = esp => ({ especie: esp.id });
   const pestanas = lista => `<div class="pestanas">${lista.map(([k, t]) => boton(t, 'sub', k, (sub || lista[0][0]) === k ? 'amarillo' : '')).join('')}</div>`;
   const STATS = { atq: 'Ataque', def: 'Defensa', vel: 'Velocidad' };
@@ -225,7 +227,7 @@
     const tipo = sub || 'fuego', vistos = new Set(e.album);
     return titulo('album', 'Álbum') + `<div class="panel"><b class="pf">${e.album.length} / ${D.especies.length}</b> criaturas conseguidas<div class="progreso"><u style="width:${e.album.length / D.especies.length * 100}%"></u></div></div>` +
       pestanas(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre])) +
-      `<div class="panel album">${D.especies.filter(x => x.tipo === tipo).map(x => boton(foto(comoBicho(x), 56, !vistos.has(x.id)) + `<small>${x.id}. ${vistos.has(x.id) ? x.nombre : '???'}</small>`, 'especie', x.id, 'sinmarco')).join('')}</div>`;
+      `<div class="panel album">${D.especies.filter(x => x.tipo === tipo).sort((a, b) => !!b.tux - !!a.tux).map(x => boton(foto(comoBicho(x), 56, !vistos.has(x.id)) + `<small>${x.id}. ${vistos.has(x.id) ? x.nombre : '???'}</small>`, 'especie', x.id, 'sinmarco')).join('')}</div>`;
   }
 
   function vistaRedes(e) {
@@ -342,7 +344,7 @@
     while (x.de) x = D.especie(x.de);
     const cadena = [];
     for (; x; x = D.especie(x.a)) cadena.push(x);
-    abrirModal(`<div class="panel" style="text-align:center"><div class="revelar">${foto(comoBicho(elegida), 160)}</div><h2>${elegida.id}. ${elegida.nombre}</h2>` +
+    abrirModal(`<div class="panel" style="text-align:center"><div class="revelar">${foto(comoBicho(elegida), 160)}</div><h2>${elegida.id}. ${elegida.nombre}</h2>` + (elegida.tux ? `<div class="suave">Dibujo de ${esc(elegida.autor)} (Tuxemon)</div>` : '') +
       `<div>${M.TIPOS[elegida.tipo].nombre} · ${D.RAREZAS[elegida.rareza]} · juega de ${M.PUESTOS[elegida.puesto].toLowerCase()} · media ${elegida.base}</div>` +
       (cadena.length > 1 ? `<div class="cadena">${cadena.map(c => `<div>${foto(comoBicho(c), 56, !e.album.includes(c.id))}<small>${e.album.includes(c.id) ? c.nombre : '???'}</small></div>`).join('<b>▶</b>')}</div>` : '') +
       boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
