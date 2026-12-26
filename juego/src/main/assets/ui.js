@@ -549,6 +549,7 @@
   }
 
   const NOTAS = [
+    ['25.0', 'Los objetos cambian de nombre; lo que ya tenías se conserva.'],
     ['24.0', 'Muchos objetos nuevos en la tienda, con una gema para cada tipo.'],
     ['23.0', 'Estado de forma: la media sube y baja según cómo rinde cada jugador.'],
     ['22.0', 'Eventos especiales, Clásico contra tu gran rival y suerte de los sobres a tu gusto. Se va el Mundial.'],

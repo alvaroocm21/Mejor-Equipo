@@ -705,34 +705,35 @@
   /* ---- tienda ---- */
   const MEDICINAS = {
     proteina: ['Proteína', '+3 de ataque', 500, { atq: 3 }], hierro: ['Hierro', '+3 de defensa', 500, { def: 3 }],
-    carburante: ['Carburante', '+3 de velocidad', 500, { vel: 3 }], vitamina: ['Más aguante', '+3 de estamina', 500, { est: 3 }],
-    caramelo: ['Caramelo dorado', '+1 a todo', 1000, { atq: 1, def: 1, vel: 1, est: 1 }]
+    carburante: ['Carburante', '+3 de velocidad', 500, { vel: 3 }], vitamina: ['Más PS', '+3 de estamina', 500, { est: 3 }],
+    caramelo: ['Caramelo Raro', '+1 a todo', 1000, { atq: 1, def: 1, vel: 1, est: 1 }]
   };
   /* mult: [ataque, defensa, velocidad]; puesto: solo rinde en ese puesto; el resto son efectos de partido. */
   const ob = (nombre, efecto, precio, extra) => Object.assign({ nombre, efecto, precio }, extra);
   const OBJETOS = {
-    cinta: ob('Cinta de ataque', '10 % más de ataque', 1200, { mult: [1.1, 1, 1] }),
-    casco: ob('Casco dentado', '10 % más de defensa', 1200, { mult: [1, 1.1, 1] }),
-    panuelo: ob('Pañuelo veloz', '10 % más de velocidad', 1200, { mult: [1, 1, 1.1] }),
-    tentempie: ob('Tentempié', 'Gasta la mitad de energía', 900, { gasto: 0.5 }),
-    brazalete: ob('Brazalete bruto', '+20 % de ataque, -10 % de defensa', 1600, { mult: [1.2, 0.9, 1] }),
-    coraza: ob('Coraza pesada', '+20 % de defensa, -10 % de velocidad', 1600, { mult: [1, 1.2, 0.9] }),
-    botas: ob('Botas cohete', '+20 % de velocidad, -10 % de defensa', 1600, { mult: [1, 0.9, 1.2] }),
-    amuleto: ob('Amuleto completo', '+5 % a todo', 1800, { mult: [1.05, 1.05, 1.05] }),
-    orbe: ob('Orbe ardiente', '+10 % a todo, pero se cansa el doble', 2200, { mult: [1.1, 1.1, 1.1], gasto: 2 }),
-    guantes: ob('Guantes de gigante', 'Portero: +18 % de defensa', 1500, { mult: [1, 1.18, 1], puesto: 'POR' }),
-    punteras: ob('Punteras de oro', 'Delantero: +16 % de ataque', 1500, { mult: [1.16, 1, 1], puesto: 'DEL' }),
-    brujula: ob('Brújula de juego', 'Mediocentro: +8 % a todo', 1500, { mult: [1.08, 1.08, 1.08], puesto: 'MED' }),
-    muralla: ob('Ladrillo de muralla', 'Defensa: +16 % de defensa', 1500, { mult: [1, 1.16, 1], puesto: 'DEF' }),
-    pila: ob('Pila de reserva', 'Sus técnicas cuestan un 30 % menos', 1400, { coste: 0.7 }),
-    lente: ob('Lente de precisión', 'Sus técnicas son un 15 % más fuertes', 1700, { fuerza: 1.15 }),
-    cantimplora: ob('Cantimplora', 'Recupera el doble en el descanso', 1000, { descanso: 2 }),
-    espinilleras: ob('Espinilleras', 'No se lesiona', 1300, { sano: true }),
-    talisman: ob('Talismán de racha', 'Su forma nunca baja', 2000, { racha: true }),
-    libro: ob('Cuaderno de táctica', 'Mejora el doble de rápido', 1800, { estudio: 2 })
+    cinta: ob('Cinta Fuerte', '10 % más de ataque', 1200, { mult: [1.1, 1, 1] }),
+    casco: ob('Casco Dentado', '10 % más de defensa', 1200, { mult: [1, 1.1, 1] }),
+    panuelo: ob('Garra Rápida', '10 % más de velocidad', 1200, { mult: [1, 1, 1.1] }),
+    tentempie: ob('Restos', 'Gasta la mitad de energía', 900, { gasto: 0.5 }),
+    brazalete: ob('Cinta Elegida', '+20 % de ataque, -10 % de defensa', 1600, { mult: [1.2, 0.9, 1] }),
+    coraza: ob('Chaleco Asalto', '+20 % de defensa, -10 % de velocidad', 1600, { mult: [1, 1.2, 0.9] }),
+    botas: ob('Pañuelo Elegido', '+20 % de velocidad, -10 % de defensa', 1600, { mult: [1, 0.9, 1.2] }),
+    amuleto: ob('Mineral Evolutivo', '+5 % a todo', 1800, { mult: [1.05, 1.05, 1.05] }),
+    orbe: ob('Vidasfera', '+10 % a todo, pero se cansa el doble', 2200, { mult: [1.1, 1.1, 1.1], gasto: 2 }),
+    guantes: ob('Polvo Metálico', 'Portero: +18 % de defensa', 1500, { mult: [1, 1.18, 1], puesto: 'POR' }),
+    punteras: ob('Periscopio', 'Delantero: +16 % de ataque', 1500, { mult: [1.16, 1, 1], puesto: 'DEL' }),
+    brujula: ob('Cinturón Experto', 'Mediocentro: +8 % a todo', 1500, { mult: [1.08, 1.08, 1.08], puesto: 'MED' }),
+    muralla: ob('Gafas Protectoras', 'Defensa: +16 % de defensa', 1500, { mult: [1, 1.16, 1], puesto: 'DEF' }),
+    pila: ob('Baya Zanama', 'Sus técnicas cuestan un 30 % menos', 1400, { coste: 0.7 }),
+    lente: ob('Gafas Elegidas', 'Sus técnicas son un 15 % más fuertes', 1700, { fuerza: 1.15 }),
+    cantimplora: ob('Baya Zidra', 'Recupera el doble en el descanso', 1000, { descanso: 2 }),
+    espinilleras: ob('Banda Focus', 'No se lesiona', 1300, { sano: true }),
+    talisman: ob('Campana Alivio', 'Su forma nunca baja', 2000, { racha: true }),
+    libro: ob('Huevo Suerte', 'Mejora el doble de rápido', 1800, { estudio: 2 })
   };
-  // Una gema por tipo: potencia las técnicas de los jugadores de ese tipo.
-  Object.entries(TIPOS).forEach(([k, t]) => { OBJETOS['gema_' + k] = ob('Gema de ' + t.nombre, `Tipo ${t.nombre}: técnicas un 25 % más fuertes`, 1100, { fuerza: 1.25, tipo: k }); });
+  // Un potenciador por tipo (las claves «gema_» se mantienen por las partidas guardadas).
+  const POTENCIADORES = { fuego: 'Carbón', agua: 'Agua Mística', hoja: 'Semilla Milagro', rayo: 'Imán', viento: 'Pico Afilado', roca: 'Piedra Dura', hielo: 'Antiderretir', tierra: 'Arena Fina', metal: 'Revestimiento Metálico', veneno: 'Flecha Venenosa', insecto: 'Polvo Plata', fuerza: 'Cinturón Negro', mente: 'Cuchara Torcida', espectro: 'Hechizo', sombra: 'Gafas de Sol', dragon: 'Colmillo Dragón', luz: 'Pluma Feérica', sonido: 'Pañuelo Seda' };
+  Object.entries(TIPOS).forEach(([k, t]) => { OBJETOS['gema_' + k] = ob(POTENCIADORES[k], `Tipo ${t.nombre}: técnicas un 25 % más fuertes`, 1100, { fuerza: 1.25, tipo: k }); });
   /* El objeto que de verdad le sirve a este jugador. */
   const objetoDe = b => {
     const o = OBJETOS[b.objeto];
