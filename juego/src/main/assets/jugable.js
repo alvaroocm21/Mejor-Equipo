@@ -103,7 +103,7 @@
       etiquetas(p.bicho, 'span') + `<i class="pe"><u style="width:${p.pe}%"></u></i></div></div>`;
 
     function opcion(o, clase) {
-      if (o.id === 'tec' || o.id === 'tec2' || o.id === 'firma') return `<button class="tecnica" style="background:${M.TIPOS[o.tipo].color}" data-op="${o.id}">${esc(o.nombre)}<small>${M.TIPOS[o.tipo].nombre}${o.coste ? ' · ' + o.coste + ' PE' : ' · gasta el Rugido'}</small></button>`;
+      if (o.id === 'tec' || o.id === 'tec2' || o.id === 'duo' || o.id === 'firma') return `<button class="tecnica" style="background:${M.TIPOS[o.tipo].color}" data-op="${o.id}">${esc(o.nombre)}<small>${M.TIPOS[o.tipo].nombre}${o.coste ? ' · ' + o.coste + ' PE' : ' · gasta el Rugido'}</small></button>`;
       if (clase === 'ataque' || clase === 'defensa') {
         const gana = clase === 'ataque' ? J.GANA[o.id] : Object.keys(J.PIERDE).find(k => J.PIERDE[k] === o.id);
         const pierde = clase === 'ataque' ? J.PIERDE[o.id] : Object.keys(J.GANA).find(k => J.GANA[k] === o.id);

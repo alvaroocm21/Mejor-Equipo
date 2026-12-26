@@ -50,8 +50,9 @@
     const jugadores = [];
     const capitanes = [];
 
+    const extra = [miId, rivalId].map(id => M.extraQuimica(mundo.equipos[id]));
     function ficha(p, b) {
-      const [atq, def, vel] = M.atributos(b, p.puesto);
+      const [atq, def, vel] = M.atributos(b, p.puesto).map((x, i) => i < 2 ? x + extra[p.lado] : x);
       Object.assign(p, { bicho: b, atq, def, vel: 10 + vel * 0.14, pe: 100, fis: b.energia, mega: false, gigante: false, cristal: false,
         favAtq: elegirDe(Object.keys(ATAQUE)), favDef: elegirDe(Object.keys(DEFENSA)) });
       if (M.megaDe(b)) potenciar(p, 'mega');     // la megaevolución se activa sola
@@ -89,11 +90,16 @@
       // Una técnica por cada tipo que tenga.
       if (p.pe >= coste) M.tiposDe(p.bicho).forEach((tipo, i) => res.push({ id: i ? 'tec2' : 'tec', nombre: TECNICAS[tipo][clase], coste, tipo,
         fuerza: (p.cristal ? 1.75 : 1.35) * (!o.tipo || o.tipo === tipo ? o.fuerza || 1 : 1) }));
+      // Tiro en dúo: con un compañero cercano con química, más fuerte y pagando los dos.
+      const socio = clase === 'tiro' && p.pe >= coste && del(p.lado).find(q => q !== p && !q.por && !q.parado && q.pe >= coste && dist(p, q) < 60 && M.seEntienden(mundo.equipos[p.lado ? rivalId : miId], p.bicho, q.bicho));
+      if (socio) res.push({ id: 'duo', nombre: 'Dúo con ' + socio.bicho.nombre, coste, socio, tipo: p.bicho.tipo, fuerza: (p.cristal ? 2.1 : 1.65) * (o.fuerza || 1) });
       if (tieneFirma(p)) res.push({ id: 'firma', nombre: '★ ' + TECNICAS[p.bicho.tipo][clase] + ' de capitán', coste: 0, tipo: p.bicho.tipo, fuerza: 1.9 });
       return res;
     }
     function gastar(p, t) {
-      if (t.id === 'firma') s.rugido[p.lado] = 0; else p.pe -= t.coste;
+      if (t.id === 'firma') { s.rugido[p.lado] = 0; return; }
+      p.pe -= t.coste;
+      if (t.socio) t.socio.pe -= t.coste;
     }
 
     function coger(p) {

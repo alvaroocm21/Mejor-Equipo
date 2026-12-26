@@ -226,9 +226,9 @@
     const reservas = e.plantilla.filter(b => !e.titulares.includes(b.id));
     return titulo('formacion', 'Formación') +
       `<div class="panel"><div class="fila"><select id="formacion" class="crece">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${boton('Mejor once', 'auto', '', 'amarillo')}</div>` +
-      `<div class="fila pf"><span class="crece">Media ${f.media}</span><span class="crece">Ataque ${Math.round(f.ataque)}</span><span class="crece">Defensa ${Math.round(f.defensa)}</span><span>Química ${M.quimica(e).length}</span></div>` +
+      `<div class="fila pf"><span class="crece">Media ${f.media}</span><span class="crece">Ataque ${Math.round(f.ataque)}</span><span class="crece">Defensa ${Math.round(f.defensa)}</span><span>Química ${M.nivelQuimica(e)}/100</span></div>` +
       `<select id="capitan">${M.once(e).map(x => `<option value="${x.b.id}" ${x.b.id === capitanDe(e) ? 'selected' : ''}>Capitán: ${esc(x.b.nombre)}</option>`).join('')}</select></div>` +
-      campo(e) + '<p class="panel suave">Toca un puesto para elegir quién juega. Las líneas doradas unen compañeros del mismo tipo.</p>' +
+      campo(e) + '<p class="panel suave">Toca un puesto para elegir quién juega. Las líneas doradas unen vecinos que comparten tipo o son pareja: cuanta más química, mejores juegan y pueden tirar en dúo.</p>' +
       `<div class="panel"><h2>Reservas</h2><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
   }
 
@@ -689,6 +689,7 @@
   }
 
   const NOTAS = [
+    ['35.0', 'Química de 0 a 100 y tiros en dúo.'],
     ['34.0', 'La megaevolución se activa sola en todos los partidos.'],
     ['33.0', 'Megaevoluciones definidas desde el archivo.'],
     ['32.0', 'Criaturas con dos tipos. Con 30 o más propias, las que venían con el juego se quitan.'],

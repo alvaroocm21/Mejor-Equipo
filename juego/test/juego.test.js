@@ -99,3 +99,19 @@ test('con dos tipos: dos técnicas y el partido termina', () => {
   }
   assert.ok(dobles > 0);
 });
+
+test('química de 0 a 100, suma atributos y permite el tiro en dúo', () => {
+  const m = mundo();
+  const e = m.equipos[0];
+  const poner = tipos => e.plantilla.forEach((b, i) => { b.tipo = tipos(i); b.tipo2 = ''; });
+  const claves = Object.keys(M.TIPOS);
+  poner(() => 'fuego');
+  assert.strictEqual(M.nivelQuimica(e), 100);
+  const con = M.fuerza(e).ataque, atq = J.crear(m, 0, 1).jugadores.find(p => !p.lado && !p.por).atq;
+  e.titulares.forEach((id, i) => { const b = e.plantilla.find(x => x.id === id); b.tipo = claves[i]; });
+  e.parejas = [];
+  assert.strictEqual(M.nivelQuimica(e), 45);
+  assert.strictEqual(M.quimica(e).length, 0);
+  assert.ok(con > M.fuerza(e).ataque);
+  assert.ok(atq > J.crear(m, 0, 1).jugadores.find(p => !p.lado && !p.por).atq);
+});

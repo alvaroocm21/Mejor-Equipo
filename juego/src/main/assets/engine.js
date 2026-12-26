@@ -417,25 +417,33 @@
     const n = puesto => huecos(e).filter(h => h.puesto === puesto).length;
     const por = suma.POR, def = suma.DEF / n('DEF'), med = suma.MED / n('MED'), del = suma.DEL / n('DEL');
     // Cada titular con megaevolución empuja al equipo, igual que en los partidos jugados.
-    const q = (1 + quimica(e).length * 0.005) * (1 + 0.2 * once(e).filter(x => megaDe(x.b)).length / 11);
+    const q = 1 + 0.2 * once(e).filter(x => megaDe(x.b)).length / 11, mas = extraQuimica(e);
     // Más delanteros atacan más; más defensas defienden mejor.
     return {
-      ataque: (del * 0.65 + med * 0.35) * (1 + (n('DEL') - 2.5) * 0.04) * q * t.ataque,
-      defensa: (def * 0.45 + por * 0.35 + med * 0.2) * (1 + (n('DEF') - 3.5) * 0.04) * q * t.defensa,
+      ataque: (del * 0.65 + med * 0.35 + mas) * (1 + (n('DEL') - 2.5) * 0.04) * q * t.ataque,
+      defensa: (def * 0.45 + por * 0.35 + med * 0.2 + mas) * (1 + (n('DEF') - 3.5) * 0.04) * q * t.defensa,
       media: Math.round((por + suma.DEF + suma.MED + suma.DEL) / huecos(e).length)
     };
   }
 
-  /* Química: compañeros del mismo tipo colocados cerca. */
+  /* Química: líneas entre puestos vecinos cuyos jugadores comparten tipo o son pareja. Nivel de 0 a 100. */
+  const vecinos = (a, b) => Math.hypot((a.x - b.x) * 0.75, a.y - b.y) < 30;
+  const seEntienden = (e, a, b) => (e.parejas || []).some(p => p.includes(a.id) && p.includes(b.id)) || tiposDe(a).some(t => tiposDe(b).includes(t));
   function quimica(e) {
     const h = huecos(e), t = once(e), lineas = [];
-    for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
-      const a = h[t[i].hueco], b = h[t[j].hueco];
-      const pareja = (e.parejas || []).some(p => p.includes(t[i].b.id) && p.includes(t[j].b.id));
-      if (pareja || tiposDe(t[i].b).some(x => tiposDe(t[j].b).includes(x)) && Math.hypot(a.x - b.x, a.y - b.y) <= 36) lineas.push([t[i].hueco, t[j].hueco]);
-    }
+    for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++)
+      if (vecinos(h[t[i].hueco], h[t[j].hueco]) && seEntienden(e, t[i].b, t[j].b)) lineas.push([t[i].hueco, t[j].hueco]);
     return lineas;
   }
+  /* Con algo menos de la mitad de las líneas basta para el máximo. Todos valen para cualquier puesto. */
+  function nivelQuimica(e) {
+    const h = huecos(e), titulares = once(e).length;
+    let posibles = 0;
+    for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) if (vecinos(h[i], h[j])) posibles++;
+    return Math.round(Math.min(1, quimica(e).length / posibles * 2.2) * 55 + titulares / h.length * 45);
+  }
+  const extraQuimica = e => nivelQuimica(e) / 100 * 4;        // puntos que suma a cada jugador
+
 
   function cambiarFormacion(e, f) {
     if (!FORMACIONES[f]) return;
@@ -1126,7 +1134,7 @@
     m.resultados = [];
   }
 
-  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, hayMegas, megaDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
