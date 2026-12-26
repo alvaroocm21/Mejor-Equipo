@@ -26,7 +26,7 @@
   let enJuego = null;     // partido que se está jugando a mano
   let sub = '';           // pestaña o filtro dentro de un apartado
   let entrenoId = null, entrenoStat = 'atq', barraEntreno = null;
-  const D = window.Dex, H = window.Historias;
+  const D = window.Dex, H = window.Historias, C = window.Copas;
 
   function cargar() {
     try {
@@ -71,15 +71,16 @@
 
   function vistaCuentas() {
     const humanos = mundo.equipos.filter(e => e.humano);
+    const turno = e => M.enTurno(mundo, e.id);
     let h = titulo('partido', 'FaunaGol') + mascota(humanos.length ? '¿Quién juega ahora? Cuando todas las cuentas estén listas, se juega la jornada.' : 'Bienvenido. Crea tu primer equipo para empezar la liga.');
     humanos.forEach(e => {
       h += `<div class="panel"><div class="fila"><img alt="" width="48" height="48" src="${A.criatura(mejorDe(e))}" style="background:${esc(e.color)};border:3px solid #2a1c3f">` +
-        `<div class="crece"><h2 style="margin:0">${esc(e.nombre)}</h2><div class="suave">${e.listo ? '✅ Listo' : '⏳ Pendiente'} · media ${M.fuerza(e).media} · ${e.titulos} títulos</div></div>` +
+        `<div class="crece"><h2 style="margin:0">${esc(e.nombre)}</h2><div class="suave">${!turno(e) ? '💤 Descansa' : e.listo ? '✅ Listo' : '⏳ Pendiente'} · media ${M.fuerza(e).media} · ${e.titulos} títulos</div></div>` +
         `${boton('Entrar', 'entrar', e.id, 'amarillo')}</div>`;
       if (entrando === e.id) h += `<input id="pinEntrar" type="password" inputmode="numeric" maxlength="4" placeholder="PIN">${boton('Abrir', 'abrir', e.id, 'verde ancho')}`;
       h += '</div>';
     });
-    if (humanos.length) h += boton(M.todosListos(mundo) ? '▶ Jugar jornada ' + (mundo.jornada + 1) : 'Faltan cuentas por marcarse listas', 'jugar', '', 'verde ancho', !M.todosListos(mundo));
+    if (humanos.length) h += boton(M.todosListos(mundo) ? '▶ Jugar ' + (mundo.ronda ? `${mundo.ronda.nombre} · ${mundo.ronda.fase}` : 'jornada ' + (mundo.jornada + 1)) : 'Faltan cuentas por marcarse listas', 'jugar', '', 'verde ancho', !M.todosListos(mundo));
     if (humanos.length < M.MAX_PERFILES) {
       h += `<div class="panel"><h2>Nueva cuenta</h2><input id="nombre" maxlength="24" placeholder="Nombre del equipo">` +
         `<input id="color" type="color" value="#e8603c"><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN de 4 cifras (opcional)">` +
@@ -99,13 +100,15 @@
   function vistaInicio(e) {
     const { rival, casa } = M.rivalDe(mundo, e.id);
     const r = mundo.equipos[rival];
+    const ronda = mundo.ronda ? `${mundo.ronda.nombre} · ${mundo.ronda.fase}` : '';
     let h = titulo('inicio', 'Inicio') + mascota(e.avisos.length ? e.avisos.map(esc).join('<br>') : 'Revisa la formación, ficha lo que te falte y márcate como listo.',
       e.sobres ? boton(`Abrir sobre (${e.sobres})`, 'sobre', '', 'rosa') : '');
     if (e.evento) {
       h += `<div class="panel"><h2>📣 Vestuario</h2><p>${esc(M.textoEvento(e))}</p>` +
         M.EVENTOS[e.evento.tipo].opciones.map((o, i) => boton(o.texto, 'evento', i, 'ancho')).join('') + '</div>';
     }
-    h += `<div class="panel"><h2>Próximo partido (${casa ? 'en casa' : 'fuera'})</h2><div class="fila"><div class="crece marcador">${esc(e.nombre)}<div class="suave">media ${M.fuerza(e).media}</div></div>` +
+    if (!r) h += `<div class="panel"><h2>🏆 ${ronda}</h2><p>Se juega sin ti. Sal a la pantalla de cuentas y pulsa jugar.</p></div>`;
+    else h += `<div class="panel"><h2>${ronda ? '🏆 ' + ronda : 'Próximo partido'} (${casa ? 'en casa' : 'fuera'})</h2><div class="fila"><div class="crece marcador">${esc(e.nombre)}<div class="suave">media ${M.fuerza(e).media}</div></div>` +
       `<b class="pf">VS</b><div class="crece marcador">${esc(r.nombre)}<div class="suave">media ${M.fuerza(r).media}</div></div></div>` +
       `<select id="tactica">${Object.entries(M.TACTICAS).map(([k, t]) => `<option value="${k}" ${k === e.tactica ? 'selected' : ''}>Táctica ${t.nombre.toLowerCase()}</option>`).join('')}</select>` +
       (M.partidoJugado(mundo, e.id)
@@ -225,6 +228,25 @@
     const nomina = e.plantilla.reduce((s, b) => s + M.sueldo(b), 0);
     return titulo('finanzas', 'Finanzas') + `<div class="panel"><h2>${eur(e.dinero)}</h2><div>Patrocinador: <b>${marca}</b> (${eur(paga)} por jornada)<br>Sueldos: ${eur(nomina)} por jornada<br>Valor de la plantilla: ${eur(e.plantilla.reduce((s, b) => s + M.valor(b), 0))}</div></div>` +
       `<div class="panel"><h2>Movimientos</h2>${e.libro.map(x => `<div class="fila linea"><span class="suave">${x.t}</span><span class="crece">${esc(x.concepto)}</span><b class="${x.cantidad < 0 ? 'menos' : 'mas'}">${x.cantidad > 0 ? '+' : ''}${eur(x.cantidad)}</b></div>`).join('') || '<div class="suave">Todavía no hay movimientos.</div>'}</div>`;
+  }
+
+  function vistaCopas(e) {
+    const nombre = id => `<span class="${id === e.id ? 'mio' : ''}">${esc(mundo.equipos[id].nombre)}</span>`;
+    const cruce = (a, b, fin) => `<div class="fila linea"><span class="crece">${nombre(a)} - ${nombre(b)}</span><b>${fin}</b></div>`;
+    return titulo('liga', 'Copas') + mundo.copas.map(c => {
+      const x = C.COPAS[c.id], ahora = mundo.ronda && mundo.ronda.copa === c.id ? mundo.ronda : null;
+      let h = `<div class="panel"><h2>🏆 ${x.nombre}</h2><div class="suave">Se juega tras las jornadas ${x.fechas.join(', ')} · ${eur(x.ronda)} por ronda, ${eur(x.titulo)} al campeón</div>`;
+      if (c.id === 'champions') h += `<div class="suave">Entran los 4 primeros ${mundo.ultimaTabla ? 'de la temporada pasada' : 'de la liga en la jornada 4'} y 4 clubes extranjeros.</div>`;
+      C.FASES.forEach(f => {
+        const jugados = c.partidos.filter(p => p.fase === f);
+        if (jugados.length) h += `<h2>${f}</h2>` + jugados.map(p => cruce(p.local, p.visitante, `${p.goles[0]} - ${p.goles[1]}${p.penaltis ? ` (${p.penaltis[0]}-${p.penaltis[1]} p.)` : ''}`)).join('');
+      });
+      if (ahora) h += `<h2>${ahora.fase} (por jugar)</h2>` + ahora.cruces.map(([a, b]) => cruce(a, b, '')).join('');
+      if (c.campeon !== null) h += `<p class="marcador">Campeón: ${nombre(c.campeon)}</p>`;
+      return h + '</div>';
+    }).join('') +
+      `<div class="panel"><h2>Tu vitrina</h2>${(e.copas || []).map(t => `<div>🏆 ${t.nombre} · temporada ${t.temporada}</div>`).join('') || '<div class="suave">Todavía vacía.</div>'}</div>` +
+      ((mundo.premios || []).length ? `<div class="panel"><h2>Gala de premios</h2>${mundo.premios.map(p => `<div class="linea">T${p.temporada}: Balón Dorado ${esc(p.balon)} · Bota de Oro ${esc(p.bota)} (${p.goles})</div>`).join('')}</div>` : '');
   }
 
   function vistaCantera(e) {
@@ -403,14 +425,15 @@
     const nombre = id => esc(mundo.equipos[id].nombre);
     ultima.forEach((r, i) => {
       const mio = mundo.equipos[r.local].humano || mundo.equipos[r.visitante].humano;
-      h += `<div class="panel"><div class="marcador">${nombre(r.local)} ${r.goles[0]} - ${r.goles[1]} ${nombre(r.visitante)}</div>`;
+      h += `<div class="panel">${r.comp ? `<div class="suave">🏆 ${r.comp}</div>` : ''}<div class="marcador">${nombre(r.local)} ${r.goles[0]} - ${r.goles[1]} ${nombre(r.visitante)}</div>` +
+        (r.penaltis ? `<div class="marcador suave">Penaltis ${r.penaltis[0]} - ${r.penaltis[1]} · pasa ${nombre(r.pasa)}</div>` : '');
       if (mio) h += r.cronica.map(g => `<div class="suave">${g.minuto}' ⚽ ${esc(g.autor)} (${nombre(g.equipo)})</div>`).join('') +
         (r.relato ? boton('Minuto a minuto', 'relato', i, 'ancho') : '') + boton('▶ Ver partido', 'ver', i, 'verde ancho');
       h += '</div>';
     });
     const resumenes = mundo.equipos.filter(e => e.humano && e.resumen).map(e => {
       const x = e.resumen;
-      return `<div class="panel"><h2>${esc(e.nombre)}: ${x.dif > 0 ? '¡Victoria!' : x.dif < 0 ? 'Derrota' : 'Empate'} ${x.marcador}</h2>` +
+      return `<div class="panel">${x.copa ? `<b>🏆 ${x.copa}</b>` : ''}<h2>${esc(e.nombre)}: ${x.dif > 0 ? '¡Victoria!' : x.dif < 0 ? 'Derrota' : 'Empate'} ${x.marcador}</h2>` +
         x.movimientos.map(([c, n]) => `<div class="fila linea"><span class="crece">${esc(c)}</span><b class="${n < 0 ? 'menos' : 'mas'}">${n > 0 ? '+' : ''}${eur(n)}</b></div>`).join('') +
         `<div class="fila"><span class="crece"><b>Total</b></span><b class="${x.total < 0 ? 'menos' : 'mas'}">${eur(x.total)}</b></div>` +
         (x.aMano ? '<div class="suave">Jugado por ti: 30 % más de taquilla.</div>' : '') + (x.regalo ? `<div>🎁 Regalo: <b>${x.regalo}</b></div>` : '') + '</div>';
@@ -426,7 +449,7 @@
 
   const VISTAS = {
     inicio: ['Inicio', vistaInicio], formacion: ['Formación', vistaFormacion], plantilla: ['Plantilla', vistaPlantilla], entreno: ['Entreno', vistaEntreno],
-    calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
+    calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], copas: ['Copas', vistaCopas], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
     estadio: ['Estadio', vistaEstadio], finanzas: ['Finanzas', vistaFinanzas], cantera: ['Cantera', vistaCantera], album: ['Álbum', vistaAlbum],
     redes: ['Redes', vistaRedes], correo: ['Correo', vistaCorreo], editor: ['Editor', vistaEditor]
   };
@@ -443,7 +466,7 @@
     else {
       const sinLeer = e.correo.filter(x => !x.leido).length;
       h = cabecera(e) + VISTAS[pantalla][1](e) + '<nav>' + Object.entries(VISTAS).map(([k, [t]]) =>
-        boton(A.icono(k === 'editor' ? 'album' : k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
+        boton(A.icono({ editor: 'album', copas: 'liga' }[k] || k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
     }
     const nav = app.querySelector('nav'), desliz = nav ? nav.scrollLeft : 0;
     app.innerHTML = h;

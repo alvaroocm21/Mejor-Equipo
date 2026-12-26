@@ -18,7 +18,7 @@ test('la jornada espera a que todas las cuentas estén listas', () => {
   a.listo = true;
   assert.strictEqual(M.jugarJornada(m), null);
   b.listo = true;
-  assert.strictEqual(M.jugarJornada(m).length, m.equipos.length / 2);
+  assert.strictEqual(M.jugarJornada(m).length, 5);
   assert.strictEqual(m.jornada, 1);
   assert.strictEqual(a.listo, false);
 });
@@ -27,7 +27,7 @@ test('varias temporadas completas sin romper la partida', () => {
   const m = M.nuevoMundo(3);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   let goles = 0, partidos = 0;
-  for (let i = 0; i < 18 * 6; i++) {
+  for (let i = 0; i < 24 * 6; i++) {
     M.resolverEvento(m, e, 0);
     e.listo = true;
     M.autoAlinear(e);
@@ -74,10 +74,11 @@ test('formaciones, química, sobres y partidas antiguas', () => {
   assert.strictEqual(e.sobres, 2);
   const viejo = M.nuevoMundo(7);
   viejo.version = 1;
+  viejo.equipos = viejo.equipos.filter(x => !x.extranjero);
   viejo.equipos.forEach(x => { x.plantilla.length = 11; delete x.formacion; });
-  assert.strictEqual(M.migrar(viejo).version, 4);
+  assert.strictEqual(M.migrar(viejo).version, 5);
   const D = require('../src/main/assets/dex.js');
-  assert.ok(viejo.equipos.every(x => x.plantilla.every(b => D.especie(b.especie).tux)));
+  assert.ok(viejo.equipos.filter(x => !x.extranjero).every(x => x.plantilla.every(b => D.especie(b.especie).tux)));
   assert.ok(viejo.equipos.every(x => M.once(x).length === 11));
 });
 
@@ -105,10 +106,11 @@ test('sucesos: historias, bajas y relato a lo largo de varias temporadas', () =>
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   const vistas = new Set();
   let lineas = 0, bajas = 0;
-  for (let i = 0; i < 54; i++) {
+  for (let i = 0; i < 72; i++) {
     e.listo = true;
     M.autoAlinear(e);
     const r = M.jugarJornada(m).find(x => x.relato);
+    if (!r) continue;
     lineas += r.relato.lineas.length;
     assert.strictEqual(r.relato.lineas.filter(l => l.tipo === 'GOL').length, r.goles[0] + r.goles[1]);
     for (let x; (x = H.actual(e)); ) { vistas.add(e.escenas[0].id); assert.ok(H.resolver(m, e, i % x.opciones.length)); }
@@ -167,4 +169,32 @@ test('evolución elegida por el usuario', () => {
   assert.strictEqual(x.a, 0);
   D.ajustes({});
   assert.deepStrictEqual([p.a, x.de, x.a, q.de], [0, 0, 0, 0]);
+});
+
+test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () => {
+  const C = require('../src/main/assets/copas.js'), H = require('../src/main/assets/historias.js');
+  const m = M.nuevoMundo(12);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const vistos = { copa: 0, champions: 0 }, campeones = new Set();
+  let ligas = 0;
+  while (m.temporada < 4) {
+    const copa = m.ronda && m.ronda.copa;
+    if (M.enTurno(m, e.id)) { assert.ok(M.rivalDe(m, e.id).rival !== null); e.listo = true; } else assert.strictEqual(M.rivalDe(m, e.id).rival, null);
+    const antes = m.jornada, puntos = m.resultados.length;
+    const r = M.jugarJornada(m);
+    assert.ok(r);
+    if (copa) {
+      vistos[copa]++;
+      assert.ok(r.every(x => x.pasa === x.local || x.pasa === x.visitante));
+      assert.strictEqual(m.jornada, antes);
+      assert.strictEqual(m.resultados.length, puntos);
+      m.copas.forEach(c => { if (c.campeon !== null) campeones.add(c.id + m.temporada); });
+    } else ligas++;
+    for (let x; (x = H.actual(e)); ) H.resolver(m, e, 0);
+    assert.strictEqual(M.clasificacion(m).length, 10);
+  }
+  assert.strictEqual(ligas, 54);
+  assert.deepStrictEqual(vistos, { copa: 9, champions: 9 });
+  assert.strictEqual(campeones.size, 6);
+  assert.strictEqual(m.premios.length, 3);
 });

@@ -1,6 +1,7 @@
 /* Reglas de FaunaGol. Sin nada de pantalla, para poder probarlas con Node. */
 (function (root) {
   'use strict';
+  const C = typeof module !== 'undefined' ? require('./copas.js') : root.Copas;
   const H = typeof module !== 'undefined' ? require('./historias.js') : root.Historias;
   const D = typeof module !== 'undefined' ? require('./dex.js') : root.Dex;
 
@@ -176,11 +177,18 @@
     return e;
   }
 
+  /* Clubes de fuera: solo juegan la Copa de Campeones. */
+  function crearExtranjeros(m) {
+    C.EXTRANJEROS.forEach(n => m.equipos.push(Object.assign(crearEquipo(m, n, entero(m, 60, 72)), { extranjero: true })));
+  }
+  const nacionales = m => m.equipos.filter(e => !e.extranjero);
+
   function nuevoMundo(semilla) {
-    const m = { version: 4, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 5, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], mercado: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.length);
+    crearExtranjeros(m);
     renovarMercado(m);
     return m;
   }
@@ -212,7 +220,7 @@
     if (!nombre) return { error: 'Ponle nombre al equipo.' };
     if (m.equipos.some(e => e.nombre.toLowerCase() === nombre.toLowerCase())) return { error: 'Ese nombre ya existe.' };
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
-    const e = m.equipos.find(x => !x.humano);
+    const e = m.equipos.find(x => !x.humano && !x.extranjero);
     if (!e) return { error: 'No quedan plazas en la liga.' };
     Object.assign(e, { nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
     prepararClub(m, e);
@@ -317,7 +325,7 @@
 
   /* Partidas de la primera versión (equipos de 7). */
   function migrar(m) {
-    if (!m || ![1, 2, 3, 4].includes(m.version)) return null;
+    if (!m || ![1, 2, 3, 4, 5].includes(m.version)) return null;
     if (m.version === 1) {
       m.equipos.forEach(e => {
         const base = Math.round(e.plantilla.reduce((s, b) => s + b.media, 0) / e.plantilla.length);
@@ -353,6 +361,10 @@
       m.equipos.forEach(e => { e.plantilla.forEach(cambiar); (e.cantera || []).forEach(cambiar); e.plantilla.forEach(b => anotarAlbum(e, b)); });
       m.mercado.forEach(cambiar);
       m.version = 4;
+    }
+    if (m.version === 4) {                                // llegan las copas
+      crearExtranjeros(m);
+      Object.assign(m, { copas: C.nuevas(), turnos: [], ronda: null, version: 5 });
     }
     return m;
   }
@@ -635,14 +647,14 @@
         if (f > c) { x.g++; x.pts += 3; } else if (f === c) { x.emp++; x.pts++; } else x.p++;
       });
     });
-    return t.sort((a, b) => b.pts - a.pts || (b.gf - b.gc) - (a.gf - a.gc) || b.gf - a.gf || a.id - b.id);
+    return t.filter(x => !m.equipos[x.id].extranjero).sort((a, b) => b.pts - a.pts || (b.gf - b.gc) - (a.gf - a.gc) || b.gf - a.gf || a.id - b.id);
   }
 
   const partidoJugado = (m, id) => (m.jugados || []).find(r => r.local === id || r.visitante === id);
 
   /* Guarda un partido jugado a mano. `goles` y `cronica` van por lado: 0 = el equipo `id`. */
   function registrarPartido(m, id, goles, cronica) {
-    if (partidoJugado(m, id)) return null;
+    if (partidoJugado(m, id) || !enTurno(m, id)) return null;
     const { rival, casa } = rivalDe(m, id);
     const local = casa ? id : rival, visitante = casa ? rival : id;
     const r = { local, visitante, jugado: true, goles: casa ? goles.slice() : [goles[1], goles[0]],
@@ -657,27 +669,35 @@
     return r;
   }
 
-  const todosListos = m => m.equipos.filter(e => e.humano).every(e => e.listo);
+  const cruces = m => m.ronda ? m.ronda.cruces : m.calendario[m.jornada];
+  const enTurno = (m, id) => cruces(m).some(p => p.includes(id));
+  const todosListos = m => m.equipos.filter(e => e.humano).every(e => e.listo || !enTurno(m, e.id));
   const rivalDe = (m, id) => {
-    const p = m.calendario[m.jornada].find(x => x.includes(id));
+    const p = cruces(m).find(x => x.includes(id));
+    if (!p) return { rival: null, casa: false };
     return { rival: p[0] === id ? p[1] : p[0], casa: p[0] === id };
   };
 
   function jugarJornada(m) {
     if (!todosListos(m)) return null;
-    resolverPujas(m);
+    const copa = m.ronda;
+    if (!copa) resolverPujas(m);
     m.equipos.filter(e => !e.humano).forEach(e => {
       autoAlinear(e);
       e.tactica = 'equilibrada';
     });
     const jugados = m.jugados || [];
-    const partidos = m.calendario[m.jornada].map(([a, b]) =>
+    const partidos = cruces(m).map(([a, b]) =>
       jugados.find(r => r.local === a && r.visitante === b) || simularPartido(m, m.equipos[a], m.equipos[b]));
     m.jugados = [];
     m.reloj = (m.reloj || 0) + 1;
     const dado = () => azar(m);
+    const campeonCopa = copa ? C.avanzar(m, partidos, dado) : null;
+    // Quien no juega este turno descansa.
+    const juegan = new Set([].concat(...cruces(m)));
+    m.equipos.forEach(e => { if (!juegan.has(e.id)) e.plantilla.forEach(b => { b.energia = Math.min(100, b.energia + 15); }); });
     partidos.forEach(r => {
-      m.resultados.push(r);
+      if (!copa) m.resultados.push(r);
       [r.local, r.visitante].forEach((id, i) => {
         const e = m.equipos[id], dif = r.goles[i] - r.goles[1 - i];
         const titulares = new Set(e.titulares);
@@ -699,7 +719,11 @@
         const [marca, , paga] = patrocinador(e);
         const camisetas = Math.round(e.estadio.tienda * (40 + e.aficion));
         const nomina = e.plantilla.reduce((s, b) => s + sueldo(b), 0);
-        const movimientos = [['Taquilla', taquilla], ['Premio del partido', prima], ['Patrocinador ' + marca, paga], ['Camisetas', camisetas], ['Sueldos', -nomina]];
+        const gana = copa && r.pasa === e.id, datos = copa && C.COPAS[copa.copa];
+        // En las copas no se pagan sueldos; se cobra por pasar de ronda.
+        const movimientos = copa
+          ? [['Taquilla', taquilla], ['Camisetas', camisetas], [copa.nombre + ': premio', gana ? (campeonCopa === e.id ? datos.titulo : datos.ronda) : 0]]
+          : [['Taquilla', taquilla], ['Premio del partido', prima], ['Patrocinador ' + marca, paga], ['Camisetas', camisetas], ['Sueldos', -nomina]];
         movimientos.filter(x => x[1]).forEach(([c, n]) => apunte(m, e, c, n));
         const total = movimientos.reduce((s, x) => s + x[1], 0);
         e.dinero = Math.max(0, e.dinero + total);
@@ -710,9 +734,16 @@
           e.medicinas[k] = (e.medicinas[k] || 0) + 1;
           regalo = MEDICINAS[k][0];
         }
-        e.resumen = { dif, marcador: `${r.goles[i]} - ${r.goles[1 - i]}`, rival: rival.nombre, movimientos: movimientos.filter(x => x[1]), total, regalo, aMano: !!r.aMano };
+        e.resumen = { dif, marcador: `${r.goles[i]} - ${r.goles[1 - i]}`, rival: rival.nombre, movimientos: movimientos.filter(x => x[1]), total, regalo, aMano: !!r.aMano,
+          copa: copa ? `${copa.nombre} · ${copa.fase}${r.penaltis ? ` (penaltis ${r.penaltis[i]}-${r.penaltis[1 - i]})` : ''}: ${gana ? (campeonCopa === e.id ? '¡CAMPEONES!' : 'pasáis de ronda') : 'eliminados'}` : '' };
+        if (gana && campeonCopa === e.id) {
+          e.copas = (e.copas || []).concat({ temporada: m.temporada, nombre: copa.nombre });
+          e.aficion = acotar(e.aficion + 15, 0, 100);
+          e.sobres += 2;
+          H.avisar(e, 'campeon', { rival: copa.nombre });
+        }
         redactar(m, e, rival, dif, r, i);
-        if ((m.jornada + 1) % 3 === 0) { e.sobres++; e.avisos.push('Has ganado un sobre.'); }
+        if (!copa && (m.jornada + 1) % 3 === 0) { e.sobres++; e.avisos.push('Has ganado un sobre.'); }
         e.evento = null;
         if (azar(m) < 0.35) {
           const a = elegir(m, e.plantilla);
@@ -726,10 +757,39 @@
       if (eq.some(x => x.humano)) r.relato = H.relato(m, r, eq, dado);
     });
     m.equipos.forEach(e => { e.listo = false; });
-    m.jornada++;
-    renovarMercado(m);
-    if (m.jornada >= m.calendario.length) finTemporada(m);
+    if (copa) {
+      if (campeonCopa !== null) m.noticias.unshift(`¡${m.equipos[campeonCopa].nombre} gana la ${copa.nombre}!`);
+    } else {
+      m.jornada++;
+      renovarMercado(m);
+      m.turnos = C.programar(m, clasificacion(m).map(f => f.id), dado);
+    }
+    m.ronda = m.turnos.shift() || null;
+    if (m.ronda) {                                        // avisos antes de una ronda grande
+      m.ronda.cruces.flat().forEach(id => {
+        const e = m.equipos[id];
+        if (e.humano && m.ronda.fase === 'Final') H.avisar(e, 'final', { rival: m.ronda.nombre });
+        else if (e.humano && m.ronda.copa === 'champions' && m.ronda.fase === 'Cuartos de final') H.avisar(e, 'debutCampeones');
+      });
+    } else if (m.jornada >= m.calendario.length) finTemporada(m);
     return partidos;
+  }
+
+  /* Premios individuales de la temporada. */
+  function gala(m) {
+    const todos = [];
+    nacionales(m).forEach(e => e.plantilla.forEach(b => todos.push({ b, e })));
+    const bota = todos.slice().sort((x, y) => y.b.goles - x.b.goles)[0];
+    const balon = todos.slice().sort((x, y) => y.b.goles * 2 + y.b.media - x.b.goles * 2 - x.b.media)[0];
+    [['Balón Dorado', balon], ['Bota de Oro', bota]].forEach(([premio, x]) => {
+      m.noticias.unshift(`${premio}: ${x.b.nombre} (${x.e.nombre}).`);
+      if (!x.e.humano) return;
+      x.e.dinero += 1000;
+      x.b.moral = 100;
+      apunte(m, x.e, premio, 1000);
+      carta(x.e, x.b.nombre, premio, `¡Me han dado el ${premio}! La gala ha sido increíble. El club se lleva 1000 €.`);
+    });
+    m.premios = [{ temporada: m.temporada, balon: balon.b.nombre, bota: bota.b.nombre, goles: bota.b.goles }].concat(m.premios || []);
   }
 
   /* Lo que se comenta después de cada partido. */
@@ -752,12 +812,14 @@
 
   function finTemporada(m) {
     const tabla = clasificacion(m);
+    gala(m);
+    m.ultimaTabla = tabla.map(f => f.id);
     const campeon = m.equipos[tabla[0].id];
     campeon.titulos++;
     m.historial.push({ temporada: m.temporada, campeon: campeon.nombre });
     tabla.forEach((fila, puesto) => {
       const e = m.equipos[fila.id];
-      const premio = (m.equipos.length - puesto) * 250;
+      const premio = (tabla.length - puesto) * 250;
       if (e.humano) {
         e.dinero += premio;
         e.avisos.push(`Fin de temporada: ${puesto + 1}º puesto, ${premio} € de premio. Campeón: ${campeon.nombre}.`);
@@ -773,6 +835,8 @@
       autoAlinear(e);
       e.cantera = [juvenil(m), juvenil(m), juvenil(m)];
     });
+    m.equipos.filter(e => e.extranjero).forEach(e => { e.plantilla.forEach(b => { b.energia = 100; b.goles = 0; }); });
+    m.copas = C.nuevas();
     m.temporada++;
     m.jornada = 0;
     m.resultados = [];
@@ -782,6 +846,6 @@
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
-    todosListos, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
+    todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
 })(this);

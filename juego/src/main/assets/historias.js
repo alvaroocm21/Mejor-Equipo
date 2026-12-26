@@ -9,6 +9,27 @@
   const ESCENAS = {
     debut: { de: 'cap', texto: () => 'Primera victoria, míster. El vestuario empieza a creérselo. Le traigo un regalo: un prisma. Quien lo use cambia de tipo, y solo hay uno.',
       opciones: [op('¡A por más!', 'Lo tiene guardado: úselo desde la ficha de un jugador.', { prisma: TIPOS_PRISMA })] },
+    debutCampeones: { de: 'cap', texto: () => '¡Estamos en la Copa de Campeones, míster! Los mejores de Europa. ¿Qué le decimos al vestuario?',
+      opciones: [op('A disfrutar', 'Salimos sin miedo.', { moralTodos: 6 }), op('A ganarla', 'La afición ya sueña.', { moralTodos: 3, aficion: 6 })] },
+    final: { de: 'cap', texto: c => `Mañana es la final de la ${c.rival}. Los chicos están nerviosos.`,
+      opciones: [op('Charla motivadora', '¡Han salido gritando del vestuario!', { moralTodos: 10 }), op('Día libre', 'Llegan frescos.', { energiaTodos: 20 }), op('Cena de equipo (300 €)', 'Nunca los vi tan unidos.', { dinero: -300, moralTodos: 8, energiaTodos: 8 })] },
+    campeon: { de: 'cap', texto: c => `¡CAMPEONES de la ${c.rival}! ¿Cómo lo celebramos?`,
+      opciones: [op('Autobús por la ciudad', 'La ciudad entera en la calle.', { aficion: 12 }), op('Fiesta privada', 'El vestuario no olvidará esta noche.', { moralTodos: 15 }), op('Mañana hay que entrenar', 'Murmullos… pero obedecen.', { moralTodos: -5, energiaTodos: 15 })] },
+    prensa: { de: 'Periodista', texto: () => '¿Cree que este equipo puede ganarlo todo, míster?',
+      opciones: [op('Sin duda', 'Titular en todas partes.', { aficion: 6, moralTodos: 3 }), op('Partido a partido', 'Prudente. El vestuario lo agradece.', { moralTodos: 4 }), op('No contesto', 'La prensa se enfada.', { aficion: -4 })] },
+    seleccion: { de: 'a', texto: () => '¡Míster, me ha llamado la selección! ¿Puedo ir?',
+      opciones: [op('Ve y disfruta', 'Vuelve mejor, pero se pierde un partido.', { baja: 1, mejora: 1, moral: 15 }), op('Te necesitamos aquí', 'Se queda, algo dolido.', { moral: -18 })] },
+    lluvia: { de: 'Encargado del césped', texto: () => 'La tormenta ha destrozado el campo. ¿Lo arreglamos ya?',
+      opciones: [op('Arreglarlo (400 €)', 'Como una alfombra.', { dinero: -400, aficion: 4 }), op('Que espere', 'La grada protesta por el barrizal.', { aficion: -6, energiaTodos: -6 })] },
+    viral: { de: 'a', texto: () => 'Míster… me he hecho viral bailando en el vestuario.',
+      opciones: [op('¡Que lo vea todo el mundo!', 'Se disparan las camisetas.', { dinero: 250, aficion: 5 }), op('Menos vídeos', 'Borra la aplicación.', { moral: -8, energia: 10 })] },
+    benefico: { de: 'Ayuntamiento', texto: () => '¿Jugarían un partido benéfico esta semana?',
+      opciones: [op('Por supuesto', 'El estadio se llena de aplausos.', { aficion: 10, energiaTodos: -12 }), op('Donamos 200 €', 'Muy agradecidos.', { dinero: -200, aficion: 4 }), op('Imposible', 'Otra vez será.')] },
+    gripe: { de: 'Servicio médico', texto: c => `${c.a} tiene fiebre. ¿Qué hacemos?`,
+      opciones: [op('Reposo', 'Se pierde un partido y vuelve como nuevo.', { baja: 1, energia: 30 }), op('Que juegue', 'Aguanta, pero está fundido.', { energia: -40, moral: -5 })] },
+    fichaje: { de: 'Ojeador', texto: () => 'Es el último día de mercado y tengo un soplo. Cuesta 600 € averiguarlo.',
+      opciones: [op('Adelante (600 €)', 'Me ha conseguido dos sobres de cartas.', { dinero: -600, sobres: 2 }), op('No, gracias', 'Usted manda.')] },
+
     clausulas: { de: 'cap', texto: () => 'Ya llevamos 5 jornadas. Recuerde que en Liga puede pagar la cláusula de un jugador rival, aunque su club no quiera venderlo.',
       opciones: [op('Entendido', 'Cuando quiera, míster.')] },
 
@@ -75,13 +96,14 @@
     if (fx.sobres) e.sobres += fx.sobres;
     if (fx.prisma) e.prismas = (e.prismas || 0) + fx.prisma;
     if (fx.moralTodos) e.plantilla.forEach(b => { b.moral = acotar(b.moral + fx.moralTodos); });
+    if (fx.energiaTodos) e.plantilla.forEach(b => { b.energia = acotar(b.energia + fx.energiaTodos); });
     if (a) {
       if (fx.moral) a.moral = acotar(a.moral + fx.moral);
       if (fx.energia) a.energia = acotar(a.energia + fx.energia);
       if (fx.mejora) a.media = Math.min(99, a.media + fx.mejora);
-      if (fx.baja) a.baja = { motivo: 'castigo', n: fx.baja };
+      if (fx.baja && !a.baja && disponibles(e) > 11) a.baja = { motivo: 'castigo', n: fx.baja };
       if (fx.pareja) (e.parejas = e.parejas || []).push(x.ids.slice(0, 2));
-      if ((fx.marcha || fx.vender) && e.plantilla.length > 11) {
+      if ((fx.marcha || fx.vender) && (disponibles(e) > 11 || a.baja && e.plantilla.length > 11)) {
         if (fx.vender) e.dinero += x.cantidad;
         e.plantilla.splice(e.plantilla.indexOf(a), 1);
         e.titulares = e.titulares.map(id => id === a.id ? null : id);
@@ -104,18 +126,23 @@
     if (e.partidos === 9) poner('nota', [elige(e.plantilla.filter(b => b.id !== capitan(e).id)).id]);
     const banquillo = e.plantilla.filter(b => !e.titulares.includes(b.id));
     const triste = banquillo.filter(b => b.moral < 35);
-    if (e.escenas.length === 0 && azar() < 0.45) {
+    if (e.escenas.length === 0 && azar() < 0.65) {
       if (triste.length && e.plantilla.length > 11) poner('adios', [elige(triste).id]);
       else if (azar() < 0.4 && e.plantilla.length > 12) {
         const b = elige(e.plantilla), rival = elige(m.equipos.filter(x => !x.humano));
         if (rival) poner('oferta', [b.id], { rival: rival.nombre, cantidad: Math.round(Math.pow(b.media / 10, 3) * (8 + azar() * 6)) });
-      } else if (azar() < 0.6) poner('anuncio', [elige(e.plantilla).id]);
-      else poner('peque');
+      } else {
+        const suelta = elige(['anuncio', 'peque', 'prensa', 'seleccion', 'lluvia', 'viral', 'benefico', 'gripe', 'fichaje']);
+        poner(suelta, ['anuncio', 'seleccion', 'viral', 'gripe'].includes(suelta) ? [elige(e.plantilla).id] : []);
+      }
     }
     // Las bajas anteriores descuentan una jornada y puede aparecer una nueva.
     e.plantilla.forEach(b => { if (b.baja && !b.baja.nueva && --b.baja.n <= 0) delete b.baja; });
     e.plantilla.forEach(b => { if (b.baja) delete b.baja.nueva; });
   }
+
+  /* Encola una escena fuera del guion normal. */
+  const avisar = (e, id, extra) => { (e.escenas = e.escenas || []).push(Object.assign({ id, ids: [] }, extra)); e.agenda = e.agenda || []; };
 
   const disponibles = e => e.plantilla.filter(b => !b.baja).length;
 
@@ -150,6 +177,6 @@
     return { lineas, stats: Object.assign({ posesion: [posesion, 100 - posesion] }, st) };
   }
 
-  const api = { ESCENAS, actual, resolver, trasPartido, relato };
+  const api = { ESCENAS, avisar, actual, resolver, trasPartido, relato };
   if (typeof module !== 'undefined') module.exports = api; else root.Historias = api;
 })(this);

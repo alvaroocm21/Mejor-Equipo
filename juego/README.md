@@ -19,6 +19,10 @@ APK listo para instalar: `dist/FaunaGol.apk` (Android 7.0+).
 
 Previa y resumen de cada jornada, minuto a minuto con estadísticas, lesiones y sanciones, e historias del vestuario con decisiones (`historias.js`).
 
+## Copas
+
+Copa de la Liga y Copa de Campeones (con clubes extranjeros) entre jornadas, con penaltis, vitrina y gala de premios (`copas.js`).
+
 ## Editor
 
 Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.
