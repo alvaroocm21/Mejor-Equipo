@@ -967,6 +967,12 @@
     m.reloj = (m.reloj || 0) + 1;
     const dado = () => azar(m);
     const campeonCopa = copa ? C.avanzar(m, partidos, dado) : null;
+    if (copa) {
+      const c = m.copas.find(x => x.id === copa.copa);
+      c.goleadores = c.goleadores || {};
+      partidos.forEach(r => r.cronica.forEach(g => { c.goleadores[g.id] = (c.goleadores[g.id] || 0) + 1; }));
+      if (c.campeon !== null) c.once = onceDeCopa(m, c);
+    }
     // Quien no juega este turno descansa.
     const juegan = new Set([].concat(...cruces(m)));
     m.equipos.forEach(e => { if (!juegan.has(e.id)) e.plantilla.forEach(b => { b.energia = Math.min(100, b.energia + 15); }); });
@@ -1060,6 +1066,25 @@
   }
 
   /* Premios individuales de la temporada. */
+  /* Once ideal en 4-3-3: en cada puesto, los de mejor nota; si faltan, los mejores que queden. */
+  function onceIdeal(candidatos) {
+    const orden = candidatos.slice().sort((x, y) => y.puntos - x.puntos || y.goles - x.goles), usados = new Set();
+    const coger = puesto => { const x = orden.find(c => !usados.has(c.b.id) && (!puesto || c.b.puesto === puesto)); if (x) usados.add(x.b.id); return x; };
+    const sitios = FORMACIONES['4-3-3'], elegidos = sitios.map(h => coger(h.puesto));
+    return sitios.map((h, i) => [h, elegidos[i] || coger()]).filter(([, x]) => x).map(([h, x]) => ({
+      id: x.b.id, nombre: x.b.nombre, equipo: x.e.id, especie: x.b.especie, variocolor: x.b.variocolor, media: x.b.media, goles: x.goles, puesto: h.et, x: h.x, y: h.y }));
+  }
+
+  /* El de una copa: goles en el torneo, media y lo lejos que llegó su equipo. */
+  function onceDeCopa(m, c) {
+    const ids = [...new Set([].concat(...c.partidos.map(p => [p.local, p.visitante])))];
+    const rondas = id => c.partidos.filter(p => p.local === id || p.visitante === id).length + (c.campeon === id ? 1 : 0);
+    return onceIdeal([].concat(...ids.map(id => {
+      const eq = m.equipos[id];
+      return once(eq).map(({ b }) => { const goles = (c.goleadores || {})[b.id] || 0; return { b, e: eq, goles, puntos: goles * 4 + b.media + rondas(id) * 4 }; });
+    })));
+  }
+
   function gala(m) {
     const todos = [];
     nacionales(m).forEach(e => e.plantilla.forEach(b => todos.push({ b, e })));
@@ -1069,6 +1094,7 @@
     const puntos = x => Math.round(x.b.goles * 2 + x.b.media + Math.max(0, 10 - puestos.indexOf(x.e.id)));
     const nominados = todos.slice().sort((x, y) => puntos(y) - puntos(x) || y.b.goles - x.b.goles).slice(0, 5);
     const balon = nominados[0];
+    const ideal = onceIdeal(todos.map(x => ({ b: x.b, e: x.e, goles: x.b.goles, puntos: puntos(x) })));
     [['Balón de Oro', balon], ['Bota de Oro', bota]].forEach(([premio, x]) => {
       m.noticias.unshift(`${premio}: ${x.b.nombre} (${x.e.nombre}).`);
       if (!x.e.humano) return;
@@ -1077,7 +1103,7 @@
       apunte(m, x.e, premio, 1000);
       carta(x.e, x.b.nombre, premio, `¡Me han dado el ${premio}! La gala ha sido increíble. El club se lleva 1000 €.`);
     });
-    m.premios = [{ temporada: m.temporada, balon: balon.b.nombre,
+    m.premios = [{ temporada: m.temporada, once: ideal, balon: balon.b.nombre,
       nominados: nominados.map(x => ({ nombre: x.b.nombre, equipo: x.e.id, especie: x.b.especie, variocolor: x.b.variocolor, media: x.b.media, goles: x.b.goles, puntos: puntos(x) })), bota: bota.b.nombre, goles: bota.b.goles }].concat(m.premios || []);
   }
 

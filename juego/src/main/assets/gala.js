@@ -42,6 +42,10 @@
 
   const participa = (m, c, id) => c.partidos.some(p => p.local === id || p.visitante === id) || !!(m.ronda && m.ronda.copa === c.id && m.ronda.cruces.some(p => p.includes(id)));
 
+  /* Los once mejores colocados en el campo. */
+  const campo = (m, once, yo) => `<div class="once-ideal">${once.map(x => `<span class="${x.equipo === yo ? 'mia' : ''}" style="left:${x.x}%;top:${x.y}%">` +
+    `${dibujo(x, 40)}<b>${esc(x.nombre)}</b><small>${x.puesto} · ${x.media}${x.goles ? ' · ' + x.goles + ' g' : ''}</small>${escudo(m.equipos[x.equipo], 13)}</span>`).join('')}</div>`;
+
   /* Gala del Balón de Oro: primero los nominados (por orden alfabético) y luego el ganador. */
   function balonDeOro(m, e) {
     const p = (m.premios || [])[0];
@@ -56,7 +60,10 @@
       return { clave: `${p.temporada}-nominados`, html: rotulo + '<h1>Los nominados</h1>' +
         p.nominados.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(x => ficha(x)).join('') };
     }
-    if (e.carteles.includes(`${p.temporada}-balon`)) return null;
+    if (e.carteles.includes(`${p.temporada}-balon`)) {
+      if (!p.once || e.carteles.includes(`${p.temporada}-once`)) return null;
+      return { clave: `${p.temporada}-once`, html: `<span class="rotulo">Temporada ${p.temporada}</span><h1>Once ideal</h1>` + campo(m, p.once, e.id) };
+    }
     const gana = p.nominados[0], mio = gana.equipo === e.id;
     return { clave: `${p.temporada}-balon`, html: rotulo + `<h1>${esc(gana.nombre)}</h1><div class="trofeo balon">${dibujo(gana, 110)}</div>` +
       `<p>${mio ? '¡El Balón de Oro es de tu equipo! El club se lleva 1000 €.' : 'Gana el Balón de Oro con ' + esc(m.equipos[gana.equipo].nombre) + '.'}</p>` +
@@ -76,7 +83,8 @@
       return { clave, html: `<span class="rotulo">${C.COPAS[c.id].nombre}</span><h1>${mio ? '¡CAMPEONES!' : 'Tenemos campeón'}</h1>` +
         `<div class="trofeo">${A.icono('liga', 96)}</div><div class="lluvia">${Array.from({ length: mio ? 40 : 12 }, (_, i) =>
           `<i style="left:${(i * 37) % 100}%;background:${COLORES[i % 8]};animation-delay:${(i % 13) / 5}s"></i>`).join('')}</div>` +
-        `<div class="solo">${tarjeta(M, g, mio, 3)}</div>` + cuadro(m, c, e.id) };
+        `<div class="solo">${tarjeta(M, g, mio, 3)}</div>` + cuadro(m, c, e.id) +
+        (c.once ? '<h2>Once ideal del torneo</h2>' + campo(m, c.once, e.id) : '') };
     }
     const r = m.ronda;
     if (!r) return null;
@@ -93,5 +101,5 @@
     return { clave, html: `<span class="rotulo">${C.COPAS[r.copa].nombre}</span><h1>${r.fase}</h1>${cuerpo}` };
   }
 
-  root.Gala = { pendiente, cuadro, escudo };
+  root.Gala = { pendiente, cuadro, escudo, campo };
 })(this);

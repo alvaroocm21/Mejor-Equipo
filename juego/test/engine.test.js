@@ -342,3 +342,14 @@ test('Balón de Oro al acabar la temporada, con cinco nominados', () => {
   assert.strictEqual(p.nominados[0].nombre, p.balon);
   assert.ok(p.nominados.every((x, i) => !i || x.puntos <= p.nominados[i - 1].puntos));
 });
+
+test('once ideal de cada copa y de la temporada', () => {
+  const m = M.nuevoMundo(91);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  let copa = null;
+  for (let i = 0; i < 80 && m.temporada === 1; i++) { e.listo = true; M.jugarJornada(m); copa = copa || m.copas.find(c => c.once); }
+  for (const once of [copa.once, m.premios[0].once]) {
+    assert.strictEqual(once.length, 11);
+    assert.strictEqual(new Set(once.map(x => x.id)).size, 11);
+  }
+});
