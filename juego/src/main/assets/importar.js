@@ -37,7 +37,11 @@
       cabecera.forEach((c, j) => { if (c && f[j]) x[c] = f[j]; });
       if (!x.nombre) return mal('falta el nombre.');
       x.nombre = x.nombre.slice(0, 16);
-      if (x.tipo) { const t = porNombre.get(llano(x.tipo.split('/')[0])); if (!t) return mal(`el tipo «${x.tipo}» no existe.`); x.tipo = t; }
+      if (x.tipo) {
+        const t = x.tipo.split('/').map(n => porNombre.get(llano(n)));
+        if (t.some(k => !k) || t.length > 2) return mal(`el tipo «${x.tipo}» no existe.`);
+        x.tipo = t[0]; x.tipo2 = t[1] && t[1] !== t[0] ? t[1] : '';
+      }
       if (x.puesto) { const p = PUESTOS[llano(x.puesto)]; if (!p) return mal(`la posición «${x.puesto}» no existe (POR, DEF, MED o DEL).`); x.puesto = p; }
       if (x.min || x.max) {
         const min = Math.round(Number(x.min || x.max)), max = Math.round(Number(x.max || x.min));
@@ -61,7 +65,7 @@
     const avisos = [], tocadas = new Set(), usadas = new Set();
     let nuevas = 0;
     const propia = n => propias.find(p => !p.oculta && llano(p.nombre) === llano(n));
-    const id = n => { const p = propia(n) || especies.find(e => !e.propia && llano(e.nombre) === llano(n)); return p ? p.id : 0; };
+    const id = n => { const p = propia(n) || especies.find(e => !e.propia && !e.oculta && llano(e.nombre) === llano(n)); return p ? p.id : 0; };
     const dibujo = (x, nombre) => {
       if (/^http/i.test(x.imagen || '')) {
         if (/^https:\/\/[^"'<>\s\\]+$/i.test(x.imagen)) return x.imagen;
@@ -78,20 +82,20 @@
       if (!p && !deSerie) {
         if (!x.tipo) { avisos.push(`${x.nombre}: es nueva y le falta el tipo.`); return; }
         const min = x.min || 65, max = x.max || 75;
-        p = { id: propias.reduce((n, q) => Math.max(n, q.id), 10000) + 1, nombre: x.nombre, tipo: x.tipo, puesto: x.puesto || PUESTO[Math.floor(Math.random() * 4)], base: Math.round((min + max) / 2), a: 0, img: '' };
+        p = { id: propias.reduce((n, q) => Math.max(n, q.id), 10000) + 1, nombre: x.nombre, tipo: x.tipo, tipo2: x.tipo2, puesto: x.puesto || PUESTO[Math.floor(Math.random() * 4)], base: Math.round((min + max) / 2), a: 0, img: '' };
         propias.push(p);
         x = Object.assign({ min, max }, x);
         nuevas++;
       }
       const n = p ? p.id : deSerie, a = Object.assign({}, ajustes[n]);
       if (p) {
-        if (x.tipo) { p.tipo = x.tipo; a.tipo = null; }
+        if (x.tipo) { p.tipo = x.tipo; p.tipo2 = x.tipo2; a.tipo = null; a.tipo2 = null; }
         if (x.puesto) p.puesto = x.puesto;
         if (x.min) p.base = Math.round((x.min + x.max) / 2);
         const img = dibujo(x, x.nombre);
         if (img) { p.img = img; delete a.img; }
       } else {
-        if (x.tipo) a.tipo = x.tipo;
+        if (x.tipo) { a.tipo = x.tipo; a.tipo2 = x.tipo2 || null; }
         const img = dibujo(x, x.nombre);
         if (img) a.img = img;
       }
@@ -100,13 +104,8 @@
       if (Object.keys(a).length) ajustes[n] = a;
       tocadas.add(n);
     });
-    // Las evoluciones, al final: pueden apuntar a una criatura de más abajo.
-    filas.filter(x => x.a).forEach(x => {
-      const n = id(x.nombre), destino = x.a.split(/[,\/|]/).map(id).find(d => d) || 0;
-      if (!n) return;
-      if (!destino || destino === n) { avisos.push(`${x.nombre}: no encuentro a «${x.a}» para evolucionar.`); return; }
-      ajustes[n] = Object.assign({}, ajustes[n], { a: destino });
-    });
+    // Las evoluciones se definirán más adelante: se quitan las que se pusieran desde un archivo anterior.
+    filas.filter(x => x.a).forEach(x => { const n = id(x.nombre); if (ajustes[n]) delete ajustes[n].a; });
     // Imágenes sueltas cuyo nombre coincide con una criatura tuya.
     Object.keys(imagenes).filter(k => !usadas.has(k)).forEach(k => {
       const p = propias.find(q => !q.oculta && llano(q.nombre) === k);

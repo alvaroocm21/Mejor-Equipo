@@ -183,7 +183,7 @@
     const meta = M.metaLikes(e);
     h += `<div class="panel"><h2>♥ Meta de me gusta</h2><div class="suave">${Math.min(meta.lleva, meta.total)} / ${meta.total} · premio: ${meta.premio}. Se consiguen jugando partidos.</div><div class="progreso"><u style="width:${Math.min(100, meta.lleva * 100 / meta.total)}%"></u></div>` +
       (meta.lleva >= meta.total ? boton('🎁 Recoger premio', 'meta', '', 'amarillo ancho') : '') + '</div>';
-    h += `<div class="panel"><h2>El club</h2><div>${posicion}º en la liga · ${M.fase(e)} · afición ${e.aficion}/100<br>Álbum ${e.album.length}/${D.especies.length}</div></div>`;
+    h += `<div class="panel"><h2>El club</h2><div>${posicion}º en la liga · ${M.fase(e)} · afición ${e.aficion}/100<br>Álbum ${e.album.length}/${visibles()}</div></div>`;
     h += `<div class="panel" style="text-align:center"><h2>Escudo</h2>${escudo(e, 96)}<label>Elegir una imagen</label><input id="escudo" type="file" accept="image/*">` +
       (e.escudo ? boton('Quitar imagen', 'quitarEscudo', '', 'ancho') : '') + '</div>';
     h += boton(confirmando === 'borrar' ? 'Toca otra vez para borrar esta cuenta' : 'Borrar cuenta', 'borrar', '', 'rojo ancho');
@@ -196,7 +196,12 @@
   const comoBicho = esp => ({ especie: esp.id });
   const pestanas = lista => `<div class="pestanas">${lista.map(([k, t]) => boton(t, 'sub', k, (sub || lista[0][0]) === k ? 'amarillo' : '')).join('')}</div>`;
   const lista = l => l.map(k => M.TIPOS[k].nombre).join(', ') || 'ninguno';
-  const ventajas = tipo => `<div class="suave">Fuerte contra: <b>${lista(M.TIPOS[tipo].gana)}</b><br>Débil contra: <b>${lista(Object.keys(M.TIPOS).filter(k => M.TIPOS[k].gana.includes(tipo)))}</b></div>`;
+  const nombreTipo = b => M.tiposDe(b).map(t => M.TIPOS[t].nombre).join(' / ');
+  const ventajas = (tipo, tipo2) => {
+    const mios = M.tiposDe({ tipo, tipo2 }), todos = Object.keys(M.TIPOS);
+    const dano = k => mios.reduce((n, t) => n * (M.TIPOS[k].gana.includes(t) ? 2 : M.TIPOS[k].nulo.includes(t) ? 0 : M.TIPOS[k].poco.includes(t) ? 0.5 : 1), 1);
+    return `<div class="suave">Fuerte contra: <b>${lista(todos.filter(k => mios.some(t => M.TIPOS[t].gana.includes(k))))}</b><br>Débil contra: <b>${lista(todos.filter(k => dano(k) > 1))}</b></div>`;
+  };
   const forma = b => {
     const f = b.forma || 0;
     return f ? `${f >= 3 ? 'en racha' : f > 0 ? 'buena' : f <= -3 ? 'muy baja' : 'floja'} (${f > 0 ? '+' : ''}${f} de media)` : 'normal';
@@ -267,7 +272,7 @@
       const n = cuantos(b.puesto) < falta[b.puesto], [atq, def, vel] = M.atributos(b);
       const puja = mundo.pujas.find(p => p.equipo === e.id && p.id === b.id);
       return `<div class="panel oferta ${n ? 'necesita' : ''}">${n ? '<span class="cinta">Lo necesitas</span>' : ''}${carta(b)}<div><h2>${esc(b.nombre)}</h2>` +
-        `<div class="suave">${M.TIPOS[b.tipo].nombre} · ${M.PUESTOS[b.puesto]} · ${b.edad} años<br>ATQ ${atq} · DEF ${def} · VEL ${vel} · sueldo ${M.sueldo(b)}</div>` +
+        `<div class="suave">${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} · ${b.edad} años<br>ATQ ${atq} · DEF ${def} · VEL ${vel} · sueldo ${M.sueldo(b)}</div>` +
         (t === 'fichar' ? boton(`Fichar · ${eur(M.valor(b))}`, 'fichar', b.id, 'amarillo ancho', e.dinero < M.valor(b))
           : `<input id="puja${b.id}" type="number" inputmode="numeric" value="${puja ? puja.cantidad : M.valor(b)}">` +
             boton(puja ? `Cambiar puja (${eur(puja.cantidad)})` : 'Pujar', 'pujar', b.id, 'amarillo ancho')) + '</div></div>';
@@ -351,14 +356,14 @@
 
   function vistaAlbum(e) {
     const tipo = sub || 'fuego', vistos = new Set(e.album);
-    return titulo('album', 'Álbum') + `<div class="panel"><b class="pf">${e.album.length} / ${D.especies.length}</b> criaturas conseguidas<div class="progreso"><u style="width:${e.album.length / D.especies.length * 100}%"></u></div></div>` +
+    return titulo('album', 'Álbum') + `<div class="panel"><b class="pf">${e.album.length} / ${visibles()}</b> criaturas conseguidas<div class="progreso"><u style="width:${e.album.length / visibles() * 100}%"></u></div></div>` +
       pestanas(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre])) +
       `<div class="panel">${ventajas(tipo)}</div>` +
-      `<div class="panel album">${D.especies.filter(x => x.tipo === tipo).sort((a, b) => !!b.tux - !!a.tux).map(x => boton(foto(comoBicho(x), 56, !vistos.has(x.id)) + `<small>${x.id}. ${vistos.has(x.id) ? x.nombre : '???'}</small>`, 'especie', x.id, 'sinmarco')).join('')}</div>`;
+      `<div class="panel album">${D.especies.filter(x => !x.oculta && (x.tipo === tipo || x.tipo2 === tipo)).sort((a, b) => !!b.tux - !!a.tux).map(x => boton(foto(comoBicho(x), 56, !vistos.has(x.id)) + `<small>${x.propia ? '' : x.id + '. '}${vistos.has(x.id) ? x.nombre : '???'}</small>`, 'especie', x.id, 'sinmarco')).join('')}</div>`;
   }
 
   /* ---- editor de criaturas ---- */
-  const nueva = () => ({ id: 0, nombre: '', tipo: 'fuego', puesto: 'DEL', base: 70, min: 65, max: 75, a: 0, img: '' });
+  const nueva = () => ({ id: 0, nombre: '', tipo: 'fuego', tipo2: '', puesto: 'DEL', base: 70, min: 65, max: 75, a: 0, img: '' });
   const rango = p => { const a = ajustes[p.id]; return a && a.min ? (a.min === a.max ? String(a.min) : `${a.min}-${a.max}`) : String(p.base); };
   const opciones = (lista, actual) => lista.map(([k, t]) => `<option value="${k}" ${String(k) === String(actual) ? 'selected' : ''}>${t}</option>`).join('');
   function vistaEditor() {
@@ -368,10 +373,11 @@
     const vuelve = id => { for (let y = propias.find(p => p.id === id); y; y = propias.find(p => p.id === y.a)) if (y.id === x.id) return true; return false; };
     const destinos = propias.filter(p => !p.oculta && p.id !== x.id && !(x.id && vuelve(p.id)) && !propias.some(q => q.a === p.id && q.id !== x.id));
     const mias = propias.filter(p => !p.oculta), halladas = mias.filter(p => p.nombre.toLowerCase().includes(busca.toLowerCase()));
-    return titulo('album', 'Editor') + mascota('Crea tus propias criaturas y fija la valoración y el precio de cualquiera.') + panelImportar() + panelAjuste() +
+    return titulo('album', 'Editor') + mascota('Crea tus propias criaturas y fija la valoración y el precio de cualquiera.') + panelImportar() + panelSolo() + panelAjuste() +
       `<div class="panel"><h2>${x.id ? 'Cambiar criatura' : 'Nueva criatura'}</h2>` +
       `<label>Nombre</label><input data-e="nombre" maxlength="16" value="${esc(x.nombre)}" placeholder="Nombre">` +
       `<label>Tipo</label><select data-e="tipo">${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), x.tipo)}</select>` +
+      `<label>Segundo tipo</label><select data-e="tipo2">${opciones([['', 'Ninguno'], ...Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre])], x.tipo2 || '')}</select>` +
       
       `<div class="fila"><div class="crece"><label>Rango: mínima (30-99)</label><input data-e="min" type="number" inputmode="numeric" value="${x.min}"></div>` +
       `<div class="crece"><label>Máxima (30-99)</label><input data-e="max" type="number" inputmode="numeric" value="${x.max}"></div></div>` +
@@ -382,10 +388,29 @@
       boton('Guardar', 'guardarCriatura', '', 'verde ancho') + (x.id ? boton('Cancelar', 'nuevaCriatura', '', 'ancho') : '') + '</div>' +
       `<div class="panel"><h2>Mis criaturas${mias.length ? ` (${mias.length})` : ''}</h2>` +
       (mias.length > 40 || busca ? `<input id="busca" placeholder="Buscar por nombre" value="${esc(busca)}">` : '') + `${halladas.slice(0, 40).map(p =>
-        `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${M.TIPOS[D.especie(p.id).tipo].nombre} · ${rango(p)}</div></div>` +
+        `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${nombreTipo(D.especie(p.id))} · ${rango(p)}</div></div>` +
         (yo === null ? '' : boton('Fichar', 'ficharPropia', p.id, 'amarillo')) + boton('✎', 'editarCriatura', p.id) +
         boton(confirmando === 'retirar' + p.id ? '¿Seguro?' : '✕', 'retirar', p.id, 'rojo') + '</div>').join('') || `<div class="suave">${busca ? 'Ninguna se llama así.' : 'Todavía no has creado ninguna.'}</div>`}` +
       (halladas.length > 40 ? `<div class="suave">Se ven 40 de ${halladas.length}: usa el buscador.</div>` : '') + '</div>';
+  }
+
+  const MINIMO = 30;                    // con menos no da para montar una liga
+  const visibles = () => D.especies.filter(x => !x.oculta).length;
+  const cuantasMias = () => propias.filter(p => !p.oculta).length;
+  function usarSolo(si) {
+    ajustes.solo = { on: si ? 1 : 0 };
+    localStorage.setItem(AJUSTES, JSON.stringify(ajustes));
+    D.ajustes(ajustes);
+    if (si) M.soloPropias(mundo);
+    guardar();
+  }
+  /* La primera vez que hay suficientes criaturas propias, las del juego se quitan solas. */
+  const revisarSolo = () => { if (!ajustes.solo && cuantasMias() >= MINIMO) { usarSolo(true); return true; } return false; };
+
+  function panelSolo() {
+    const on = ajustes.solo && ajustes.solo.on;
+    return `<div class="panel"><h2>Criaturas del juego</h2><div class="suave">${on ? 'Quitadas: solo salen las tuyas.' : `Salen junto a las tuyas. Para quitarlas necesitas al menos ${MINIMO} criaturas propias (tienes ${cuantasMias()}).`}</div>` +
+      boton(on ? 'Volver a ponerlas' : 'Quitarlas y usar solo las mías', 'solo', on ? 0 : 1, 'ancho', !on && cuantasMias() < MINIMO) + '</div>';
   }
 
   function panelImportar() {
@@ -468,13 +493,14 @@
     r.tocadas.forEach(id => M.aplicarAjuste(mundo, id, tipos.get(id)));
     mundo.equipos.forEach(q => q.plantilla.concat(q.cantera || []).concat(mundo.mercado).forEach(b => {
       const p = r.tocadas.includes(b.especie) && propias.find(x => x.id === b.especie);
-      if (p) Object.assign(b, { tipo: p.tipo, nombre: b.apodo || p.nombre });
+      if (p) Object.assign(b, { tipo: p.tipo, tipo2: p.tipo2 || '', nombre: b.apodo || p.nombre });
     }));
     guardar();
     for (const url of [...new Set(filas.map(x => x.imagen).filter(x => /^https:/i.test(x || '')))].slice(0, 3)) {
       if (!await carga(url)) r.avisos.push(`No se abre el enlace ${url}`);
     }
-    informe = [`${r.tocadas.length} criatura(s) cargadas, ${r.nuevas} nuevas.`].concat(mal, r.avisos).slice(0, 30);
+    const quitadas = revisarSolo();
+    informe = [`${r.tocadas.length} criatura(s) cargadas, ${r.nuevas} nuevas.`].concat(quitadas ? ['Las criaturas del juego se han quitado: ahora solo salen las tuyas.'] : []).concat(mal, r.avisos).slice(0, 30);
     borrador = null;
     pintar();
   }
@@ -485,8 +511,9 @@
     ajustando = x.id;
     return `<div class="panel" id="ajuste"><h2>Tipo, rango y precio</h2>` +
       `<select id="especie">${lista.map(y => `<option value="${y.id}" ${y.id === x.id ? 'selected' : ''}>${esc(y.nombre)}${ajustes[y.id] ? ' ✔' : ''}</option>`).join('')}</select>` +
-      `<div class="fila">${foto({ especie: x.id }, 56)}<div class="suave">${M.TIPOS[x.tipo].nombre} · media habitual ${x.base}</div></div>` +
+      `<div class="fila">${foto({ especie: x.id }, 56)}<div class="suave">${nombreTipo(x)} · media habitual ${x.base}</div></div>` +
       `<label>Tipo</label><select id="ajTipo"><option value="">Como venga de serie (${M.TIPOS[x.tipoSerie || x.tipo].nombre})</option>${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), a.tipo)}</select>` +
+      `<label>Segundo tipo (si cambias el primero)</label><select id="ajTipo2">${opciones([['', 'Ninguno'], ...Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre])], a.tipo2 || '')}</select>` +
       `<div class="fila"><div class="crece"><label>Mínima (30-99)</label><input id="ajMin" type="number" inputmode="numeric" value="${a.min || ''}" placeholder="auto"></div>` +
       `<div class="crece"><label>Máxima (30-99)</label><input id="ajMax" type="number" inputmode="numeric" value="${a.max || ''}" placeholder="auto"></div></div>` +
       `<label>Precio en € (vacío = según su media)</label><input id="ajPrecio" type="number" inputmode="numeric" value="${a.precio === undefined || a.precio === null ? '' : a.precio}" placeholder="auto">` +
@@ -530,7 +557,7 @@
       if (otra === a && f.de !== id) f.de = null;
       if (otra === de && f.a !== id) f.a = null;
     });
-    nuevos[id] = { min, max, precio, de, a, tipo: valorDe('ajTipo') || null, img: (ajustes[id] || {}).img || null };
+    nuevos[id] = { min, max, precio, de, a, tipo: valorDe('ajTipo') || null, tipo2: valorDe('ajTipo') && valorDe('ajTipo2') || null, img: (ajustes[id] || {}).img || null };
     const tipoAntes = D.especie(id).tipo;
     Object.keys(nuevos).forEach(k => { if (Object.values(nuevos[k]).every(v => v === null || v === undefined)) delete nuevos[k]; });
     D.ajustes(nuevos);
@@ -558,13 +585,13 @@
     delete guardada.min; delete guardada.max;
     if (i < 0) propias.push(guardada); else propias[i] = guardada;
     try { guardarPropias(); } catch (e) { propias = antes; D.propias(propias); return 'No queda sitio: usa menos dibujos.'; }
-    ajustes[x.id] = Object.assign({}, ajustes[x.id], { min, max, tipo: null, img: null });
+    ajustes[x.id] = Object.assign({}, ajustes[x.id], { min, max, tipo: null, tipo2: null, img: null });
     D.ajustes(ajustes);
     localStorage.setItem(AJUSTES, JSON.stringify(ajustes));
     M.aplicarAjuste(mundo, x.id);
     // Los jugadores que ya la tienen se actualizan (salvo el apodo que les hayas puesto).
     mundo.equipos.forEach(q => q.plantilla.concat(q.cantera || []).concat(mundo.mercado).forEach(b => {
-      if (b.especie === x.id) Object.assign(b, { tipo: x.tipo, nombre: b.apodo || x.nombre });
+      if (b.especie === x.id) Object.assign(b, { tipo: x.tipo, tipo2: x.tipo2 || '', nombre: b.apodo || x.nombre });
     }));
     borrador = null;
     return '';
@@ -662,6 +689,7 @@
   }
 
   const NOTAS = [
+    ['32.0', 'Criaturas con dos tipos. Con 30 o más propias, las que venían con el juego se quitan.'],
     ['31.0', 'Se pueden cargar archivos con cientos de criaturas y tipos dobles.'],
     ['30.0', 'La imagen de una criatura puede ser un enlace.'],
     ['29.0', 'El archivo de criaturas es más corto: nombre, tipo, evolución e imagen.'],
@@ -806,11 +834,11 @@
       (e.piedras && sig ? boton(`Usar piedra lunar (${e.piedras})`, 'piedra', b.id, 'ancho') : '');
     const objetos = Object.keys(M.OBJETOS).filter(k => e.objetos[k] || b.objeto === k);
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
-      `<div>${M.TIPOS[b.tipo].nombre} · ${M.PUESTOS[b.puesto]} · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €` +
+      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €` +
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
-      `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo) +
+      `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
       usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(Math.round(M.valor(b) * 0.8))}`, 'vender', b.id, 'rojo ancho') +
@@ -825,7 +853,7 @@
     const cadena = [];
     for (; x; x = D.especie(x.a)) cadena.push(x);
     abrirModal(`<div class="panel" style="text-align:center"><div class="revelar">${foto(comoBicho(elegida), 160)}</div><h2>${elegida.id}. ${elegida.nombre}</h2>` + (elegida.tux ? `<div class="suave">Dibujo de ${esc(elegida.autor)} (Tuxemon)</div>` : '') +
-      `<div>${M.TIPOS[elegida.tipo].nombre} · ${D.RAREZAS[elegida.rareza]} · media ${elegida.base}</div>` +
+      `<div>${nombreTipo(elegida)} · ${D.RAREZAS[elegida.rareza]} · media ${elegida.base}</div>` +
       (cadena.length > 1 ? `<div class="cadena">${cadena.map(c => `<div>${foto(comoBicho(c), 56, !e.album.includes(c.id))}<small>${e.album.includes(c.id) ? c.nombre : '???'}</small></div>`).join('<b>▶</b>')}</div>` : '') +
       boton('Valoración y precio', 'ajustar', elegida.id, 'ancho') + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
@@ -930,6 +958,7 @@
         if (valorDe('porcentaje').trim() === '' || !(v >= 0 && v <= 100)) { error = 'Pon un número entre 0 y 100.'; break; }
         e.suerte = v; avisar(`Ahora el ${v} % de las cartas serán buenas.`); break;
       }
+      case 'solo': usarSolo(id === 1); avisar(id ? 'Ahora solo salen tus criaturas.' : 'Vuelven las criaturas del juego.'); break;
       case 'meta': { const r = M.cobrarMeta(e); if (r.error) error = r.error; else avisar('¡Has ganado ' + r.premio + '!'); break; }
       case 'cerrar': cerrarModal(); return;
       case 'rapido': b.textContent = control.acelerar() === 4 ? 'Normal' : 'Rápido x4'; return;

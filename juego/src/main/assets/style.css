@@ -185,6 +185,7 @@ img.escudo-propio { image-rendering: auto; object-fit: contain; vertical-align: 
 .casilla { display: flex; align-items: center; gap: 8px; margin: 6px 0; } .casilla input { width: 20px; height: 20px; margin: 0; }
 .formato { overflow-x: auto; font-size: 10px; background: #fff; border: 2px solid var(--tinta); padding: 6px; user-select: text; }
 .informe { margin-top: 6px; font-size: 12px; }
+img.sombra { filter: brightness(0); opacity: .45; }
 /* dibujos de Tuxemon */
 img[src^="tux/"] { image-rendering: pixelated; }
 img[src^="https:"] { image-rendering: auto; }

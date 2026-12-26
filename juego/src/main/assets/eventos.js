@@ -4,7 +4,7 @@
   const M = typeof module !== 'undefined' ? require('./engine.js') : root.Motor;
   const D = typeof module !== 'undefined' ? require('./dex.js') : root.Dex;
   const ev = (id, nombre, texto, equipo, color, media, dinero, sobres, filtro) => ({ id, nombre, texto, equipo, color, media, dinero, sobres, filtro });
-  const deTipo = t => x => x.tipo === t;
+  const deTipo = t => x => x.tipo === t || x.tipo2 === t;
   const LISTA = [
     ev('leyendas', 'Noche de leyendas', 'Once criaturas legendarias. Si ganas, lo recordarán años.', 'Leyendas Eternas', '#b8860b', 92, 2500, 2, x => x.rareza === 3),
     ev('galacticos', 'Los galácticos', 'El equipo más caro que se ha visto.', 'Galácticos', '#ffffff', 88, 2000, 1),

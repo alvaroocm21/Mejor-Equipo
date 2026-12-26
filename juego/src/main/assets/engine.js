@@ -84,7 +84,8 @@
   const elegir = (m, lista) => lista[Math.floor(azar(m) * lista.length)];
   const acotar = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  const poner = (b, esp) => Object.assign(b, { especie: esp.id, tipo: esp.tipo, nombre: b.apodo || esp.nombre });
+  const tiposDe = b => b.tipo2 ? [b.tipo, b.tipo2] : [b.tipo];
+  const poner = (b, esp) => Object.assign(b, { especie: esp.id, tipo: esp.tipo, tipo2: esp.tipo2 || '', nombre: b.apodo || esp.nombre });
 
   /* Media mínima, máxima y habitual de una especie, con lo que haya fijado el usuario. */
   const centro = e => { const a = D.ajuste(e.id); return a && a.min ? Math.round((a.min + a.max) / 2) : e.base; };
@@ -130,11 +131,31 @@
     const a = D.ajuste(id), esp = D.especie(id);
     m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || []), m.mercado.concat(...m.equipos.map(e => (e.porVer || []).concat(e.cofre || [])))).forEach(b => {
       if (b.especie !== id) return;
-      if (tipoAntes && esp && b.tipo === tipoAntes) b.tipo = esp.tipo;      // si usó un prisma, se respeta
+      if (tipoAntes && esp && b.tipo === tipoAntes) { b.tipo = esp.tipo; b.tipo2 = esp.tipo2 || ''; }      // si usó un prisma, se respeta
       if (!a || !a.min) return;
       b.potencial = a.max;
       ceñir(b);
     });
+  }
+
+  /* Sustituye en toda la partida las criaturas del juego (ocultas) por las del usuario. */
+  function soloPropias(m) {
+    let n = 0;
+    const cambiar = b => {
+      const esp = D.especie(b.especie);
+      if (esp && (esp.propia || !esp.oculta)) return;
+      const nueva = especiePara(m, b.media, b.puesto);
+      poner(b, nueva);
+      b.aspecto = nueva.rasgos;
+      ceñir(b);
+      n++;
+    };
+    m.equipos.forEach(e => {
+      e.plantilla.concat(e.cantera || [], e.porVer || [], e.cofre || []).forEach(cambiar);
+      if (e.album) e.album = [...new Set(e.album.concat(e.plantilla.map(b => b.especie)))].filter(id => D.especie(id) && !D.especie(id).oculta);
+    });
+    (m.mercado || []).forEach(cambiar);
+    return n;
   }
 
   /* Mete en la plantilla las criaturas del usuario; si no caben, salen las más flojas que no sean suyas. */
@@ -143,6 +164,7 @@
     if (!ids.length) return n;
     // Las copias que le hubieran tocado por azar se cambian por otras, para que cada una salga una vez.
     const mias = D.especies.filter(x => x.propia && !x.oculta);
+    if (!D.especies.some(x => !x.propia && !x.oculta)) return n;          // ya está todo el equipo hecho con las suyas
     mias.forEach(x => { x.oculta = true; });
     e.plantilla = e.plantilla.map(b => D.especie(b.especie).propia ? crearBicho(m, b.puesto, b.media) : b);
     mias.forEach(x => { x.oculta = false; });
@@ -171,11 +193,15 @@
     if (lista.length < 3 || azar(m) < 0.25) lista = D.especies.filter(vale);
     // Nueve de cada diez veces, una de Tuxemon (aunque su media se aleje algo más).
     if (objetivo < 88 && azar(m) < 0.9) {
-      const tux = D.especies.filter(e => e.tux && Math.abs(centro(e) - objetivo) <= 9);
+      const tux = D.especies.filter(e => e.tux && !e.oculta && Math.abs(centro(e) - objetivo) <= 9);
       const suyas = tux.filter(e => e.puesto === puesto);
       if (tux.length) return elegir(m, suyas.length >= 3 ? suyas : tux);
     }
-    return lista.length ? elegir(m, lista) : elegir(m, D.especies.filter(e => e.rareza < 3));
+    if (lista.length) return elegir(m, lista);
+    // Con pocas medias donde escoger, las que más se acerquen.
+    const visibles = D.especies.filter(e => !e.oculta);
+    const cerca = Math.min(...visibles.map(e => Math.abs(centro(e) - objetivo)));
+    return elegir(m, visibles.filter(e => Math.abs(centro(e) - objetivo) <= cerca + 5));
   }
 
   function crearBicho(m, puesto, base, suerte) {
@@ -214,6 +240,7 @@
     if (!b || !e.prismas || !TIPOS[tipo]) return 'No puedes usarlo.';
     e.prismas--;
     b.tipo = tipo;
+    b.tipo2 = '';
     return '';
   }
 
@@ -400,7 +427,7 @@
     for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
       const a = h[t[i].hueco], b = h[t[j].hueco];
       const pareja = (e.parejas || []).some(p => p.includes(t[i].b.id) && p.includes(t[j].b.id));
-      if (pareja || t[i].b.tipo === t[j].b.tipo && Math.hypot(a.x - b.x, a.y - b.y) <= 36) lineas.push([t[i].hueco, t[j].hueco]);
+      if (pareja || tiposDe(t[i].b).some(x => tiposDe(t[j].b).includes(x)) && Math.hypot(a.x - b.x, a.y - b.y) <= 36) lineas.push([t[i].hueco, t[j].hueco]);
     }
     return lineas;
   }
@@ -517,9 +544,9 @@
   }
 
   function ventajaTipos(a, b) {
-    const rivales = once(b).map(x => x.b.tipo);
+    const rivales = once(b).map(x => tiposDe(x.b));
     let v = 0;
-    once(a).forEach(({ b: x }) => { v += rivales.filter(t => TIPOS[x.tipo].gana.includes(t)).length; });
+    once(a).forEach(({ b: x }) => { v += rivales.filter(r => tiposDe(x).some(mio => r.some(t => TIPOS[mio].gana.includes(t)))).length; });
     return 1 + Math.min(v, 40) * 0.003;
   }
 
@@ -766,7 +793,7 @@
   /* El objeto que de verdad le sirve a este jugador. */
   const objetoDe = (b, puesto) => {
     const o = OBJETOS[b.objeto];
-    return o && (!o.puesto || o.puesto === (puesto || b.puesto)) && (!o.tipo || o.tipo === b.tipo) ? o : {};
+    return o && (!o.puesto || o.puesto === (puesto || b.puesto)) && (!o.tipo || tiposDe(b).includes(o.tipo)) ? o : {};
   };
   const PRECIO_PIEDRA = 1500, PRECIO_SOBRE = 15000, ESPERA_GRATIS = 6 * 3600 * 1000;
   /* Un sobre gratis cada 6 horas de reloj; no se acumulan. Devuelve lo que falta para el siguiente. */
@@ -1096,7 +1123,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

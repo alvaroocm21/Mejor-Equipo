@@ -69,7 +69,7 @@
     especies.splice(fijas).forEach(e => porId.delete(e.id));
     lista.forEach(x => {
       const previa = lista.find(y => y.a === x.id);
-      const esp = { id: x.id, propia: true, oculta: !!x.oculta, img: imagenValida(x.img), tipo: x.tipo, nombre: x.nombre, puesto: x.puesto, base: x.base,
+      const esp = { id: x.id, propia: true, oculta: !!x.oculta, img: imagenValida(x.img), tipo: x.tipo, tipo2: x.tipo2 || '', nombre: x.nombre, puesto: x.puesto, base: x.base,
         forma: x.id % 6, rasgos: (x.id * 7919) % 100000, etapa: previa ? 1 : 0, etapas: previa || x.a ? 2 : 1, rareza: x.base >= 88 ? 3 : 1,
         de: previa ? previa.id : 0, a: x.a || 0 };
       especies.push(esp);
@@ -84,7 +84,9 @@
   function enlazar() {
     especies.forEach(e => { if (e.de0 === undefined) { e.de0 = e.de; e.a0 = e.a; } e.de = e.de0; e.a = e.a0; });
     // El tipo que haya elegido el usuario manda sobre el de serie.
-    especies.forEach(e => { if (e.tipoSerie === undefined) e.tipoSerie = e.tipo; const f = fijados[e.id]; e.tipo = f && f.tipo || e.tipoSerie; });
+    especies.forEach(e => { if (e.tipoSerie === undefined) { e.tipoSerie = e.tipo; e.tipo2Serie = e.tipo2 || ''; } const f = fijados[e.id]; e.tipo = f && f.tipo || e.tipoSerie; e.tipo2 = f && f.tipo ? f.tipo2 || '' : e.tipo2Serie; });
+    // «Solo mis criaturas»: las que vienen con el juego dejan de salir.
+    especies.forEach(e => { if (!e.propia) e.oculta = !!(fijados.solo && fijados.solo.on); });
     especies.forEach(e => { if (e.imgSerie === undefined) e.imgSerie = e.img || ''; const f = fijados[e.id]; e.img = f && imagenValida(f.img) || e.imgSerie; });
     const puesto = v => v !== undefined && v !== null;
     const cortarDe = x => { especies.forEach(e => { if (e.a === x.id) e.a = 0; }); x.de = 0; };

@@ -12,8 +12,8 @@ test('importa el CSV de ejemplo, con imágenes y evolución', () => {
   assert.strictEqual(r.nuevas, 5);
   const [a, b, c] = r.propias;
   assert.deepStrictEqual([a.tipo, a.base, a.img, c.img], ['rayo', 70, 'data:x', 'data:y']);
-  assert.strictEqual(r.ajustes[a.id].a, b.id);
-  assert.strictEqual(r.avisos.length, 2);                 // falta rayazo.png y sobra una imagen
+  assert.strictEqual(r.avisos.length, 2);
+  assert.ok(Object.values(r.ajustes).every(x => !x.a));                 // falta rayazo.png y sobra una imagen
   const otra = I.aplicar(filas, r.propias, r.ajustes, D.especies, {});
   assert.strictEqual(otra.nuevas, 0);
   assert.strictEqual(otra.propias.length, 5);
@@ -25,7 +25,7 @@ test('errores claros y cambios a criaturas de serie', () => {
   assert.strictEqual(filas.length, 1);
   assert.strictEqual(errores.length, 3);
   const r = I.aplicar(filas, [], {}, D.especies, {});
-  assert.deepStrictEqual(r.ajustes[serie.id], { tipo: 'fuego', min: 90, max: 92 });
+  assert.deepStrictEqual(r.ajustes[serie.id], { tipo: 'fuego', tipo2: null, min: 90, max: 92 });
   assert.strictEqual(I.leer('a;b\n1;2', M.TIPOS).errores.length, 1);
 });
 
@@ -52,10 +52,28 @@ test('la imagen puede ser un enlace https, y se rechaza lo que no lo sea', () =>
   assert.strictEqual(D.imagenValida('javascript:alert(1)'), '');
 });
 
-test('tipos dobles y varias evoluciones: se usa la primera', () => {
-  const { filas, errores } = I.leer('nombre;tipo;evoluciona_a\nAaa;Planta/Veneno;Nada,Bbb\nBbb;Agua;', M.TIPOS);
-  assert.deepStrictEqual(errores, []);
+test('tipos dobles', () => {
+  const { filas, errores } = I.leer('nombre;tipo\nAaa;Planta/Veneno\nBbb;Agua\nCcc;Agua/Chocolate', M.TIPOS);
+  assert.strictEqual(errores.length, 1);
   const r = I.aplicar(filas, [], {}, D.especies, {});
-  assert.strictEqual(r.propias[0].tipo, 'hoja');
-  assert.strictEqual(r.ajustes[r.propias[0].id].a, r.propias[1].id);
+  assert.deepStrictEqual(r.propias.map(p => [p.tipo, p.tipo2]), [['hoja', 'veneno'], ['agua', '']]);
+});
+
+test('solo mis criaturas: las del juego desaparecen de toda la partida', () => {
+  const tipos = Object.values(M.TIPOS).map(t => t.nombre);
+  const csv = 'nombre;tipo\n' + Array.from({ length: 40 }, (_, i) => `Mia${i};${tipos[i % 18]}/${tipos[(i + 5) % 18]}`).join('\n');
+  const r = I.aplicar(I.leer(csv, M.TIPOS).filas, [], {}, D.especies, {});
+  const m = M.nuevoMundo(70);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  D.propias(r.propias);
+  D.ajustes(Object.assign({ solo: { on: 1 } }, r.ajustes));
+  assert.ok(M.soloPropias(m) > 100);
+  const todos = () => m.equipos.flatMap(q => q.plantilla.concat(q.cantera || []));
+  assert.ok(todos().every(b => D.especie(b.especie).propia && b.tipo2));
+  M.ficharPropias(m, e, r.propias.map(p => p.id));
+  for (let i = 0; i < 6; i++) { e.listo = true; e.sobres = 1; M.abrirSobre(m, e); M.jugarJornada(m); }
+  assert.ok(todos().concat(e.porVer).every(b => D.especie(b.especie).propia));
+  assert.ok(M.once(M.nuevoMundo(71).equipos[0]).every(x => D.especie(x.b.especie).propia));
+  D.propias([]);
+  D.ajustes({});
 });

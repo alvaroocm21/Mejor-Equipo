@@ -80,3 +80,22 @@ test('el resultado jugado es el que cuenta en la jornada', () => {
   assert.strictEqual(r.goles[r.local === 0 ? 0 : 1], 3);
   assert.strictEqual(m.jugados.length, 0);
 });
+
+test('con dos tipos: dos técnicas y el partido termina', () => {
+  const m = mundo();
+  const claves = Object.keys(M.TIPOS);
+  m.equipos.forEach(e => e.plantilla.forEach((b, i) => { b.tipo = claves[i % 18]; b.tipo2 = claves[(i + 7) % 18]; }));
+  let dobles = 0;
+  for (let i = 1; i <= 6; i++) {
+    const s = J.crear(m, 0, 1 + i, semilla(i * 41)), r = semilla(i + 9);
+    for (let k = 0; k < 90000 && s.estado !== 'fin'; k++) {
+      if (s.estado === 'decision') { const o = s.panel.opciones; if (o.some(x => x.id === 'tec2')) dobles++; assert.ok(s.elegir(o[Math.floor(r() * o.length)].id)); }
+      else if (s.estado === 'barra') { s.barra.pos = r(); s.detenerBarra(); }
+      else if (s.estado === 'descanso') s.seguirTrasDescanso();
+      else if (s.estado === 'saque' && s.ladoSaque === 0) { const q = s.jugadores.find(p => !p.lado && p !== s.dueno && !p.por); s.pasar(q, false, q); }
+      s.actualizar(1 / 30);
+    }
+    assert.strictEqual(s.estado, 'fin');
+  }
+  assert.ok(dobles > 0);
+});

@@ -96,12 +96,14 @@
       else s.correr(masCercano(pt, s.jugadores.filter(x => x.lado === 0 && !x.por)), [pt]);
     };
 
+    const etiquetas = (b, tag) => M.tiposDe(b).map(t => `<${tag} class="tipo" style="background:${M.TIPOS[t].color}">${M.TIPOS[t].nombre}</${tag}>`).join('');
+
     /* ---- paneles ---- */
     const retrato = (p, clase) => `<div class="quien ${clase}"><img alt="" src="${A.criatura(p.bicho)}"><div class="crece"><b>${esc(p.bicho.nombre)}</b>` +
-      `<span class="tipo" style="background:${M.TIPOS[p.bicho.tipo].color}">${M.TIPOS[p.bicho.tipo].nombre}</span><i class="pe"><u style="width:${p.pe}%"></u></i></div></div>`;
+      etiquetas(p.bicho, 'span') + `<i class="pe"><u style="width:${p.pe}%"></u></i></div></div>`;
 
     function opcion(o, clase) {
-      if (o.id === 'tec' || o.id === 'firma') return `<button class="tecnica" style="background:${M.TIPOS[o.tipo].color}" data-op="${o.id}">${esc(o.nombre)}<small>${M.TIPOS[o.tipo].nombre}${o.coste ? ' · ' + o.coste + ' PE' : ' · gasta el Rugido'}</small></button>`;
+      if (o.id === 'tec' || o.id === 'tec2' || o.id === 'firma') return `<button class="tecnica" style="background:${M.TIPOS[o.tipo].color}" data-op="${o.id}">${esc(o.nombre)}<small>${M.TIPOS[o.tipo].nombre}${o.coste ? ' · ' + o.coste + ' PE' : ' · gasta el Rugido'}</small></button>`;
       if (clase === 'ataque' || clase === 'defensa') {
         const gana = clase === 'ataque' ? J.GANA[o.id] : Object.keys(J.PIERDE).find(k => J.PIERDE[k] === o.id);
         const pierde = clase === 'ataque' ? J.PIERDE[o.id] : Object.keys(J.GANA).find(k => J.GANA[k] === o.id);
@@ -284,7 +286,7 @@
       poner('por', clave, v => {
         const c = $('.portador');
         c.style.display = v ? 'flex' : 'none';
-        if (v) { c.className = 'portador ' + (p.lado ? 'roja' : 'azul'); c.innerHTML = `<img alt="" src="${A.criatura(p.bicho)}"><div><b>${esc(p.bicho.nombre)}</b><span>${p.puesto} · ${p.bicho.media} <em class="tipo" style="background:${M.TIPOS[p.bicho.tipo].color}">${M.TIPOS[p.bicho.tipo].nombre}</em></span><span>PE <i class="pe"><u style="width:${p.pe}%"></u></i></span><span>Fís <i class="fis"><u style="width:${p.fis}%"></u></i></span></div>`; }
+        if (v) { c.className = 'portador ' + (p.lado ? 'roja' : 'azul'); c.innerHTML = `<img alt="" src="${A.criatura(p.bicho)}"><div><b>${esc(p.bicho.nombre)}</b><span>${p.puesto} · ${p.bicho.media} ${etiquetas(p.bicho, 'em')}</span><span>PE <i class="pe"><u style="width:${p.pe}%"></u></i></span><span>Fís <i class="fis"><u style="width:${p.fis}%"></u></i></span></div>`; }
       });
     }
 

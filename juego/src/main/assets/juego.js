@@ -40,7 +40,9 @@
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const acotar = (v, a, b) => Math.max(a, Math.min(b, v));
   const porteria = lado => ({ x: W / 2, y: lado ? H - 4 : 4 });   // la que ATACA ese lado
-  const eficacia = (a, b) => M.TIPOS[a].gana.includes(b) ? 1.45 : M.TIPOS[a].nulo.includes(b) ? 0.45 : M.TIPOS[a].poco.includes(b) ? 0.72 : 1;
+  const contra = (a, b) => M.TIPOS[a].gana.includes(b) ? 1.45 : M.TIPOS[a].nulo.includes(b) ? 0.45 : M.TIPOS[a].poco.includes(b) ? 0.72 : 1;
+  // Contra un rival de dos tipos cuentan los dos.
+  const eficacia = (a, rival) => M.tiposDe(rival).reduce((n, t) => n * contra(a, t), 1);
 
   function crear(mundo, miId, rivalId, azar, auto) {
     azar = azar || Math.random;
@@ -81,10 +83,11 @@
     /* Opciones de técnica de un jugador en una situación. */
     function tecnicas(p, clase) {
       const res = [];
-      const nombre = TECNICAS[p.bicho.tipo][clase];
       const o = M.objetoDe(p.bicho), coste = Math.round(COSTE[clase] * (o.coste || 1));
-      if (p.pe >= coste) res.push({ id: 'tec', nombre, coste, tipo: p.bicho.tipo, fuerza: (p.cristal ? 1.75 : 1.35) * (o.fuerza || 1) });
-      if (tieneFirma(p)) res.push({ id: 'firma', nombre: '★ ' + nombre + ' de capitán', coste: 0, tipo: p.bicho.tipo, fuerza: 1.9 });
+      // Una técnica por cada tipo que tenga.
+      if (p.pe >= coste) M.tiposDe(p.bicho).forEach((tipo, i) => res.push({ id: i ? 'tec2' : 'tec', nombre: TECNICAS[tipo][clase], coste, tipo,
+        fuerza: (p.cristal ? 1.75 : 1.35) * (!o.tipo || o.tipo === tipo ? o.fuerza || 1 : 1) }));
+      if (tieneFirma(p)) res.push({ id: 'firma', nombre: '★ ' + TECNICAS[p.bicho.tipo][clase] + ' de capitán', coste: 0, tipo: p.bicho.tipo, fuerza: 1.9 });
       return res;
     }
     function gastar(p, t) {
@@ -179,7 +182,7 @@
         const t = tecnicas(d, 'bloqueo').find(o => o.id === id);
         if (id === 'dejar') { decir('Se la deja al portero', 0.8); return; }
         let muro = d.def * 0.62;
-        if (t) { muro *= t.fuerza * eficacia(t.tipo, v.de.bicho.tipo); gastar(d, t); }
+        if (t) { muro *= t.fuerza * eficacia(t.tipo, v.de.bicho); gastar(d, t); }
         if (muro * (0.7 + azar() * 0.6) > v.fuerza * 0.75) {
           rugir(d.lado, 22); decir(`¡Bloqueo de ${d.bicho.nombre}!`);
           s.vuelo = null;
@@ -199,7 +202,7 @@
         const t = tecnicas(por, 'parada').find(o => o.id === id);
         let mano = por.def * (0.78 + 0.5 * q) * 1.2 + 6;
         if (id === 'despejar') mano *= 1.18;
-        if (t) { mano *= t.fuerza * eficacia(t.tipo, v.de.bicho.tipo); gastar(por, t); }
+        if (t) { mano *= t.fuerza * eficacia(t.tipo, v.de.bicho); gastar(por, t); }
         const probGol = acotar(1 / (1 + Math.exp((mano - v.fuerza) / 9)), 0.04, 0.92);
         if (azar() < probGol) { v.gol = true; return; }
         rugir(por.lado, 28);
@@ -247,8 +250,8 @@
       };
       const atq = jugada(a, 'regate', a.favAtq, ATAQUE), def = jugada(d, 'bloqueo', d.favDef, DEFENSA);
       let fa = a.atq * (1 + 0.22 * conA.length), fd = d.def * (1 + 0.22 * conD.length);
-      if (atq.fuerza) { fa *= atq.fuerza * eficacia(atq.tipo, d.bicho.tipo); gastar(a, atq); }
-      if (def.fuerza) { fd *= def.fuerza * eficacia(def.tipo, a.bicho.tipo); gastar(d, def); }
+      if (atq.fuerza) { fa *= atq.fuerza * eficacia(atq.tipo, d.bicho); gastar(a, atq); }
+      if (def.fuerza) { fd *= def.fuerza * eficacia(def.tipo, a.bicho); gastar(d, def); }
       if (GANA[atq.id] === def.id) fa *= 1.7;
       if (PIERDE[atq.id] === def.id) fd *= 1.7;
       const gana = azar() < Math.pow(fa, 4) / (Math.pow(fa, 4) + Math.pow(fd, 4)) ? a : d;
