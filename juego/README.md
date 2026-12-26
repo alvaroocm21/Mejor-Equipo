@@ -41,7 +41,7 @@ Cada cuenta puede usar una imagen propia como escudo (panel «Escudo» en Inicio
 
 ## Tipos
 
-18 tipos con tabla de ventajas propia (`TIPOS` en `engine.js`).
+Los 18 tipos clásicos, con ventajas, resistencias e inmunidades (`TIPOS` en `engine.js`).
 
 ## Editor
 

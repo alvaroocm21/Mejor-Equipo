@@ -28,14 +28,14 @@
     sombra: { tiro: 'Eclipse', regate: 'Paso en Sombra', bloqueo: 'Apagón', parada: 'Agujero Negro' },
     dragon: { tiro: 'Rugido Dragón', regate: 'Vuelo Rasante', bloqueo: 'Cola Látigo', parada: 'Garra Suprema' },
     luz: { tiro: 'Destello', regate: 'Reflejo', bloqueo: 'Prisma', parada: 'Aura' },
-    sonido: { tiro: 'Trallazo Sónico', regate: 'Ritmo', bloqueo: 'Onda de Choque', parada: 'Eco' }
+    sonido: { tiro: 'Trallazo', regate: 'Amago', bloqueo: 'Barrera', parada: 'Manoplas' }
   };
   const COSTE = { tiro: 34, regate: 22, bloqueo: 22, parada: 28 };
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const acotar = (v, a, b) => Math.max(a, Math.min(b, v));
   const porteria = lado => ({ x: W / 2, y: lado ? H - 4 : 4 });   // la que ATACA ese lado
-  const eficacia = (a, b) => M.TIPOS[a].gana.includes(b) ? 1.45 : M.TIPOS[b].gana.includes(a) ? 0.72 : 1;
+  const eficacia = (a, b) => M.TIPOS[a].gana.includes(b) ? 1.45 : M.TIPOS[a].nulo.includes(b) ? 0.45 : M.TIPOS[a].poco.includes(b) ? 0.72 : 1;
 
   function crear(mundo, miId, rivalId, azar, auto) {
     azar = azar || Math.random;

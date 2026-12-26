@@ -188,7 +188,7 @@
   const foto = (b, lado, sombra) => `<img alt="" class="${sombra ? 'sombra' : ''}" width="${lado}" height="${lado}" src="${A.criatura(b, sombra)}">`;
   const comoBicho = esp => ({ especie: esp.id });
   const pestanas = lista => `<div class="pestanas">${lista.map(([k, t]) => boton(t, 'sub', k, (sub || lista[0][0]) === k ? 'amarillo' : '')).join('')}</div>`;
-  const lista = l => l.map(k => M.TIPOS[k].nombre).join(', ');
+  const lista = l => l.map(k => M.TIPOS[k].nombre).join(', ') || 'ninguno';
   const ventajas = tipo => `<div class="suave">Fuerte contra: <b>${lista(M.TIPOS[tipo].gana)}</b><br>Débil contra: <b>${lista(Object.keys(M.TIPOS).filter(k => M.TIPOS[k].gana.includes(tipo)))}</b></div>`;
   const STATS = { atq: 'Ataque', def: 'Defensa', vel: 'Velocidad' };
 
@@ -522,6 +522,7 @@
   }
 
   const NOTAS = [
+    ['20.0', 'Los 18 tipos clásicos, con resistencias e inmunidades.'],
     ['19.0', '18 tipos con su tabla de ventajas.'],
     ['18.0', 'Pon tu propia imagen como escudo.'],
     ['17.0', 'Copia de seguridad para cambiar de móvil.'],

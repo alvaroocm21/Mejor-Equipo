@@ -5,26 +5,26 @@
   const H = typeof module !== 'undefined' ? require('./historias.js') : root.Historias;
   const D = typeof module !== 'undefined' ? require('./dex.js') : root.Dex;
 
-  /* 18 tipos con tabla propia: cada uno es fuerte contra los de su lista. */
+  /* Los 18 tipos clásicos: muy eficaz (gana), poco eficaz (poco) y sin efecto (nulo). Las claves internas son de versiones anteriores. */
   const TIPOS = {
-    fuego: { nombre: 'Fuego', color: '#e8603c', gana: ['hoja', 'hielo', 'insecto', 'metal'] },
-    agua: { nombre: 'Agua', color: '#3b8ee0', gana: ['fuego', 'tierra', 'roca'] },
-    hoja: { nombre: 'Hoja', color: '#4caf50', gana: ['agua', 'tierra', 'roca'] },
-    rayo: { nombre: 'Rayo', color: '#e8b923', gana: ['agua', 'viento', 'metal'] },
-    viento: { nombre: 'Viento', color: '#7fc7c4', gana: ['roca', 'insecto', 'fuerza', 'sonido'] },
-    roca: { nombre: 'Roca', color: '#9c7b5b', gana: ['rayo', 'fuego', 'hielo'] },
-    hielo: { nombre: 'Hielo', color: '#9ee3f0', gana: ['hoja', 'viento', 'dragon', 'tierra'] },
-    tierra: { nombre: 'Tierra', color: '#c99b4a', gana: ['rayo', 'fuego', 'veneno', 'metal'] },
-    metal: { nombre: 'Metal', color: '#a9b4c2', gana: ['hielo', 'roca', 'luz'] },
-    veneno: { nombre: 'Veneno', color: '#9b59b6', gana: ['hoja', 'luz', 'sonido'] },
-    insecto: { nombre: 'Insecto', color: '#a4c23a', gana: ['hoja', 'mente', 'sombra'] },
-    fuerza: { nombre: 'Fuerza', color: '#c2473d', gana: ['roca', 'hielo', 'metal', 'sombra'] },
-    mente: { nombre: 'Mente', color: '#ef6fa8', gana: ['fuerza', 'veneno'] },
-    espectro: { nombre: 'Espectro', color: '#6b5b95', gana: ['mente', 'insecto'] },
-    sombra: { nombre: 'Sombra', color: '#57506b', gana: ['espectro', 'mente'] },
-    dragon: { nombre: 'Dragón', color: '#5668d8', gana: ['fuego', 'agua', 'rayo'] },
-    luz: { nombre: 'Luz', color: '#f7d774', gana: ['sombra', 'espectro', 'dragon'] },
-    sonido: { nombre: 'Sonido', color: '#f08c5a', gana: ['espectro', 'hielo', 'roca'] }
+    sonido: { nombre: 'Normal', color: '#a8a77a', gana: [], poco: ['roca', 'metal'], nulo: ['espectro'] },
+    fuego: { nombre: 'Fuego', color: '#ee8130', gana: ['hoja', 'hielo', 'insecto', 'metal'], poco: ['fuego', 'agua', 'roca', 'dragon'], nulo: [] },
+    agua: { nombre: 'Agua', color: '#6390f0', gana: ['fuego', 'tierra', 'roca'], poco: ['agua', 'hoja', 'dragon'], nulo: [] },
+    hoja: { nombre: 'Planta', color: '#7ac74c', gana: ['agua', 'tierra', 'roca'], poco: ['fuego', 'hoja', 'veneno', 'viento', 'insecto', 'dragon', 'metal'], nulo: [] },
+    rayo: { nombre: 'Eléctrico', color: '#f2c81e', gana: ['agua', 'viento'], poco: ['rayo', 'hoja', 'dragon'], nulo: ['tierra'] },
+    hielo: { nombre: 'Hielo', color: '#96d9d6', gana: ['hoja', 'tierra', 'viento', 'dragon'], poco: ['fuego', 'agua', 'hielo', 'metal'], nulo: [] },
+    fuerza: { nombre: 'Lucha', color: '#c22e28', gana: ['sonido', 'hielo', 'roca', 'sombra', 'metal'], poco: ['veneno', 'viento', 'mente', 'insecto', 'luz'], nulo: ['espectro'] },
+    veneno: { nombre: 'Veneno', color: '#a33ea1', gana: ['hoja', 'luz'], poco: ['veneno', 'tierra', 'roca', 'espectro'], nulo: ['metal'] },
+    tierra: { nombre: 'Tierra', color: '#e2bf65', gana: ['fuego', 'rayo', 'veneno', 'roca', 'metal'], poco: ['hoja', 'insecto'], nulo: ['viento'] },
+    viento: { nombre: 'Volador', color: '#a98ff3', gana: ['hoja', 'fuerza', 'insecto'], poco: ['rayo', 'roca', 'metal'], nulo: [] },
+    mente: { nombre: 'Psíquico', color: '#f95587', gana: ['fuerza', 'veneno'], poco: ['mente', 'metal'], nulo: ['sombra'] },
+    insecto: { nombre: 'Bicho', color: '#a6b91a', gana: ['hoja', 'mente', 'sombra'], poco: ['fuego', 'fuerza', 'veneno', 'viento', 'espectro', 'metal', 'luz'], nulo: [] },
+    roca: { nombre: 'Roca', color: '#b6a136', gana: ['fuego', 'hielo', 'viento', 'insecto'], poco: ['fuerza', 'tierra', 'metal'], nulo: [] },
+    espectro: { nombre: 'Fantasma', color: '#735797', gana: ['mente', 'espectro'], poco: ['sombra'], nulo: ['sonido'] },
+    dragon: { nombre: 'Dragón', color: '#6f35fc', gana: ['dragon'], poco: ['metal'], nulo: ['luz'] },
+    sombra: { nombre: 'Siniestro', color: '#705746', gana: ['mente', 'espectro'], poco: ['fuerza', 'sombra', 'luz'], nulo: [] },
+    metal: { nombre: 'Acero', color: '#8f8fb0', gana: ['hielo', 'roca', 'luz'], poco: ['fuego', 'agua', 'rayo', 'metal'], nulo: [] },
+    luz: { nombre: 'Hada', color: '#d685ad', gana: ['fuerza', 'dragon', 'sombra'], poco: ['fuego', 'veneno', 'metal'], nulo: [] }
   };
   const PUESTOS = { POR: 'Portero', DEF: 'Defensa', MED: 'Medio', DEL: 'Delantero' };
   // Cada hueco: puesto que cuenta, etiqueta y sitio en el campo (% del ancho y del alto; se ataca hacia arriba).
@@ -197,7 +197,7 @@
   const nacionales = m => m.equipos.filter(e => !e.extranjero);
 
   function nuevoMundo(semilla) {
-    const m = { version: 6, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 7, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], mercado: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.length);
@@ -355,7 +355,7 @@
 
   /* Partidas de la primera versión (equipos de 7). */
   function migrar(m) {
-    if (!m || ![1, 2, 3, 4, 5, 6].includes(m.version)) return null;
+    if (!m || ![1, 2, 3, 4, 5, 6, 7].includes(m.version)) return null;
     if (m.version === 1) {
       m.equipos.forEach(e => {
         const base = Math.round(e.plantilla.reduce((s, b) => s + b.media, 0) / e.plantilla.length);
@@ -402,6 +402,13 @@
         if (esp && b.tipo === esp.tipo0) b.tipo = esp.tipo;
       });
       m.version = 6;
+    }
+    if (m.version === 6) {                                // las criaturas normales de Tuxemon pasan a tipo Normal
+      m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || [], e.porVer || [], e.cofre || []), m.mercado.slice()).forEach(b => {
+        const esp = D.especie(b.especie);
+        if (esp && esp.tipo1 && b.tipo === esp.tipo1) b.tipo = esp.tipo;
+      });
+      m.version = 7;
     }
     return m;
   }
