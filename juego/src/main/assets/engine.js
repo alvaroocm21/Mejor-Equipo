@@ -323,6 +323,24 @@
     return t.sort((a, b) => b.pts - a.pts || (b.gf - b.gc) - (a.gf - a.gc) || b.gf - a.gf || a.id - b.id);
   }
 
+  const partidoJugado = (m, id) => (m.jugados || []).find(r => r.local === id || r.visitante === id);
+
+  /* Guarda un partido jugado a mano. `goles` y `cronica` van por lado: 0 = el equipo `id`. */
+  function registrarPartido(m, id, goles, cronica) {
+    if (partidoJugado(m, id)) return null;
+    const { rival, casa } = rivalDe(m, id);
+    const local = casa ? id : rival, visitante = casa ? rival : id;
+    const r = { local, visitante, jugado: true, goles: casa ? goles.slice() : [goles[1], goles[0]],
+      cronica: cronica.map(g => ({ minuto: g.minuto, equipo: g.lado ? rival : id, autor: g.autor })) };
+    cronica.forEach(g => {
+      const b = m.equipos[g.lado ? rival : id].plantilla.find(x => x.id === g.id);
+      if (b) b.goles++;
+    });
+    (m.jugados = m.jugados || []).push(r);
+    m.equipos[id].listo = true;
+    return r;
+  }
+
   const todosListos = m => m.equipos.filter(e => e.humano).every(e => e.listo);
   const rivalDe = (m, id) => {
     const p = m.calendario[m.jornada].find(x => x.includes(id));
@@ -335,7 +353,10 @@
       autoAlinear(e);
       e.tactica = 'equilibrada';
     });
-    const partidos = m.calendario[m.jornada].map(([a, b]) => simularPartido(m, m.equipos[a], m.equipos[b]));
+    const jugados = m.jugados || [];
+    const partidos = m.calendario[m.jornada].map(([a, b]) =>
+      jugados.find(r => r.local === a && r.visitante === b) || simularPartido(m, m.equipos[a], m.equipos[b]));
+    m.jugados = [];
     partidos.forEach(r => {
       m.resultados.push(r);
       [r.local, r.visitante].forEach((id, i) => {
@@ -395,6 +416,6 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, costeEntreno, fichar, vender, entrenar, clasificacion,
-    todosListos, rivalDe, jugarJornada, resolverEvento, textoEvento };
+    todosListos, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
 })(this);
