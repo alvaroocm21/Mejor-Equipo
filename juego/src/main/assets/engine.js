@@ -5,13 +5,26 @@
   const H = typeof module !== 'undefined' ? require('./historias.js') : root.Historias;
   const D = typeof module !== 'undefined' ? require('./dex.js') : root.Dex;
 
+  /* 18 tipos con tabla propia: cada uno es fuerte contra los de su lista. */
   const TIPOS = {
-    fuego: { nombre: 'Fuego', color: '#e8603c', gana: 'hoja' },
-    hoja:  { nombre: 'Hoja',  color: '#4caf50', gana: 'agua' },
-    agua:  { nombre: 'Agua',  color: '#3b8ee0', gana: 'fuego' },
-    rayo:  { nombre: 'Rayo',  color: '#e8b923', gana: 'viento' },
-    viento:{ nombre: 'Viento',color: '#7fc7c4', gana: 'roca' },
-    roca:  { nombre: 'Roca',  color: '#9c7b5b', gana: 'rayo' }
+    fuego: { nombre: 'Fuego', color: '#e8603c', gana: ['hoja', 'hielo', 'insecto', 'metal'] },
+    agua: { nombre: 'Agua', color: '#3b8ee0', gana: ['fuego', 'tierra', 'roca'] },
+    hoja: { nombre: 'Hoja', color: '#4caf50', gana: ['agua', 'tierra', 'roca'] },
+    rayo: { nombre: 'Rayo', color: '#e8b923', gana: ['agua', 'viento', 'metal'] },
+    viento: { nombre: 'Viento', color: '#7fc7c4', gana: ['roca', 'insecto', 'fuerza', 'sonido'] },
+    roca: { nombre: 'Roca', color: '#9c7b5b', gana: ['rayo', 'fuego', 'hielo'] },
+    hielo: { nombre: 'Hielo', color: '#9ee3f0', gana: ['hoja', 'viento', 'dragon', 'tierra'] },
+    tierra: { nombre: 'Tierra', color: '#c99b4a', gana: ['rayo', 'fuego', 'veneno', 'metal'] },
+    metal: { nombre: 'Metal', color: '#a9b4c2', gana: ['hielo', 'roca', 'luz'] },
+    veneno: { nombre: 'Veneno', color: '#9b59b6', gana: ['hoja', 'luz', 'sonido'] },
+    insecto: { nombre: 'Insecto', color: '#a4c23a', gana: ['hoja', 'mente', 'sombra'] },
+    fuerza: { nombre: 'Fuerza', color: '#c2473d', gana: ['roca', 'hielo', 'metal', 'sombra'] },
+    mente: { nombre: 'Mente', color: '#ef6fa8', gana: ['fuerza', 'veneno'] },
+    espectro: { nombre: 'Espectro', color: '#6b5b95', gana: ['mente', 'insecto'] },
+    sombra: { nombre: 'Sombra', color: '#57506b', gana: ['espectro', 'mente'] },
+    dragon: { nombre: 'Dragón', color: '#5668d8', gana: ['fuego', 'agua', 'rayo'] },
+    luz: { nombre: 'Luz', color: '#f7d774', gana: ['sombra', 'espectro', 'dragon'] },
+    sonido: { nombre: 'Sonido', color: '#f08c5a', gana: ['espectro', 'hielo', 'roca'] }
   };
   const PUESTOS = { POR: 'Portero', DEF: 'Defensa', MED: 'Medio', DEL: 'Delantero' };
   // Cada hueco: puesto que cuenta, etiqueta y sitio en el campo (% del ancho y del alto; se ataca hacia arriba).
@@ -184,7 +197,7 @@
   const nacionales = m => m.equipos.filter(e => !e.extranjero);
 
   function nuevoMundo(semilla) {
-    const m = { version: 5, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 6, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], mercado: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.length);
@@ -342,7 +355,7 @@
 
   /* Partidas de la primera versión (equipos de 7). */
   function migrar(m) {
-    if (!m || ![1, 2, 3, 4, 5].includes(m.version)) return null;
+    if (!m || ![1, 2, 3, 4, 5, 6].includes(m.version)) return null;
     if (m.version === 1) {
       m.equipos.forEach(e => {
         const base = Math.round(e.plantilla.reduce((s, b) => s + b.media, 0) / e.plantilla.length);
@@ -383,13 +396,20 @@
       crearExtranjeros(m);
       Object.assign(m, { copas: C.nuevas(), turnos: [], ronda: null, version: 5 });
     }
+    if (m.version === 5) {                                // de 6 a 18 tipos (quien usó un prisma conserva el suyo)
+      m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || [], e.porVer || [], e.cofre || []), m.mercado.slice()).forEach(b => {
+        const esp = D.especie(b.especie);
+        if (esp && b.tipo === esp.tipo0) b.tipo = esp.tipo;
+      });
+      m.version = 6;
+    }
     return m;
   }
 
   function ventajaTipos(a, b) {
     const rivales = once(b).map(x => x.b.tipo);
     let v = 0;
-    once(a).forEach(({ b: x }) => { v += rivales.filter(t => t === TIPOS[x.tipo].gana).length; });
+    once(a).forEach(({ b: x }) => { v += rivales.filter(t => TIPOS[x.tipo].gana.includes(t)).length; });
     return 1 + Math.min(v, 40) * 0.003;
   }
 

@@ -16,14 +16,26 @@
     agua:   { tiro: 'Cañón de Ola',     regate: 'Deslizada',       bloqueo: 'Marea Alta',      parada: 'Burbuja' },
     rayo:   { tiro: 'Chispazo',         regate: 'Regate Relámpago', bloqueo: 'Calambre',       parada: 'Guante Imán' },
     viento: { tiro: 'Tiro Ciclón',      regate: 'Remolino',        bloqueo: 'Ráfaga',          parada: 'Manos de Brisa' },
-    roca:   { tiro: 'Meteorito',        regate: 'Avalancha',       bloqueo: 'Muralla',         parada: 'Fortaleza' }
+    roca:   { tiro: 'Meteorito',        regate: 'Avalancha',       bloqueo: 'Muralla',         parada: 'Fortaleza' },
+    hielo: { tiro: 'Lanza de Escarcha', regate: 'Patinada', bloqueo: 'Glaciar', parada: 'Cerrojo Helado' },
+    tierra: { tiro: 'Terremoto', regate: 'Túnel', bloqueo: 'Zanja', parada: 'Arenas Movedizas' },
+    metal: { tiro: 'Martillazo', regate: 'Filo de Acero', bloqueo: 'Blindaje', parada: 'Imán Total' },
+    veneno: { tiro: 'Dardo Tóxico', regate: 'Niebla Morada', bloqueo: 'Charco Pegajoso', parada: 'Saco Viscoso' },
+    insecto: { tiro: 'Aguijón', regate: 'Enjambre', bloqueo: 'Telaraña', parada: 'Capullo' },
+    fuerza: { tiro: 'Cañonazo', regate: 'Carga de Toro', bloqueo: 'Llave', parada: 'Puño de Hierro' },
+    mente: { tiro: 'Tiro Curvo', regate: 'Espejismo', bloqueo: 'Lectura Mental', parada: 'Telequinesis' },
+    espectro: { tiro: 'Balón Fantasma', regate: 'Atravesar', bloqueo: 'Aparición', parada: 'Manos Invisibles' },
+    sombra: { tiro: 'Eclipse', regate: 'Paso en Sombra', bloqueo: 'Apagón', parada: 'Agujero Negro' },
+    dragon: { tiro: 'Rugido Dragón', regate: 'Vuelo Rasante', bloqueo: 'Cola Látigo', parada: 'Garra Suprema' },
+    luz: { tiro: 'Destello', regate: 'Reflejo', bloqueo: 'Prisma', parada: 'Aura' },
+    sonido: { tiro: 'Trallazo Sónico', regate: 'Ritmo', bloqueo: 'Onda de Choque', parada: 'Eco' }
   };
   const COSTE = { tiro: 34, regate: 22, bloqueo: 22, parada: 28 };
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const acotar = (v, a, b) => Math.max(a, Math.min(b, v));
   const porteria = lado => ({ x: W / 2, y: lado ? H - 4 : 4 });   // la que ATACA ese lado
-  const eficacia = (a, b) => M.TIPOS[a].gana === b ? 1.45 : M.TIPOS[b].gana === a ? 0.72 : 1;
+  const eficacia = (a, b) => M.TIPOS[a].gana.includes(b) ? 1.45 : M.TIPOS[b].gana.includes(a) ? 0.72 : 1;
 
   function crear(mundo, miId, rivalId, azar, auto) {
     azar = azar || Math.random;

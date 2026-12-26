@@ -22,6 +22,9 @@
       if (!usados.has(n)) { usados.add(n); return n; }
     }
   };
+  // Las familias de cada grupo se reparten entre tres tipos (los ids y los nombres no cambian).
+  const REPARTO = { fuego: ['fuego', 'dragon', 'luz'], hoja: ['hoja', 'insecto', 'veneno'], agua: ['agua', 'hielo', 'mente'],
+    rayo: ['rayo', 'metal', 'sonido'], viento: ['viento', 'espectro', 'sombra'], roca: ['roca', 'tierra', 'fuerza'] };
   Object.keys(PREFIJOS).forEach(tipo => {
     // Por tipo: 14 familias de tres etapas, 10 de dos y 6 solitarias, más dos leyendas.
     const planes = [...Array(14).fill(3), ...Array(10).fill(2), ...Array(6).fill(1)];
@@ -31,20 +34,22 @@
       let previa = null;
       for (let e = 0; e < largo; e++) {
         const base = (largo === 1 ? 66 : largo === 2 ? [54, 70][e] : [48, 62, 76][e]) + rareza * 3 + al(5) - 2;
-        const esp = { id: especies.length + 1, tipo, forma, rasgos, etapa: e, etapas: largo, rareza, puesto, base,
+        const esp = { id: especies.length + 1, tipo: REPARTO[tipo][f % 3], tipo0: tipo, forma, rasgos, etapa: e, etapas: largo, rareza, puesto, base,
           nombre: nombrar(tipo, largo === 1 ? 1 : e), de: previa ? previa.id : 0, a: 0 };
         if (previa) previa.a = esp.id;
         especies.push(esp);
         previa = esp;
       }
     });
-    LEYENDAS[tipo].forEach((nombre, i) => especies.push({ id: especies.length + 1, tipo, forma: i * 2 + 1, rasgos: al(100000), etapa: 2,
+    LEYENDAS[tipo].forEach((nombre, i) => especies.push({ id: especies.length + 1, tipo, tipo0: tipo, forma: i * 2 + 1, rasgos: al(100000), etapa: 2,
       etapas: 1, rareza: 3, puesto: i ? 'DEL' : 'MED', base: 91 + al(5), nombre, de: 0, a: 0 }));
   });
   /* Las criaturas de Tuxemon van detrás (ids 421 en adelante) y son las que salen casi siempre. */
   const TUX = typeof module !== 'undefined' ? require('./tux.js') : root.Tux;
   const TIPO = { wood: 'hoja', venom: 'hoja', fire: 'fuego', water: 'agua', frost: 'agua', lightning: 'rayo', metal: 'rayo',
     sky: 'viento', cosmic: 'viento', earth: 'roca', normal: 'roca', shadow: 'roca' };
+  const TIPO18 = { wood: 'hoja', venom: 'veneno', fire: 'fuego', water: 'agua', frost: 'hielo', lightning: 'rayo', metal: 'metal',
+    sky: 'viento', cosmic: 'mente', earth: 'tierra', normal: 'fuerza', shadow: 'sombra' };
   const porSlug = {}, base = especies.length;
   TUX.forEach((x, i) => { porSlug[x.s] = base + i + 1; });
   const dentro = l => l.map(s => porSlug[s]).filter(Boolean);
@@ -54,7 +59,7 @@
     const h = [...x.s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 100003, 7);
     const etapa = Math.min(2, anteriores(x)), etapas = Math.min(3, etapa + 1 + posteriores(x)), rareza = h % 7 === 0 ? 2 : h % 3 === 0 ? 1 : 0;
     const media = (etapas === 1 ? 66 : etapas === 2 ? [54, 70][Math.min(1, etapa)] : [48, 62, 76][etapa]) + rareza * 3 + h % 5 - 2;
-    especies.push({ id: base + i + 1, tux: x.s, autor: x.autor, tipo: TIPO[x.t] || 'roca', forma: 0, rasgos: h, etapa, etapas, rareza,
+    especies.push({ id: base + i + 1, tux: x.s, autor: x.autor, tipo: TIPO18[x.t] || 'fuerza', tipo0: TIPO[x.t] || 'roca', forma: 0, rasgos: h, etapa, etapas, rareza,
       puesto: ['POR', 'DEF', 'DEF', 'MED', 'MED', 'DEL', 'DEL'][h % 7], base: media, nombre: x.n, de: dentro(x.de)[0] || 0, a: dentro(x.a)[0] || 0 });
   });
   const fijas = especies.length, porId = new Map(especies.map(e => [e.id, e]));

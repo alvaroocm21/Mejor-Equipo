@@ -188,6 +188,8 @@
   const foto = (b, lado, sombra) => `<img alt="" class="${sombra ? 'sombra' : ''}" width="${lado}" height="${lado}" src="${A.criatura(b, sombra)}">`;
   const comoBicho = esp => ({ especie: esp.id });
   const pestanas = lista => `<div class="pestanas">${lista.map(([k, t]) => boton(t, 'sub', k, (sub || lista[0][0]) === k ? 'amarillo' : '')).join('')}</div>`;
+  const lista = l => l.map(k => M.TIPOS[k].nombre).join(', ');
+  const ventajas = tipo => `<div class="suave">Fuerte contra: <b>${lista(M.TIPOS[tipo].gana)}</b><br>Débil contra: <b>${lista(Object.keys(M.TIPOS).filter(k => M.TIPOS[k].gana.includes(tipo)))}</b></div>`;
   const STATS = { atq: 'Ataque', def: 'Defensa', vel: 'Velocidad' };
 
   function campo(e) {
@@ -320,6 +322,7 @@
     const tipo = sub || 'fuego', vistos = new Set(e.album);
     return titulo('album', 'Álbum') + `<div class="panel"><b class="pf">${e.album.length} / ${D.especies.length}</b> criaturas conseguidas<div class="progreso"><u style="width:${e.album.length / D.especies.length * 100}%"></u></div></div>` +
       pestanas(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre])) +
+      `<div class="panel">${ventajas(tipo)}</div>` +
       `<div class="panel album">${D.especies.filter(x => x.tipo === tipo).sort((a, b) => !!b.tux - !!a.tux).map(x => boton(foto(comoBicho(x), 56, !vistos.has(x.id)) + `<small>${x.id}. ${vistos.has(x.id) ? x.nombre : '???'}</small>`, 'especie', x.id, 'sinmarco')).join('')}</div>`;
   }
 
@@ -519,6 +522,7 @@
   }
 
   const NOTAS = [
+    ['19.0', '18 tipos con su tabla de ventajas.'],
     ['18.0', 'Pon tu propia imagen como escudo.'],
     ['17.0', 'Copia de seguridad para cambiar de móvil.'],
     ['16.0', 'Entreno por líneas, cofre, vestuario, calendario con fechas, códigos secretos y guía de Chispa.'],
@@ -652,6 +656,7 @@
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
+      ventajas(b.tipo) +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
       usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(Math.round(M.valor(b) * 0.8))}`, 'vender', b.id, 'rojo ancho') +

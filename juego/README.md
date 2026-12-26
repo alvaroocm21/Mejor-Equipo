@@ -39,6 +39,10 @@ En la pantalla de cuentas: «Guardar copia» crea un archivo con cuentas, criatu
 
 Cada cuenta puede usar una imagen propia como escudo (panel «Escudo» en Inicio).
 
+## Tipos
+
+18 tipos con tabla de ventajas propia (`TIPOS` en `engine.js`).
+
 ## Editor
 
 Para cualquier criatura se puede fijar la media mínima y máxima, el precio, la preevolución y la evolución.

@@ -15,7 +15,7 @@
     try { c = JSON.parse(texto); } catch (e) { return { error: 'Ese archivo no es una copia de FaunaGol.' }; }
     const m = c && c.juego === 'faunagol' && c.mundo;
     if (!m || !Array.isArray(m.equipos) || !m.equipos.every(e => e && Array.isArray(e.plantilla))) return { error: 'Ese archivo no es una copia de FaunaGol.' };
-    if (!(m.version <= 5)) return { error: 'La copia es de una versión más nueva: actualiza el juego.' };
+    if (!(m.version <= 6)) return { error: 'La copia es de una versión más nueva: actualiza el juego.' };
     return { copia: c, cuentas: m.equipos.filter(e => e.humano).map(e => e.nombre) };
   }
 

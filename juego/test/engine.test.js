@@ -120,7 +120,7 @@ test('formaciones, química, sobres y partidas antiguas', () => {
   viejo.version = 1;
   viejo.equipos = viejo.equipos.filter(x => !x.extranjero);
   viejo.equipos.forEach(x => { x.plantilla.length = 11; delete x.formacion; });
-  assert.strictEqual(M.migrar(viejo).version, 5);
+  assert.strictEqual(M.migrar(viejo).version, 6);
   const D = require('../src/main/assets/dex.js');
   assert.ok(viejo.equipos.filter(x => !x.extranjero).every(x => x.plantilla.every(b => D.especie(b.especie).tux)));
   assert.ok(viejo.equipos.every(x => M.once(x).length === 11));
@@ -241,4 +241,27 @@ test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () =
   assert.deepStrictEqual(vistos, { copa: 9, champions: 9 });
   assert.strictEqual(campeones.size, 6);
   assert.strictEqual(m.premios.length, 3);
+});
+
+test('18 tipos: tabla coherente, criaturas repartidas y partidas anteriores', () => {
+  const D = require('../src/main/assets/dex.js');
+  const tipos = Object.keys(M.TIPOS);
+  assert.strictEqual(tipos.length, 18);
+  tipos.forEach(a => {
+    const gana = M.TIPOS[a].gana, pierde = tipos.filter(b => M.TIPOS[b].gana.includes(a));
+    assert.ok(gana.length >= 2 && pierde.length >= 2, a);
+    gana.forEach(b => { assert.ok(M.TIPOS[b] && b !== a, a + '>' + b); assert.ok(!M.TIPOS[b].gana.includes(a), 'mutuo ' + a + ' ' + b); });
+    assert.ok(D.especies.filter(x => x.tipo === a).length >= 20, a);
+  });
+  assert.ok(D.especies.every(x => M.TIPOS[x.tipo]));
+  const m = M.nuevoMundo(16);
+  const p = M.crearPerfil(m, 'Uno', '#000000', '').equipo.plantilla;
+  p.forEach(b => { b.tipo = D.especie(b.especie).tipo0; });
+  p[0].tipo = D.especie(p[0].especie).tipo0 === 'rayo' ? 'agua' : 'rayo';      // cambiado con un prisma
+  const prisma = p[0].tipo;
+  m.version = 5;
+  M.migrar(m);
+  assert.strictEqual(m.version, 6);
+  assert.strictEqual(p[0].tipo, prisma);
+  assert.ok(p.slice(1).every(b => b.tipo === D.especie(b.especie).tipo));
 });
