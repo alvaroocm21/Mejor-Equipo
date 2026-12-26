@@ -57,6 +57,19 @@
     especies.push({ id: base + i + 1, tux: x.s, autor: x.autor, tipo: TIPO[x.t] || 'roca', forma: 0, rasgos: h, etapa, etapas, rareza,
       puesto: ['POR', 'DEF', 'DEF', 'MED', 'MED', 'DEL', 'DEL'][h % 7], base: media, nombre: x.n, de: dentro(x.de)[0] || 0, a: dentro(x.a)[0] || 0 });
   });
-  const api = { especies, RAREZAS, especie: id => especies[id - 1] };
+  const fijas = especies.length, porId = new Map(especies.map(e => [e.id, e]));
+  /* Criaturas que crea el usuario (ids 10001 en adelante). Las retiradas siguen existiendo para quien ya las tenga. */
+  function propias(lista) {
+    especies.splice(fijas).forEach(e => porId.delete(e.id));
+    lista.forEach(x => {
+      const previa = lista.find(y => y.a === x.id);
+      const esp = { id: x.id, propia: true, oculta: !!x.oculta, img: x.img || '', tipo: x.tipo, nombre: x.nombre, puesto: x.puesto, base: x.base,
+        forma: x.id % 6, rasgos: (x.id * 7919) % 100000, etapa: previa ? 1 : 0, etapas: previa || x.a ? 2 : 1, rareza: x.base >= 88 ? 3 : 1,
+        de: previa ? previa.id : 0, a: x.a || 0 };
+      especies.push(esp);
+      porId.set(esp.id, esp);
+    });
+  }
+  const api = { especies, RAREZAS, propias, especie: id => porId.get(id) };
   if (typeof module !== 'undefined') module.exports = api; else root.Dex = api;
 })(this);

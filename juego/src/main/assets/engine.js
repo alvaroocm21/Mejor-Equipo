@@ -69,11 +69,14 @@
   const elegir = (m, lista) => lista[Math.floor(azar(m) * lista.length)];
   const acotar = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  const poner = (b, esp) => Object.assign(b, { especie: esp.id, tipo: esp.tipo, nombre: esp.nombre });
+  const poner = (b, esp) => Object.assign(b, { especie: esp.id, tipo: esp.tipo, nombre: b.apodo || esp.nombre });
 
   /* Una especie cuya media ronde la pedida (las leyendas solo si se pide muy alto). */
   function especiePara(m, objetivo, puesto) {
-    const vale = e => (e.rareza === 3) === (objetivo >= 88) && Math.abs(e.base - objetivo) <= 6;
+    const vale = e => !e.oculta && (e.rareza === 3) === (objetivo >= 88) && Math.abs(e.base - objetivo) <= 6;
+    // Las creadas por el usuario salen la mitad de las veces que encajan.
+    const mias = D.especies.filter(e => e.propia && !e.oculta && Math.abs(e.base - objetivo) <= 12);
+    if (mias.length && azar(m) < 0.5) return elegir(m, mias);
     let lista = D.especies.filter(e => vale(e) && e.puesto === puesto);
     if (lista.length < 3 || azar(m) < 0.25) lista = D.especies.filter(vale);
     // Nueve de cada diez veces, una de Tuxemon (aunque su media se aleje algo más).
@@ -93,6 +96,23 @@
       variocolor: azar(m) < (suerte || 0.015), aspecto: esp.rasgos }, esp);
     b.potencial = acotar(b.media + Math.max(4, entero(m, 6, 30) - (b.edad - 17)), b.media, 99);
     return b;
+  }
+
+  /* Ficha directamente una criatura concreta (las del editor). */
+  function anadirPropia(m, e, idEspecie) {
+    const esp = D.especie(idEspecie);
+    if (!esp) return 'No existe.';
+    if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
+    const b = poner(crearBicho(m, esp.puesto, esp.base), esp);
+    Object.assign(b, { media: esp.base, potencial: acotar(esp.base + 10, esp.base, 99), aspecto: esp.rasgos, variocolor: false });
+    e.plantilla.push(b);
+    anotarAlbum(e, b);
+    return '';
+  }
+  function renombrar(b, nombre) {
+    nombre = String(nombre || '').trim().slice(0, 16);
+    b.apodo = nombre;
+    b.nombre = nombre || D.especie(b.especie).nombre;
   }
 
   /* Cambia de forma cuando su media alcanza la de la siguiente etapa. */
@@ -696,7 +716,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, cambiarFormacion, atributos, abrirSobre, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    anadirPropia, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

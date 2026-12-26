@@ -15,6 +15,10 @@ node --test juego/test/*.test.js          # pruebas de las reglas
 
 APK listo para instalar: `dist/FaunaGol.apk` (Android 7.0+).
 
+## Editor
+
+En «Editor» se crean criaturas propias (nombre, tipo, posición, media, evolución y dibujo) y en la ficha de cada jugador se le cambia el nombre.
+
 ## Criaturas de Tuxemon
 
 `src/main/assets/tux/` y `tux.js` salen del proyecto [Tuxemon](https://tuxemon.org) con `tools/tuxemon.py`.

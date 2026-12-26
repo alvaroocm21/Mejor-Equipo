@@ -5,6 +5,11 @@
   const app = document.getElementById('app'), modal = document.getElementById('modal');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  const PROPIAS = 'faunagol.propias';   // aparte de la partida: no se borran al empezar de cero
+  let propias = [];
+  try { propias = JSON.parse(localStorage.getItem(PROPIAS)) || []; } catch (e) { /* lista dañada */ }
+  window.Dex.propias(propias);
+  let borrador = null;                  // criatura que se está creando o cambiando
   let mundo = cargar();
   let yo = null;          // id del equipo con la sesión abierta
   let pantalla = 'cuentas';
@@ -230,6 +235,71 @@
       `<div class="panel album">${D.especies.filter(x => x.tipo === tipo).sort((a, b) => !!b.tux - !!a.tux).map(x => boton(foto(comoBicho(x), 56, !vistos.has(x.id)) + `<small>${x.id}. ${vistos.has(x.id) ? x.nombre : '???'}</small>`, 'especie', x.id, 'sinmarco')).join('')}</div>`;
   }
 
+  /* ---- editor de criaturas ---- */
+  const nueva = () => ({ id: 0, nombre: '', tipo: 'fuego', puesto: 'DEL', base: 70, a: 0, img: '' });
+  const opciones = (lista, actual) => lista.map(([k, t]) => `<option value="${k}" ${String(k) === String(actual) ? 'selected' : ''}>${t}</option>`).join('');
+  function vistaEditor() {
+    const x = borrador || (borrador = nueva());
+    const vista = x.img || (x.id ? A.criatura({ especie: x.id }) : '');
+    // Solo puede evolucionar a otra que no tenga ya una anterior ni lleve de vuelta a esta.
+    const vuelve = id => { for (let y = propias.find(p => p.id === id); y; y = propias.find(p => p.id === y.a)) if (y.id === x.id) return true; return false; };
+    const destinos = propias.filter(p => !p.oculta && p.id !== x.id && !(x.id && vuelve(p.id)) && !propias.some(q => q.a === p.id && q.id !== x.id));
+    return titulo('album', 'Editor') + mascota('Crea tus propias criaturas. Saldrán en sobres, mercado y rivales, y puedes meterlas ya en tu equipo.') +
+      `<div class="panel"><h2>${x.id ? 'Cambiar criatura' : 'Nueva criatura'}</h2>` +
+      `<label>Nombre</label><input data-e="nombre" maxlength="16" value="${esc(x.nombre)}" placeholder="Nombre">` +
+      `<label>Tipo</label><select data-e="tipo">${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), x.tipo)}</select>` +
+      `<label>Posición</label><select data-e="puesto">${opciones(Object.entries(M.PUESTOS), x.puesto)}</select>` +
+      `<label>Media (40 a 95)</label><input data-e="base" type="number" inputmode="numeric" min="40" max="95" value="${x.base}">` +
+      `<label>Evoluciona a</label><select data-e="a">${opciones([[0, 'Nadie'], ...destinos.map(p => [p.id, esc(p.nombre)])], x.a)}</select>` +
+      `<label>Dibujo (si no pones ninguno, se inventa uno)</label><input data-e="img" type="file" accept="image/*">` +
+      (vista ? `<div style="text-align:center"><img alt="" width="96" height="96" src="${vista}"></div>` : '') +
+      boton('Guardar', 'guardarCriatura', '', 'verde ancho') + (x.id ? boton('Cancelar', 'nuevaCriatura', '', 'ancho') : '') + '</div>' +
+      `<div class="panel"><h2>Mis criaturas</h2>${propias.filter(p => !p.oculta).map(p =>
+        `<div class="fila linea">${foto({ especie: p.id }, 40)}<div class="crece"><b>${esc(p.nombre)}</b><div class="suave">${M.TIPOS[p.tipo].nombre} · ${p.puesto} · ${p.base}</div></div>` +
+        boton('Fichar', 'ficharPropia', p.id, 'amarillo') + boton('✎', 'editarCriatura', p.id) +
+        boton(confirmando === 'retirar' + p.id ? '¿Seguro?' : '✕', 'retirar', p.id, 'rojo') + '</div>').join('') || '<div class="suave">Todavía no has creado ninguna.</div>'}</div>`;
+  }
+
+  function guardarPropias() {
+    localStorage.setItem(PROPIAS, JSON.stringify(propias));
+    D.propias(propias);
+  }
+  function guardarCriatura() {
+    const x = borrador;
+    x.nombre = x.nombre.trim();
+    if (!x.nombre) return 'Ponle un nombre.';
+    x.base = Math.max(40, Math.min(95, Math.round(Number(x.base)) || 70));
+    if (!x.id) x.id = propias.reduce((n, p) => Math.max(n, p.id), 10000) + 1;
+    const i = propias.findIndex(p => p.id === x.id), antes = propias.slice();
+    if (i < 0) propias.push(x); else propias[i] = x;
+    try { guardarPropias(); } catch (e) { propias = antes; D.propias(propias); return 'No queda sitio: usa menos dibujos.'; }
+    // Los jugadores que ya la tienen se actualizan (salvo el apodo que les hayas puesto).
+    mundo.equipos.forEach(q => q.plantilla.concat(q.cantera || []).concat(mundo.mercado).forEach(b => {
+      if (b.especie === x.id) Object.assign(b, { tipo: x.tipo, nombre: b.apodo || x.nombre });
+    }));
+    borrador = null;
+    return '';
+  }
+
+  /* Reduce la foto elegida a 64x64 para que ocupe poco. */
+  function leerDibujo(archivo) {
+    const lector = new FileReader();
+    lector.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 64;
+        const k = Math.min(64 / img.width, 64 / img.height);
+        c.getContext('2d').drawImage(img, (64 - img.width * k) / 2, 64 - img.height * k, img.width * k, img.height * k);
+        borrador.img = c.toDataURL('image/png');
+        pintar();
+      };
+      img.onerror = () => avisar('No se puede leer esa imagen.');
+      img.src = lector.result;
+    };
+    lector.readAsDataURL(archivo);
+  }
+
   function vistaRedes(e) {
     return titulo('redes', 'Redes') + `<div class="panel">Afición: <b>${e.aficion < 25 ? 'furiosa' : e.aficion < 45 ? 'inquieta' : e.aficion < 65 ? 'expectante' : e.aficion < 85 ? 'contenta' : 'entusiasmada'}</b><div class="progreso"><u style="width:${e.aficion}%"></u></div></div>` +
       (e.redes.map(x => `<div class="panel"><b>${esc(x.autor)}</b><div>${esc(x.texto)}</div><div class="suave">♥ ${x.likes}</div></div>`).join('') || '<div class="panel suave">Juega un partido y la afición hablará.</div>') +
@@ -287,7 +357,7 @@
     inicio: ['Inicio', vistaInicio], formacion: ['Formación', vistaFormacion], plantilla: ['Plantilla', vistaPlantilla], entreno: ['Entreno', vistaEntreno],
     calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
     estadio: ['Estadio', vistaEstadio], finanzas: ['Finanzas', vistaFinanzas], cantera: ['Cantera', vistaCantera], album: ['Álbum', vistaAlbum],
-    redes: ['Redes', vistaRedes], correo: ['Correo', vistaCorreo]
+    redes: ['Redes', vistaRedes], correo: ['Correo', vistaCorreo], editor: ['Editor', vistaEditor]
   };
 
   function pintar() {
@@ -302,7 +372,7 @@
     else {
       const sinLeer = e.correo.filter(x => !x.leido).length;
       h = cabecera(e) + VISTAS[pantalla][1](e) + '<nav>' + Object.entries(VISTAS).map(([k, [t]]) =>
-        boton(A.icono(k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
+        boton(A.icono(k === 'editor' ? 'album' : k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
     }
     const nav = app.querySelector('nav'), desliz = nav ? nav.scrollLeft : 0;
     app.innerHTML = h;
@@ -332,6 +402,7 @@
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
       `<div>${M.TIPOS[b.tipo].nombre} · ${M.PUESTOS[b.puesto]} · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €` +
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
+      `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
       usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(Math.round(M.valor(b) * 0.8))}`, 'vender', b.id, 'rojo ancho') +
       boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
@@ -384,8 +455,8 @@
     if (!b) return;
     const a = b.dataset.a, d = b.dataset.d, id = Number(d);
     const e = yo === null ? null : mundo.equipos[yo];
-    const clave = a === 'vender' || a === 'clausula' ? a + d : a;
-    if (['reiniciar', 'borrar', 'vender', 'clausula'].includes(a) && confirmando !== clave) {
+    const clave = a === 'vender' || a === 'clausula' || a === 'retirar' ? a + d : a;
+    if (['reiniciar', 'borrar', 'vender', 'clausula', 'retirar'].includes(a) && confirmando !== clave) {
       confirmando = clave;
       if (a === 'clausula') rivalModal(e, mundo.equipos[Number(d.split(':')[0])]);
       else if (a === 'vender' && modal.style.display === 'block') fichaModal(e, e.plantilla.find(x => x.id === id));
@@ -431,6 +502,23 @@
         break;
       }
       case 'sub': sub = d; break;
+      case 'guardarCriatura': error = guardarCriatura(); if (!error) avisar('Guardada.'); break;
+      case 'nuevaCriatura': borrador = null; break;
+      case 'editarCriatura': borrador = Object.assign({}, propias.find(p => p.id === id)); arriba = true; break;
+      case 'retirar': {
+        propias.find(p => p.id === id).oculta = true;
+        propias.forEach(p => { if (p.a === id) p.a = 0; });
+        borrador = null;
+        guardarPropias();
+        break;
+      }
+      case 'ficharPropia': error = M.anadirPropia(mundo, e, id); if (!error) avisar('¡En tu plantilla!'); break;
+      case 'apodo': {
+        const b2 = e.plantilla.find(x => x.id === id);
+        M.renombrar(b2, valorDe('apodo'));
+        fichaModal(e, b2);
+        break;
+      }
       case 'comprar': { const [clase, k] = d.split(':'); error = M.comprar(mundo, e, clase, k); if (!error) avisar('Comprado.'); break; }
       case 'medicina': case 'piedra': {
         const [quien, k] = d.split(':');
@@ -466,7 +554,13 @@
     if (arriba) window.scrollTo(0, 0);
   });
 
+  // El borrador se va guardando según se escribe.
+  document.addEventListener('input', ev => {
+    const campo = ev.target.dataset.e;
+    if (campo && campo !== 'img' && borrador) borrador[campo] = campo === 'a' ? Number(ev.target.value) : ev.target.value;
+  });
   document.addEventListener('change', ev => {
+    if (ev.target.dataset.e === 'img' && ev.target.files[0]) { leerDibujo(ev.target.files[0]); return; }
     const e = yo === null ? null : mundo.equipos[yo];
     if (!e) return;
     const t = ev.target;

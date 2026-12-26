@@ -80,3 +80,21 @@ test('formaciones, química, sobres y partidas antiguas', () => {
   assert.ok(viejo.equipos.every(x => x.plantilla.every(b => D.especie(b.especie).tux)));
   assert.ok(viejo.equipos.every(x => M.once(x).length === 11));
 });
+
+test('criaturas propias: se crean, se fichan, se renombran y evolucionan', () => {
+  const D = require('../src/main/assets/dex.js');
+  D.propias([{ id: 10001, nombre: 'Peque', tipo: 'rayo', puesto: 'DEL', base: 50, a: 10002 }, { id: 10002, nombre: 'Grande', tipo: 'rayo', puesto: 'DEL', base: 70 }]);
+  const m = M.nuevoMundo(8);
+  const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  assert.strictEqual(M.anadirPropia(m, e, 10001), '');
+  const b = e.plantilla[e.plantilla.length - 1];
+  assert.strictEqual(b.nombre, 'Peque');
+  M.renombrar(b, 'Mi Estrella');
+  assert.ok(M.evolucionar(b, true));
+  assert.strictEqual(b.especie, 10002);
+  assert.strictEqual(b.nombre, 'Mi Estrella');
+  M.renombrar(b, '');
+  assert.strictEqual(b.nombre, 'Grande');
+  D.propias([]);
+  assert.strictEqual(D.especie(10001), undefined);
+});
