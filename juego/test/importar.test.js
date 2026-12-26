@@ -42,3 +42,12 @@ test('el equipo nuevo recibe cada criatura propia una sola vez', () => {
   D.propias([]);
   D.ajustes({});
 });
+
+test('la imagen puede ser un enlace https, y se rechaza lo que no lo sea', () => {
+  const { filas } = I.leer('nombre;tipo;imagen\nUno;Agua;https://ejemplo.com/uno.png\nDos;Agua;http://ejemplo.com/dos.png', M.TIPOS);
+  const r = I.aplicar(filas, [], {}, D.especies, {});
+  assert.deepStrictEqual(r.propias.map(p => p.img), ['https://ejemplo.com/uno.png', '']);
+  assert.strictEqual(r.avisos.length, 1);
+  assert.strictEqual(D.imagenValida('https://a.com/x.png" onerror="alert(1)'), '');
+  assert.strictEqual(D.imagenValida('javascript:alert(1)'), '');
+});

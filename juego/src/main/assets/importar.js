@@ -63,6 +63,11 @@
     const propia = n => propias.find(p => !p.oculta && llano(p.nombre) === llano(n));
     const id = n => { const p = propia(n) || especies.find(e => !e.propia && llano(e.nombre) === llano(n)); return p ? p.id : 0; };
     const dibujo = (x, nombre) => {
+      if (/^http/i.test(x.imagen || '')) {
+        if (/^https:\/\/[^"'<>\s\\]+$/i.test(x.imagen)) return x.imagen;
+        avisos.push(`${nombre}: el enlace tiene que empezar por https:// y no llevar espacios.`);
+        return undefined;
+      }
       const k = clave(x.imagen || nombre), img = imagenes[k];
       if (img) usadas.add(k); else if (x.imagen) avisos.push(`${nombre}: no has elegido la imagen «${x.imagen}».`);
       return img;

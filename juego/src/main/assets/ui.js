@@ -375,6 +375,7 @@
       `<div class="crece"><label>Máxima (30-99)</label><input data-e="max" type="number" inputmode="numeric" value="${x.max}"></div></div>` +
       `<label>Evoluciona a</label><select data-e="a">${opciones([[0, 'Nadie'], ...destinos.map(p => [p.id, esc(p.nombre)])], x.a)}</select>` +
       `<label>Dibujo (si no pones ninguno, se inventa uno)</label><input data-e="img" type="file" accept="image/*">` +
+      `<input id="enlace" type="url" placeholder="…o pega un enlace https://">` +
       (vista ? `<div style="text-align:center"><img alt="" width="96" height="96" src="${vista}"></div>` : '') +
       boton('Guardar', 'guardarCriatura', '', 'verde ancho') + (x.id ? boton('Cancelar', 'nuevaCriatura', '', 'ancho') : '') + '</div>' +
       `<div class="panel"><h2>Mis criaturas</h2>${propias.filter(p => !p.oculta).map(p =>
@@ -386,7 +387,7 @@
   function panelImportar() {
     return `<div class="panel"><h2>Cargar desde archivos</h2><div class="suave">Elige a la vez la tabla (.csv) y las imágenes (mantén pulsado para marcar varias). Columnas:</div>` +
       `<pre class="formato">nombre;tipo;evoluciona_a;imagen\nRayito;Eléctrico;Rayazo;rayito.png\nRayazo;Eléctrico;;</pre>` +
-      `<div class="suave">Obligatorias: nombre, y tipo si es nueva. Sin columna «imagen» se busca una que se llame como la criatura.</div>` +
+      `<div class="suave">Obligatorias: nombre, y tipo si es nueva. «imagen» puede ser un archivo o un enlace https (con internet). Si la dejas vacía, se busca un archivo que se llame como la criatura.</div>` +
       `<input id="importar" type="file" multiple>` +
       (informe ? `<div class="informe">${informe.map(esc).join('<br>')}</div>` : '') + '</div>';
   }
@@ -412,9 +413,18 @@
     return t.includes('\ufffd') ? new TextDecoder('windows-1252').decode(bytes) : t;
   };
 
+  const carga = url => new Promise(listo => { const i = new Image(); i.onload = () => listo(true); i.onerror = () => listo(false); i.src = url; });
+  /* Comprueba que el enlace lleve a una imagen antes de guardarlo. */
+  async function leerEnlace(texto) {
+    const url = texto.trim();
+    if (D.imagenValida(url) && await carga(url)) return url;
+    avisar('Ese enlace no abre una imagen. Tiene que ser https y acabar en la propia imagen, no en una página.');
+    return '';
+  }
+
   async function ponerImagen(id, archivo) {
-    const img = await leerImagen(archivo);
-    if (!img) { avisar('No se puede leer esa imagen.'); return; }
+    const img = typeof archivo === 'string' ? await leerEnlace(archivo) : await leerImagen(archivo);
+    if (!img) { if (typeof archivo !== 'string') avisar('No se puede leer esa imagen.'); return; }
     const nuevos = Object.assign({}, ajustes, { [id]: Object.assign({}, ajustes[id], { img }) });
     try { localStorage.setItem(AJUSTES, JSON.stringify(nuevos)); } catch (e) { avisar('No queda sitio para más imágenes.'); return; }
     ajustes = nuevos;
@@ -457,6 +467,9 @@
       if (p) Object.assign(b, { tipo: p.tipo, nombre: b.apodo || p.nombre });
     }));
     guardar();
+    for (const url of [...new Set(filas.map(x => x.imagen).filter(x => /^https:/i.test(x || '')))]) {
+      if (!await carga(url)) r.avisos.push(`No se abre el enlace ${url}`);
+    }
     informe = [`${r.tocadas.length} criatura(s) cargadas, ${r.nuevas} nuevas.`].concat(mal, r.avisos).slice(0, 30);
     borrador = null;
     pintar();
@@ -478,6 +491,7 @@
         lista.filter(y => y.id !== x.id).map(y => `<option value="${y.id}" ${actual === y.id ? 'selected' : ''}>${esc(y.nombre)}</option>`).join('') + '</select>').join('') +
       `<div class="suave">${cadenaDe(x)}</div>` +
       `<label>Imagen (se guarda al elegirla)</label><input id="ajImg" data-d="${x.id}" type="file" accept="image/*">` +
+      `<input id="ajUrl" data-d="${x.id}" type="url" placeholder="…o pega un enlace https://">` +
       boton('Guardar', 'guardarAjuste', x.id, 'verde ancho') + (ajustes[x.id] ? boton('Volver a lo automático', 'quitarAjuste', x.id, 'ancho') : '') + '</div>';
   }
 
@@ -644,6 +658,7 @@
   }
 
   const NOTAS = [
+    ['30.0', 'La imagen de una criatura puede ser un enlace.'],
     ['29.0', 'El archivo de criaturas es más corto: nombre, tipo, evolución e imagen.'],
     ['28.0', 'Todos pueden jugar en cualquier posición y puedes poner la imagen a cualquier criatura.'],
     ['27.0', 'Carga tus criaturas desde una tabla CSV y sus imágenes.'],
@@ -1063,6 +1078,8 @@
     }
     if (ev.target.id === 'escudo' && ev.target.files[0] && yo !== null) { leerEscudo(ev.target.files[0], mundo.equipos[yo]); return; }
     if (ev.target.id === 'ajImg' && ev.target.files[0]) { ponerImagen(Number(ev.target.dataset.d), ev.target.files[0]); return; }
+    if (ev.target.id === 'ajUrl' && ev.target.value.trim()) { ponerImagen(Number(ev.target.dataset.d), ev.target.value); return; }
+    if (ev.target.id === 'enlace' && ev.target.value.trim()) { leerEnlace(ev.target.value).then(url => { if (url && borrador) { borrador.img = url; pintar(); } }); return; }
     if (ev.target.id === 'importar' && ev.target.files.length) { importar([...ev.target.files]); return; }
     if (ev.target.dataset.e === 'img' && ev.target.files[0]) { leerDibujo(ev.target.files[0]); return; }
     const t = ev.target;
