@@ -139,7 +139,8 @@
     });
     if (humanos.length) h += boton(M.todosListos(mundo) ? '▶ Jugar ' + (mundo.ronda ? `${mundo.ronda.nombre} · ${mundo.ronda.fase}` : 'jornada ' + (mundo.jornada + 1)) : 'Faltan cuentas por marcarse listas', 'jugar', '', 'verde ancho', !M.todosListos(mundo));
     if (humanos.length < M.MAX_PERFILES) {
-      h += `<div class="panel"><h2>Nueva cuenta</h2><input id="nombre" maxlength="24" placeholder="Nombre del equipo">` +
+      h += `<div class="panel"><h2>Nueva cuenta</h2><p class="suave">Todas tus cuentas juegan en la misma liga.</p><input id="nombre" maxlength="24" placeholder="Nombre del equipo">` +
+        `<input id="mediaIni" type="number" inputmode="numeric" min="1" max="150" placeholder="Media de la plantilla (opcional)">` +
         `<input id="color" type="color" value="#e8603c"><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN de 4 cifras (opcional)">` +
         (propias.some(p => !p.oculta) ? '<label class="casilla"><input id="conPropias" type="checkbox" checked> Empezar con mis criaturas</label>' : '') +
         `${boton('Crear equipo', 'crear', '', 'rosa ancho')}</div>`;
@@ -689,6 +690,7 @@
   }
 
   const NOTAS = [
+    ['43.0', 'Al crear una cuenta puedes elegir la media de la plantilla.'],
     ['42.0', 'Medias de 1 a 150 y media propia para cada megaevolución.'],
     ['41.0', 'Los nombres de las cartas se ven enteros.'],
     ['40.0', 'Varias megaevoluciones por criatura: se elige en su ficha.'],
@@ -1030,10 +1032,12 @@
       case 'crear': {
         const casilla = document.getElementById('conPropias');
         const mias = casilla && casilla.checked ? propias.filter(p => !p.oculta).sort(() => Math.random() - 0.5).sort((a, b) => b.base - a.base).map(p => p.id) : [];
+        const media = valorDe('mediaIni').trim();
+        if (media && !(Number(media) >= 1 && Number(media) <= 150)) { error = 'La media va de 1 a 150.'; break; }
         // Sin cuentas todavía, la liga se rehace para que los rivales también las usen.
         if (mias.length && !mundo.equipos.some(q => q.humano)) mundo = M.nuevoMundo(Date.now() | 0);
         const r = M.crearPerfil(mundo, valorDe('nombre'), valorDe('color'), valorDe('pin'));
-        if (r.error) error = r.error; else { M.ficharPropias(mundo, r.equipo, mias); abrirSesion(r.equipo.id); arriba = true; }
+        if (r.error) error = r.error; else { if (media) M.ponerMedia(mundo, r.equipo, media, mias.length > 0); else M.ficharPropias(mundo, r.equipo, mias); abrirSesion(r.equipo.id); arriba = true; }
         break;
       }
       case 'entrar': if (mundo.equipos[id].pin) entrando = id; else { abrirSesion(id); arriba = true; } break;

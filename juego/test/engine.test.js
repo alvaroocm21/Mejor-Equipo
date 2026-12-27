@@ -360,3 +360,16 @@ test('una partida anterior recibe la Copa del Rey', () => {
   m.copas = m.copas.filter(c => c.id !== 'rey');
   assert.ok(M.migrar(m).copas.some(c => c.id === 'rey'));
 });
+
+test('plantilla con la media pedida, en la misma liga', () => {
+  const m = M.nuevoMundo(94);
+  const a = M.crearPerfil(m, 'Uno', '#000000', '').equipo, b = M.crearPerfil(m, 'Dos', '#111111', '').equipo;
+  assert.strictEqual(M.ponerMedia(m, a, 90), '');
+  assert.strictEqual(M.ponerMedia(m, b, 55), '');
+  assert.ok(a.plantilla.every(x => x.media === 90));
+  assert.strictEqual(M.fuerza(a).media, 90);
+  assert.strictEqual(M.fuerza(b).media, 55);
+  assert.strictEqual(a.plantilla.length, 16);
+  assert.ok(m.calendario.some(j => j.some(p => p.includes(a.id) && p.includes(b.id))));
+  assert.ok(M.ponerMedia(m, a, 500));
+});

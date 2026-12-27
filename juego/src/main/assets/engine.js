@@ -373,6 +373,30 @@
     return { equipo: e };
   }
 
+  /* Plantilla nueva con la media pedida: se buscan criaturas cuyo rango la admita (o las que más se acerquen). */
+  function ponerMedia(m, e, media, soloMias) {
+    media = Math.round(Number(media));
+    if (!(media >= 1 && media <= 150)) return 'La media va de 1 a 150.';
+    const rango = x => { const a = D.ajuste(x.id); return a && a.min ? [a.min, a.max] : null; };
+    const lejos = x => { const r = rango(x); return r ? Math.max(0, r[0] - media, media - r[1]) : 0; };
+    let visibles = D.especies.filter(x => !x.oculta);
+    if (soloMias && visibles.some(x => x.propia)) visibles = visibles.filter(x => x.propia);
+    const usadas = new Set();
+    e.plantilla = huecos(e).map(h => h.puesto).concat(BANQUILLO).map(puesto => {
+      const libres = visibles.filter(x => !usadas.has(x.id)), lista = libres.length ? libres : visibles;
+      const cerca = Math.min(...lista.map(lejos));
+      const esp = elegir(m, lista.filter(x => lejos(x) === cerca));
+      usadas.add(esp.id);
+      const b = poner(crearBicho(m, puesto, media), esp), r = rango(esp);
+      b.media = r ? acotar(media, r[0], r[1]) : media;
+      Object.assign(b, { aspecto: esp.rasgos, potencial: acotar(b.media + 8, b.media, tope(b)) });
+      anotarAlbum(e, b);
+      return b;
+    });
+    autoAlinear(e);
+    return '';
+  }
+
   function borrarPerfil(m, id) {
     const e = m.equipos[id];
     delete e.escudo;
@@ -1175,7 +1199,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
