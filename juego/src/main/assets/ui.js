@@ -307,7 +307,7 @@
       `<div class="panel">${boton('Mejor once', 'auto', '', 'verde ancho')}` +
       `<div class="fila pf"><span class="crece">Media ${f.media}</span><span class="crece">Ataque ${Math.round(f.ataque)}</span><span class="crece">Defensa ${Math.round(f.defensa)}</span><span>Química ${M.nivelQuimica(e)}/100</span></div>` +
       `<select id="capitan">${M.once(e).map(x => `<option value="${x.b.id}" ${x.b.id === capitanDe(e) ? 'selected' : ''}>Capitán: ${esc(x.b.nombre)}</option>`).join('')}</select></div>` +
-      `<div class="campo-caja"><select id="formacion" class="esquina" aria-label="Formación">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${campo(e)}</div>` + '<p class="panel suave">Toca un puesto para elegir quién juega, o deja pulsada una criatura y arrástrala sobre otra para cambiarlas. Las líneas doradas unen vecinos que comparten tipo o son pareja y las negras, los que no tienen química: cuanta más química, mejores juegan y pueden tirar en dúo.</p>' +
+      `<div class="campo-caja"><select id="formacion" class="esquina" aria-label="Formación">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${campo(e)}</div>` +
       `<div class="panel reservas"><h2>Reservas</h2><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
   }
 
@@ -808,6 +808,7 @@
   }
 
   const NOTAS = [
+    ['52.0', 'Formación sin el texto de ayuda.'],
     ['51.0', 'Cada jugador tiene su posición concreta y baja si juega fuera de ella.'],
     ['50.0', 'Deja pulsada una criatura y arrástrala sobre otra para cambiarlas.'],
     ['49.0', 'Las imágenes de los tipos se pueden poner desde la primera pantalla.'],
