@@ -7,6 +7,17 @@
     return Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0');
   }).join('');
 
+  /* ---- tipos: la imagen que pone el usuario; si no, una chapa de color con sus tres primeras letras ---- */
+  const ICONOS = 'faunagol.iconos';
+  let iconos = null;
+  const iconosTipo = () => { if (!iconos) { try { iconos = JSON.parse(localStorage.getItem(ICONOS)) || {}; } catch (e) { iconos = {}; } } return iconos; };
+  function ponerIconos(nuevos) { localStorage.setItem(ICONOS, JSON.stringify(nuevos)); iconos = nuevos; }
+  function tipo(t) {
+    const x = window.Motor.TIPOS[t], img = iconosTipo()[t];
+    return /^data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+$/.test(img || '') ? `<img class="ico-tipo" alt="${x.nombre}" title="${x.nombre}" src="${img}">`
+      : `<i class="ico-tipo" title="${x.nombre}" style="background:${x.color}">${x.nombre.slice(0, 3)}</i>`;
+  }
+
   /* ---- criaturas de 32x32: seis cuerpos y muchos rasgos, fijos por especie ---- */
   const cache = {};
   const CONTRASTE = { fuego: '#ffd04a', hoja: '#f28fc0', agua: '#9be8ff', rayo: '#3b3b58', viento: '#ffffff', roca: '#6fbf73', hielo: '#ffffff', tierra: '#5a3d1e', metal: '#e8b923', veneno: '#7fe06a', insecto: '#e8603c', fuerza: '#ffd08a', mente: '#7fc7f0', espectro: '#c9f07f', sombra: '#d9283f', dragon: '#ffcb3d', luz: '#ffffff', sonido: '#3b8ee0' };
@@ -150,5 +161,5 @@
     document.body.style.backgroundImage = `url(${c.toDataURL()})`;
   }
 
-  window.Arte = { criatura, icono, estadio, tono };
+  window.Arte = { tipo, iconosTipo, ponerIconos, criatura, icono, estadio, tono };
 })();

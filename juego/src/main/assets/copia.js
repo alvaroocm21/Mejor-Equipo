@@ -1,7 +1,7 @@
 /* Copia de seguridad: toda la partida en un archivo para llevarla a otro dispositivo. */
 (function (root) {
   'use strict';
-  const CLAVES = { mundo: 'faunagol.v1', propias: 'faunagol.propias', ajustes: 'faunagol.ajustes' };
+  const CLAVES = { mundo: 'faunagol.v1', propias: 'faunagol.propias', ajustes: 'faunagol.ajustes', iconos: 'faunagol.iconos' };
 
   function crear(almacen) {
     const c = { juego: 'faunagol', fecha: new Date().toISOString() };
@@ -21,6 +21,7 @@
 
   function restaurar(almacen, c) {
     Object.entries(CLAVES).forEach(([k, clave]) => {
+      if (k === 'iconos' && !c[k]) return;       // copias antiguas: se conservan las del móvil
       if (c[k] === null || c[k] === undefined) almacen.removeItem(clave);
       else almacen.setItem(clave, JSON.stringify(c[k]));
     });

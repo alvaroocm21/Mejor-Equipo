@@ -96,7 +96,7 @@
       else s.correr(masCercano(pt, s.jugadores.filter(x => x.lado === 0 && !x.por)), [pt]);
     };
 
-    const etiquetas = (b, tag) => M.tiposDe(b).map(t => `<${tag} class="tipo" style="background:${M.TIPOS[t].color}">${M.TIPOS[t].nombre}</${tag}>`).join('');
+    const etiquetas = (b, tag) => M.tiposDe(b).map(t => `<${tag} class="tipo" style="background:${M.TIPOS[t].color}">${A.iconosTipo()[t] ? A.tipo(t) : ''}${M.TIPOS[t].nombre}</${tag}>`).join('');
 
     /* ---- paneles ---- */
     const retrato = (p, clase) => `<div class="quien ${clase}"><img alt="" src="${A.criatura(p.bicho)}"><div class="crece"><b>${esc(p.bicho.nombre)}</b>` +

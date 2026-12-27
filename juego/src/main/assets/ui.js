@@ -58,7 +58,7 @@
   function carta(b, o) {
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || b.puesto}</small></div>` +
-      `<div class="foto"><img alt="" src="${A.criatura(b)}"></div><span class="cara">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div><span class="cara">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
       `<div class="precio">${M.valor(b)} €</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
@@ -199,7 +199,7 @@
   const comoBicho = esp => ({ especie: esp.id });
   const pestanas = lista => `<div class="pestanas">${lista.map(([k, t]) => boton(t, 'sub', k, (sub || lista[0][0]) === k ? 'amarillo' : '')).join('')}</div>`;
   const lista = l => l.map(k => M.TIPOS[k].nombre).join(', ') || 'ninguno';
-  const nombreTipo = b => M.tiposDe(b).map(t => M.TIPOS[t].nombre).join(' / ');
+  const nombreTipo = b => M.tiposDe(b).map(t => A.tipo(t) + ' ' + M.TIPOS[t].nombre).join(' / ');
   const ventajas = (tipo, tipo2) => {
     const mios = M.tiposDe({ tipo, tipo2 }), todos = Object.keys(M.TIPOS);
     const dano = k => mios.reduce((n, t) => n * (M.TIPOS[k].gana.includes(t) ? 2 : M.TIPOS[k].nulo.includes(t) ? 0 : M.TIPOS[k].poco.includes(t) ? 0.5 : 1), 1);
@@ -232,10 +232,10 @@
     const f = M.fuerza(e);
     const reservas = e.plantilla.filter(b => !e.titulares.includes(b.id));
     return titulo('formacion', 'Formación') +
-      `<div class="panel"><h2>Cambiar formación</h2><div class="formaciones">${Object.keys(M.FORMACIONES).map(k => boton(k, 'formacion', k, k === e.formacion ? 'amarillo' : '')).join('')}</div>${boton('Mejor once', 'auto', '', 'verde ancho')}` +
+      `<div class="panel">${boton('Mejor once', 'auto', '', 'verde ancho')}` +
       `<div class="fila pf"><span class="crece">Media ${f.media}</span><span class="crece">Ataque ${Math.round(f.ataque)}</span><span class="crece">Defensa ${Math.round(f.defensa)}</span><span>Química ${M.nivelQuimica(e)}/100</span></div>` +
       `<select id="capitan">${M.once(e).map(x => `<option value="${x.b.id}" ${x.b.id === capitanDe(e) ? 'selected' : ''}>Capitán: ${esc(x.b.nombre)}</option>`).join('')}</select></div>` +
-      campo(e) + '<p class="panel suave">Toca un puesto para elegir quién juega. Las líneas doradas unen vecinos que comparten tipo o son pareja y las negras, los que no tienen química: cuanta más química, mejores juegan y pueden tirar en dúo.</p>' +
+      `<div class="campo-caja"><select id="formacion" class="esquina" aria-label="Formación">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${campo(e)}</div>` + '<p class="panel suave">Toca un puesto para elegir quién juega. Las líneas doradas unen vecinos que comparten tipo o son pareja y las negras, los que no tienen química: cuanta más química, mejores juegan y pueden tirar en dúo.</p>' +
       `<div class="panel"><h2>Reservas</h2><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
   }
 
@@ -380,7 +380,7 @@
     const vuelve = id => { for (let y = propias.find(p => p.id === id); y; y = propias.find(p => p.id === y.a)) if (y.id === x.id) return true; return false; };
     const destinos = propias.filter(p => !p.oculta && p.id !== x.id && !(x.id && vuelve(p.id)) && !propias.some(q => q.a === p.id && q.id !== x.id));
     const mias = propias.filter(p => !p.oculta), halladas = mias.filter(p => p.nombre.toLowerCase().includes(busca.toLowerCase()));
-    return titulo('album', 'Editor') + mascota('Crea tus propias criaturas y fija la valoración y el precio de cualquiera.') + panelImportar() + panelSolo() + panelAjuste() +
+    return titulo('album', 'Editor') + mascota('Crea tus propias criaturas y fija la valoración y el precio de cualquiera.') + panelImportar() + panelIconos() + panelSolo() + panelAjuste() +
       `<div class="panel"><h2>${x.id ? 'Cambiar criatura' : 'Nueva criatura'}</h2>` +
       `<label>Nombre</label><input data-e="nombre" maxlength="16" value="${esc(x.nombre)}" placeholder="Nombre">` +
       `<label>Tipo</label><select data-e="tipo">${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), x.tipo)}</select>` +
@@ -413,6 +413,46 @@
   }
   /* La primera vez que hay suficientes criaturas propias, las del juego se quitan solas. */
   const revisarSolo = () => { if (!ajustes.solo && cuantasMias() >= MINIMO) { usarSolo(true); return true; } return false; };
+
+  function panelIconos() {
+    const puestos = A.iconosTipo();
+    return `<div class="panel"><h2>Imágenes de los tipos</h2><div class="suave">Toca un tipo para elegir su imagen. O elige varias a la vez, llamadas como el tipo (fuego.png, agua.png…).</div>` +
+      `<input id="icoVarios" type="file" accept="image/*" multiple><div class="rejilla-tipos">${Object.entries(M.TIPOS).map(([k, t]) =>
+        `<label>${A.tipo(k)}<span>${t.nombre}</span><input type="file" accept="image/*" data-tipo="${k}"></label>`).join('')}</div>` +
+      (Object.keys(puestos).length ? boton('Quitar todas las imágenes', 'quitarIconos', '', 'ancho') : '') + '</div>';
+  }
+
+  /* Cada imagen se guarda pequeña, a 64 píxeles. */
+  async function ponerIconos(pares) {
+    const nuevos = Object.assign({}, A.iconosTipo()), mal = [];
+    for (const [tipo, archivo] of pares) {
+      const img = await new Promise(listo => {
+        const url = URL.createObjectURL(archivo), i = new Image();
+        i.onload = () => {
+          const c = document.createElement('canvas'), k = Math.min(64 / i.width, 64 / i.height);
+          c.width = c.height = 64;
+          c.getContext('2d').drawImage(i, (64 - i.width * k) / 2, (64 - i.height * k) / 2, i.width * k, i.height * k);
+          URL.revokeObjectURL(url);
+          listo(c.toDataURL('image/png'));
+        };
+        i.onerror = () => { URL.revokeObjectURL(url); listo(''); };
+        i.src = url;
+      });
+      if (img) nuevos[tipo] = img; else mal.push(archivo.name);
+    }
+    try { A.ponerIconos(nuevos); } catch (e) { avisar('No queda sitio para más imágenes.'); return; }
+    avisar(mal.length ? 'No se puede leer: ' + mal.join(', ') : 'Imágenes guardadas.');
+    pintar();
+  }
+
+  function iconosPorNombre(archivos) {
+    const llano = t => I.clave(t);
+    const porNombre = new Map(Object.entries(M.TIPOS).map(([k, t]) => [llano(t.nombre), k]));
+    const pares = [], sin = [];
+    archivos.forEach(f => { const k = porNombre.get(llano(f.name)); if (k) pares.push([k, f]); else sin.push(f.name); });
+    if (sin.length) avisar('No sé a qué tipo corresponde: ' + sin.join(', '));
+    if (pares.length) ponerIconos(pares);
+  }
 
   function panelSolo() {
     const on = ajustes.solo && ajustes.solo.on;
@@ -696,6 +736,7 @@
   }
 
   const NOTAS = [
+    ['48.0', 'Formación en la esquina del campo y tus imágenes para los tipos.'],
     ['47.0', 'La línea negra, más fina.'],
     ['46.0', 'Líneas negras sin química y botones para cambiar de formación.'],
     ['45.0', 'Fuera de su puesto rinden menos, medias variadas y la edad hace mejorar o decaer.'],
@@ -1087,7 +1128,7 @@
         fichaModal(e, b2);
         break;
       }
-      case 'formacion': M.cambiarFormacion(e, d); break;
+      case 'quitarIconos': A.ponerIconos({}); break;
       case 'apodo': {
         const b2 = e.plantilla.find(x => x.id === id);
         M.renombrar(b2, valorDe('apodo'));
@@ -1149,6 +1190,8 @@
     if (ev.target.id === 'ajUrl' && ev.target.value.trim()) { ponerImagen(Number(ev.target.dataset.d), ev.target.value); return; }
     if (ev.target.id === 'enlace' && ev.target.value.trim()) { leerEnlace(ev.target.value).then(url => { if (url && borrador) { borrador.img = url; pintar(); } }); return; }
     if (ev.target.id === 'importar' && ev.target.files.length) { importar([...ev.target.files]); return; }
+    if (ev.target.dataset.tipo && ev.target.files[0]) { ponerIconos([[ev.target.dataset.tipo, ev.target.files[0]]]); return; }
+    if (ev.target.id === 'icoVarios' && ev.target.files.length) { iconosPorNombre([...ev.target.files]); return; }
     if (ev.target.dataset.e === 'img' && ev.target.files[0]) { leerDibujo(ev.target.files[0]); return; }
     const t = ev.target;
     if (t.id === 'especie') { ajustando = Number(t.value); pintar(); return; }

@@ -34,18 +34,17 @@ nav button { flex: 1 1 0; min-width: 0; background: none; border: 3px solid tran
 nav button svg { display: block; margin: 0 auto 2px; }
 nav button.activo { background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); }
 .campo { position: relative; aspect-ratio: 5 / 7; background: repeating-linear-gradient(#5cc157 0 10%, #52b350 10% 20%); border: 4px solid var(--tinta); margin: 10px 0; }
-.formaciones { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; } .formaciones button { flex: 1 0 28%; font-size: 12px; padding: 6px 2px; }
 .campo > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .puesto { position: absolute; width: 17%; aspect-ratio: 3 / 4.1; transform: translate(-50%, -50%); background: rgba(255,255,255,.22); border: 2px solid #eaffea; box-shadow: none; padding: 0; color: #fff; }
 .puesto:active { transform: translate(-50%, -50%); }
-.puesto i { position: absolute; top: 1px; right: 3px; font: 700 10px Pixel; font-style: normal; }
+.puesto > i { position: absolute; top: 1px; right: 3px; font: 700 10px Pixel; font-style: normal; }
 .puesto .carta { width: 100%; height: 100%; }
 .carta { display: flex; flex-direction: column; position: relative; width: 100%; border: 3px solid var(--tinta); padding: 2px 3px 4px; text-align: center; color: var(--tinta); background: #e0a671; box-shadow: inset 0 -4px 0 rgba(0,0,0,.18); font-family: Texto; }
 .carta.plata { background: #dfe4f2; } .carta.oro { background: #ffd755; }
 .carta .cab { display: flex; justify-content: space-between; font: 700 13px Pixel; line-height: 1.1; }
 .carta .cab small { font-size: 9px; } .carta .cab .fuera { color: #c4262f; }
 .carta .foto { border: 2px solid var(--tinta); background: linear-gradient(#8fd4ee 0 55%, #e9f3c4 55%); line-height: 0; }
-.carta .foto img { width: 100%; }
+.carta .foto { position: relative; } .carta .foto > img { width: 100%; }
 .carta .nom { flex: none; font: 800 10px/1.3 Texto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .carta .precio { font: 700 10px Pixel; background: rgba(0,0,0,.14); }
 .carta .energia { height: 3px; background: #2fae45; margin-top: 2px; }
@@ -55,7 +54,7 @@ nav button.activo { background: var(--amarillo); color: var(--tinta); border-col
 .puesto .carta { padding: 1px 2px 3px; border-width: 2px; }
 .puesto .carta .cab { font-size: 11px; } .puesto .carta .nom { font-size: 9px; line-height: 12px; } .puesto .carta .nom.largo { font-size: 7.5px; letter-spacing: -.2px; }
 /* En el campo la carta mide siempre lo mismo: cede la foto, nunca el nombre. */
-.puesto .carta .foto { flex: 1 1 0; min-height: 0; overflow: hidden; } .puesto .carta .foto img { height: 100%; object-fit: contain; }
+.puesto .carta .foto { flex: 1 1 0; min-height: 0; overflow: hidden; } .puesto .carta .foto > img { height: 100%; object-fit: contain; }
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 10px; }
 button.sinmarco { background: none; border: 0; box-shadow: none; padding: 0; }
 .oferta { position: relative; display: grid; grid-template-columns: 90px 1fr; gap: 10px; }
@@ -200,3 +199,15 @@ img[src^="tux/"] { image-rendering: pixelated; }
 img[src^="https:"] { image-rendering: auto; }
 img.sombra[src^="tux/"] { filter: brightness(0) opacity(.6); }
 .carta .vario ~ .foto img[src^="tux/"] { filter: hue-rotate(140deg); }
+
+.campo-caja { position: relative; }
+select.esquina { position: absolute; z-index: 3; top: 6px; left: 6px; width: auto; max-width: 36%; margin: 0; padding: 3px 4px; font-size: 12px; }
+.ico-tipo { display: inline-block; width: 16px; height: 16px; vertical-align: middle; object-fit: contain; }
+i.ico-tipo { border-radius: 50%; border: 1px solid var(--tinta); box-sizing: border-box; font: 800 6px/14px Texto; font-style: normal; text-align: center; text-transform: uppercase; color: #fff; text-shadow: 0 0 2px #000; }
+.carta .tipos { position: absolute; left: 1px; bottom: 1px; display: flex; gap: 1px; line-height: 0; } .carta .tipos i.ico-tipo { line-height: 12px; }
+.carta .tipos .ico-tipo { width: 15px; height: 15px; } .puesto .carta .tipos .ico-tipo { width: 14px; height: 14px; }
+.deslizable .carta .tipos .ico-tipo { width: 44px; height: 44px; } .deslizable .carta .tipos i.ico-tipo { font-size: 15px; line-height: 42px; }
+.tipo .ico-tipo { width: 13px; height: 13px; margin-right: 2px; }
+.rejilla-tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0; }
+.rejilla-tipos label { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; margin: 0; border: 2px solid var(--tinta); background: #fff; font-size: 11px; }
+.rejilla-tipos input { display: none; } .rejilla-tipos .ico-tipo { width: 32px; height: 32px; } .rejilla-tipos i.ico-tipo { font-size: 10px; line-height: 30px; }
