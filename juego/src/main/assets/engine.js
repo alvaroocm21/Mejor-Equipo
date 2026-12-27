@@ -160,7 +160,8 @@
 
   /* Megaevoluciones: solo existen si alguna criatura las tiene definidas. */
   const hayMegas = () => D.especies.some(e => e.mega && !e.oculta);
-  const megaDe = b => { const e = D.especie(b.especie); return e && e.mega || null; };
+  const megasDe = b => { const e = D.especie(b.especie); return e && e.mega ? [e.mega, ...(e.mega.otras || [])] : []; };
+  const megaDe = b => { const l = megasDe(b); return l[b.megaVar] || l[0] || null; };      // con varias, la que se elija en su ficha
 
   /* Mete en la plantilla las criaturas del usuario; si no caben, salen las más flojas que no sean suyas. */
   function ficharPropias(m, e, ids) {
@@ -1170,7 +1171,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, hayMegas, megaDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

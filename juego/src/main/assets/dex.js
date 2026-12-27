@@ -65,7 +65,7 @@
   const fijas = especies.length, porId = new Map(especies.map(e => [e.id, e]));
   const imagenValida = t => /^(data:[^"'<>\s]*|https:\/\/[^"'<>\s\\]+)$/i.test(t || '') ? t : '';
   /* La forma mega de una criatura: nombre, tipos y, si la tiene, su propio dibujo. */
-  const formaMega = (m, e) => m && m.nombre ? { nombre: String(m.nombre).replace(/[<>"]/g, ''), tipo: m.tipo || e.tipo, tipo2: m.tipo ? m.tipo2 || '' : e.tipo2 || '', img: imagenValida(m.img) } : null;
+  const formaMega = (m, e) => m && m.nombre ? Object.assign({ nombre: String(m.nombre).replace(/[<>"]/g, ''), tipo: m.tipo || e.tipo, tipo2: m.tipo ? m.tipo2 || '' : e.tipo2 || '', img: imagenValida(m.img) }, m.otras && m.otras.length ? { otras: m.otras.map(o => formaMega(o, e)).filter(Boolean) } : {}) : null;
   /* Criaturas que crea el usuario (ids 10001 en adelante). Las retiradas siguen existiendo para quien ya las tenga. */
   function propias(lista) {
     especies.splice(fijas).forEach(e => porId.delete(e.id));

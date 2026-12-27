@@ -107,3 +107,17 @@ test('megaevoluciones del archivo: se activan solas, solo en quien la tiene', ()
   D.propias([]);
   D.ajustes({});
 });
+
+test('varias megas en una fila', () => {
+  const M = require('../src/main/assets/engine.js'), I = require('../src/main/assets/importar.js'), D = require('../src/main/assets/dex.js');
+  const r = I.leer('nombre;tipo;mega;mega_tipo;mega_imagen\nDoble;Fuego;Doble X,Doble Y;Fuego/Dragón,Fuego;https://a.es/x.png,https://a.es/y.png', M.TIPOS);
+  assert.deepStrictEqual(r.errores, []);
+  const a = I.aplicar(r.filas, [], {}, [], {});
+  D.propias(a.propias); D.ajustes(a.ajustes);
+  const b = { especie: a.propias[0].id };
+  assert.deepStrictEqual(M.megasDe(b).map(f => f.nombre), ['Doble X', 'Doble Y']);
+  assert.strictEqual(M.megaDe(b).tipo2, 'dragon');
+  b.megaVar = 1;
+  assert.strictEqual(M.megaDe(b).img, 'https://a.es/y.png');
+  D.propias([]); D.ajustes({});
+});

@@ -46,10 +46,15 @@
         if (!t) return mal(`el tipo «${x.tipo}» no existe.`);
         [x.tipo, x.tipo2] = t;
       }
-      if (x.mtipo) {
-        const t = dos(x.mtipo);
-        if (!t) return mal(`el tipo «${x.mtipo}» no existe.`);
-        [x.mtipo, x.mtipo2] = t;
+      if (x.mega || x.mtipo || x.mimagen) {        // varias megas en la misma fila: separadas por comas
+        const partes = c => String(x[c] || '').split(',').map(v => v.trim());
+        const nombres = partes('mega'), suTipo = partes('mtipo'), dibujos = partes('mimagen');
+        x.megas = [];
+        for (let k = 0; k < Math.max(nombres.length, suTipo.length, dibujos.length); k++) {
+          const t = suTipo[k] ? dos(suTipo[k]) : ['', ''];
+          if (!t) return mal(`el tipo «${suTipo[k]}» no existe.`);
+          x.megas.push({ nombre: nombres[k] || '', tipo: t[0], tipo2: t[1], imagen: dibujos[k] || '' });
+        }
       }
       if (x.puesto) { const p = PUESTOS[llano(x.puesto)]; if (!p) return mal(`la posición «${x.puesto}» no existe (POR, DEF, MED o DEL).`); x.puesto = p; }
       if (x.min || x.max) {
@@ -108,11 +113,15 @@
         const img = dibujo(x, x.nombre);
         if (img) a.img = img;
       }
-      if (x.mega || x.mtipo || x.mimagen) {
-        const antes = a.mega || {}, nombre = (x.mega || antes.nombre || 'Mega ' + x.nombre).slice(0, 20);
-        const img = x.mimagen ? dibujo({ imagen: x.mimagen }, nombre) : imagenes[clave(nombre)];
-        if (imagenes[clave(nombre)]) usadas.add(clave(nombre));
-        a.mega = { nombre, tipo: x.mtipo || antes.tipo || '', tipo2: x.mtipo ? x.mtipo2 : antes.tipo2 || '', img: img || antes.img || '' };
+      if (x.megas) {
+        const antes = a.mega ? [a.mega].concat(a.mega.otras || []) : [];
+        const formas = x.megas.map((m, k) => {
+          const previa = antes[k] || {}, nombre = (m.nombre || previa.nombre || 'Mega ' + x.nombre).slice(0, 30);
+          const img = m.imagen ? dibujo({ imagen: m.imagen }, nombre) : imagenes[clave(nombre)];
+          if (imagenes[clave(nombre)]) usadas.add(clave(nombre));
+          return { nombre, tipo: m.tipo || previa.tipo || '', tipo2: m.tipo ? m.tipo2 : previa.tipo2 || '', img: img || previa.img || '' };
+        });
+        a.mega = Object.assign(formas[0], formas.length > 1 ? { otras: formas.slice(1) } : {});
       }
       if (x.min) { a.min = x.min; a.max = x.max; }
       if (x.precio !== undefined) a.precio = x.precio;

@@ -689,6 +689,7 @@
   }
 
   const NOTAS = [
+    ['40.0', 'Varias megaevoluciones por criatura: se elige en su ficha.'],
     ['39.0', 'Llega la Supercopa.'],
     ['38.0', 'Llega la Copa del Rey.'],
     ['37.0', 'Once ideal de cada copa y de la temporada.'],
@@ -846,6 +847,7 @@
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
       `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))})</p>` : '') +
+      (M.megasDe(b).length > 1 ? M.megasDe(b).map((f, k) => boton((f === M.megaDe(b) ? '✔ ' : '') + esc(f.nombre), 'elegirMega', b.id + ':' + k, 'ancho')).join('') : '') +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
       usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(Math.round(M.valor(b) * 0.8))}`, 'vender', b.id, 'rojo ancho') +
@@ -1061,6 +1063,13 @@
         break;
       }
       case 'ficharPropia': error = M.anadirPropia(mundo, e, id); if (!error) avisar('¡En tu plantilla!'); break;
+      case 'elegirMega': {
+        const [bid, k] = d.split(':').map(Number);
+        const b2 = e.plantilla.find(x => x.id === bid);
+        b2.megaVar = k;
+        fichaModal(e, b2);
+        break;
+      }
       case 'apodo': {
         const b2 = e.plantilla.find(x => x.id === id);
         M.renombrar(b2, valorDe('apodo'));
