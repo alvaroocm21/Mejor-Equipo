@@ -418,3 +418,19 @@ test('la edad mueve la media y el rango', () => {
   assert.ok(b.media < media && M.rango(b)[1] < max);
   D.ajustes({});
 });
+
+test('posición concreta: dentro de la misma línea también baja', () => {
+  const m = M.nuevoMundo(97), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ponerMedia(m, e, 80);
+  assert.ok(M.once(e).every(x => !M.castigo(x.b, x.puesto, x.et)));
+  const antes = M.fuerza(e).media, hs = M.huecos(e), li = hs.findIndex(h => h.et === 'LI'), dfc = hs.findIndex(h => h.et === 'DFC');
+  M.ponerTitular(e, li, e.titulares[dfc]);
+  const x = M.once(e);
+  assert.strictEqual(M.castigo(x[li].b, x[li].puesto, x[li].et), 3);
+  assert.strictEqual(M.castigo(x[dfc].b, x[dfc].puesto, x[dfc].et), 3);
+  assert.ok(M.fuerza(e).media <= antes);
+  const vieja = JSON.parse(JSON.stringify(m));
+  delete vieja.roles; vieja.equipos.forEach(q => q.plantilla.forEach(b => delete b.rol));
+  const v = M.migrar(vieja).equipos[e.id];
+  assert.ok(M.once(v).every(y => y.b.puesto !== y.puesto || !M.castigo(y.b, y.puesto, y.et)));
+});

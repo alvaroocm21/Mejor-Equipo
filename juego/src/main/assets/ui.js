@@ -57,8 +57,8 @@
 
   function carta(b, o) {
     o = o || {};
-    return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || b.puesto}</small></div>` +
-      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div><span class="cara">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
+    return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || M.rolDe(b)}</small></div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span>${o.suyo ? `<em class="suyo">es ${o.suyo}</em>` : ''}</div><span class="cara">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
       `<div class="precio">${M.valor(b)} €</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
@@ -295,7 +295,7 @@
     let h = `<div class="campo"><svg viewBox="0 0 100 140" preserveAspectRatio="none">${lineas}</svg>`;
     hs.forEach((x, i) => {
       const b = e.plantilla.find(p => p.id === e.titulares[i]);
-      h += `<button class="puesto" style="left:${x.x}%;top:${x.y}%" data-a="hueco" data-d="${i}">${b ? carta(b, { et: x.et, capitan: b.id === cap, media: M.mediaEn(b, x.puesto) }) : `<i>${x.et}</i>?`}</button>`;
+      h += `<button class="puesto" style="left:${x.x}%;top:${x.y}%" data-a="hueco" data-d="${i}">${b ? carta(b, { et: x.et, capitan: b.id === cap, media: M.mediaEn(b, x.puesto, x.et), suyo: M.castigo(b, x.puesto, x.et) ? M.rolDe(b) : '' }) : `<i>${x.et}</i>?`}</button>`;
     });
     return h + '</div>';
   }
@@ -351,7 +351,7 @@
       const n = cuantos(b.puesto) < falta[b.puesto], [atq, def, vel] = M.atributos(b);
       const puja = mundo.pujas.find(p => p.equipo === e.id && p.id === b.id);
       return `<div class="panel oferta ${n ? 'necesita' : ''}">${n ? '<span class="cinta">Lo necesitas</span>' : ''}${carta(b)}<div><h2>${esc(b.nombre)}</h2>` +
-        `<div class="suave">${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} · ${b.edad} años<br>ATQ ${atq} · DEF ${def} · VEL ${vel} · sueldo ${M.sueldo(b)}</div>` +
+        `<div class="suave">${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años<br>ATQ ${atq} · DEF ${def} · VEL ${vel} · sueldo ${M.sueldo(b)}</div>` +
         (t === 'fichar' ? boton(`Fichar · ${eur(M.valor(b))}`, 'fichar', b.id, 'amarillo ancho', e.dinero < M.valor(b))
           : `<input id="puja${b.id}" type="number" inputmode="numeric" value="${puja ? puja.cantidad : M.valor(b)}">` +
             boton(puja ? `Cambiar puja (${eur(puja.cantidad)})` : 'Pujar', 'pujar', b.id, 'amarillo ancho')) + '</div></div>';
@@ -429,7 +429,7 @@
 
   function vistaCantera(e) {
     return titulo('cantera', 'Cantera') + mascota('Jóvenes baratos con mucho margen. Cada temporada llega una hornada nueva.') +
-      (e.cantera.map(b => `<div class="panel oferta">${carta(b)}<div><h2>${esc(b.nombre)}</h2><div class="suave">${M.PUESTOS[b.puesto]} · ${b.edad} años · puede llegar a ${b.potencial}</div>${boton('Subir al primer equipo', 'subir', b.id, 'verde ancho')}</div></div>`).join('') ||
+      (e.cantera.map(b => `<div class="panel oferta">${carta(b)}<div><h2>${esc(b.nombre)}</h2><div class="suave">${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · puede llegar a ${b.potencial}</div>${boton('Subir al primer equipo', 'subir', b.id, 'verde ancho')}</div></div>`).join('') ||
         '<div class="panel suave">Has subido a todos. Vuelve la temporada que viene.</div>');
   }
 
@@ -808,6 +808,7 @@
   }
 
   const NOTAS = [
+    ['51.0', 'Cada jugador tiene su posición concreta y baja si juega fuera de ella.'],
     ['50.0', 'Deja pulsada una criatura y arrástrala sobre otra para cambiarlas.'],
     ['49.0', 'Las imágenes de los tipos se pueden poner desde la primera pantalla.'],
     ['48.0', 'Formación en la esquina del campo y tus imágenes para los tipos.'],
@@ -971,7 +972,7 @@
       (e.piedras && sig ? boton(`Usar piedra lunar (${e.piedras})`, 'piedra', b.id, 'ancho') : '');
     const objetos = Object.keys(M.OBJETOS).filter(k => e.objetos[k] || b.objeto === k);
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
-      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €` +
+      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €` +
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
@@ -1044,7 +1045,7 @@
     const x = M.huecos(e)[i];
     const lista = e.plantilla.slice().sort((a, b) => (b.puesto === x.puesto) - (a.puesto === x.puesto) || b.media - a.media);
     abrirModal(`<div class="panel"><h2>Elige ${x.et}</h2><div class="rejilla">` +
-      lista.map(b => boton(carta(b, { media: M.mediaEn(b, M.huecos(e)[i].puesto) }) + (e.titulares.includes(b.id) ? '<div class="suave">titular</div>' : ''), 'poner', i + ':' + b.id, 'sinmarco')).join('') +
+      lista.map(b => boton(carta(b, { media: M.mediaEn(b, M.huecos(e)[i].puesto, M.huecos(e)[i].et) }) + (e.titulares.includes(b.id) ? '<div class="suave">titular</div>' : ''), 'poner', i + ':' + b.id, 'sinmarco')).join('') +
       '</div>' + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
 

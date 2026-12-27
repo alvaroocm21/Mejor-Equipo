@@ -205,6 +205,7 @@
       n++;
     });
     autoAlinear(e);
+    fijarRoles(e);
     return n;
   }
 
@@ -304,6 +305,7 @@
     const e = { id: m.equipos.length, nombre, humano: false, color: '#888888', pin: '', dinero: 3000,
       tactica: 'equilibrada', formacion: '4-3-3', sobres: 0, plantilla: [], titulares: [], listo: false, avisos: [], evento: null, titulos: 0 };
     huecos(e).map(h => h.puesto).concat(BANQUILLO).forEach(p => e.plantilla.push(crearBicho(m, p, base)));
+    huecos(e).forEach((h, i) => { e.plantilla[i].rol = comoRol(h.et); });
     autoAlinear(e);
     prepararClub(m, e);
     return e;
@@ -366,6 +368,7 @@
     m.calendario = crearCalendario(m.equipos.length);
     crearExtranjeros(m);
     renovarMercado(m);
+    m.roles = 1;
     return m;
   }
 
@@ -428,6 +431,7 @@
       anotarAlbum(e, b);
       return b;
     });
+    huecos(e).forEach((h, i) => { e.plantilla[i].rol = comoRol(h.et); });
     autoAlinear(e);
     return '';
   }
@@ -451,6 +455,7 @@
     const e = m.equipos[id];
     delete e.escudo;
     e.plantilla = huecos(e).map(h => h.puesto).concat(BANQUILLO).map(p => crearBicho(m, p, entero(m, 50, 60)));
+    huecos(e).forEach((h, i) => { e.plantilla[i].rol = comoRol(h.et); });
     autoAlinear(e);
     m.pujas = m.pujas.filter(p => p.equipo !== id);
     const libre = CLUBES.find(n => !m.equipos.some(x => x.nombre === n));
@@ -459,17 +464,24 @@
 
   /* El jugador tal y como sale al campo cuando su mega tiene media propia. */
   const enMega = b => { const f = megaDe(b); return f && f.valor ? Object.assign({}, b, { media: f.valor }) : b; };
-  /* Fuera de su puesto rinde menos: 5 en la línea de al lado, 10 a dos líneas y 20 si entra en juego la portería. */
+  /* Cada jugador tiene su posición concreta (lateral, central, extremo…). Fuera de ella rinde menos:
+     3 en otro sitio de su línea, 5 en la línea de al lado, 10 a dos líneas y 20 si entra en juego la portería. */
   const LINEA = { POR: 0, DEF: 1, MED: 2, DEL: 3 };
-  const castigo = (b, puesto) => !puesto || puesto === b.puesto ? 0 : puesto === 'POR' || b.puesto === 'POR' ? 20 : Math.abs(LINEA[puesto] - LINEA[b.puesto]) * 5;
-  const mediaEn = (b, puesto) => Math.max(1, b.media - castigo(b, puesto));
-  const rendimiento = (b, puesto) =>
-    mediaEn(b, puesto) * (0.6 + 0.4 * b.energia / 100) * (0.9 + b.moral / 700);
+  const ROLES = { POR: ['POR'], DEF: ['DFC', 'LI', 'DFC', 'LD'], MED: ['MC', 'MCD', 'MC', 'MCO', 'MI', 'MD'], DEL: ['DC', 'EI', 'DC', 'ED'] };
+  const comoRol = et => et === 'CI' ? 'LI' : et === 'CD' ? 'LD' : et;          // el carrilero es el lateral
+  const rolDe = b => b.rol && ROLES[b.puesto].includes(b.rol) ? b.rol : ROLES[b.puesto][b.id % ROLES[b.puesto].length];
+  const castigo = (b, puesto, et) => !puesto ? 0 : puesto === b.puesto ? (et && comoRol(et) !== rolDe(b) ? 3 : 0) :
+    puesto === 'POR' || b.puesto === 'POR' ? 20 : Math.abs(LINEA[puesto] - LINEA[b.puesto]) * 5;
+  /* Los titulares nacen con la posición del hueco que ocupan. */
+  const fijarRoles = e => once(e).forEach(x => { if (x.b.puesto === x.puesto && !x.b.rol) x.b.rol = comoRol(x.et); });
+  const mediaEn = (b, puesto, et) => Math.max(1, b.media - castigo(b, puesto, et));
+  const rendimiento = (b, puesto, et) =>
+    mediaEn(b, puesto, et) * (0.6 + 0.4 * b.energia / 100) * (0.9 + b.moral / 700);
 
   /* Se reparten los huecos empezando por la mejor pareja de jugador y puesto. */
   function autoAlinear(e) {
     const h = huecos(e), parejas = [], sitios = h.map(() => null), puestos = new Set();
-    e.plantilla.forEach(b => h.forEach((x, i) => parejas.push({ b, i, v: rendimiento(enMega(b), x.puesto) - (b.baja ? 1000 : 0), propio: b.puesto === x.puesto })));
+    e.plantilla.forEach(b => h.forEach((x, i) => parejas.push({ b, i, v: rendimiento(enMega(b), x.puesto, x.et) - (b.baja ? 1000 : 0), propio: b.puesto === x.puesto })));
     parejas.sort((x, y) => y.v - x.v || y.propio - x.propio).forEach(p => { if (!sitios[p.i] && !puestos.has(p.b)) { sitios[p.i] = p.b; puestos.add(p.b); } });
     e.titulares = sitios.map(b => (b || {}).id || null);
   }
@@ -479,10 +491,10 @@
     return e.titulares.map((id, i) => {
       let b = e.plantilla.find(x => x.id === id);
       if (!b || b.baja) {                       // juega el mejor suplente disponible
-        const s = e.plantilla.filter(x => !x.baja && !usados.has(x.id)).sort((a, c) => rendimiento(enMega(c), h[i].puesto) - rendimiento(enMega(a), h[i].puesto))[0];
+        const s = e.plantilla.filter(x => !x.baja && !usados.has(x.id)).sort((a, c) => rendimiento(enMega(c), h[i].puesto, h[i].et) - rendimiento(enMega(a), h[i].puesto, h[i].et))[0];
         if (s) { usados.add(s.id); b = s; }
       }
-      return { b, puesto: h[i].puesto, hueco: i };
+      return { b, puesto: h[i].puesto, et: h[i].et, hueco: i };
     }).filter(x => x.b);
   }
 
@@ -496,7 +508,7 @@
     const t = TACTICAS[e.tactica];
     const suma = { POR: 0, DEF: 0, MED: 0, DEL: 0 };
     let base = 0;
-    once(e).forEach(({ b, puesto }) => { suma[puesto] += rendimiento(enMega(b), puesto); base += rendimiento(b, puesto); });
+    once(e).forEach(({ b, puesto, et }) => { suma[puesto] += rendimiento(enMega(b), puesto, et); base += rendimiento(b, puesto, et); });
     const n = puesto => huecos(e).filter(h => h.puesto === puesto).length;
     const por = suma.POR, def = suma.DEF / n('DEF'), med = suma.MED / n('MED'), del = suma.DEL / n('DEL');
     // Cada titular con megaevolución empuja al equipo, igual que en los partidos jugados.
@@ -520,7 +532,7 @@
   }
   /* Con algo menos de la mitad de las líneas basta para el máximo. En su puesto suman más. */
   function nivelQuimica(e) {
-    const h = huecos(e), titulares = once(e).reduce((s, x) => s + [1, 0.7, 0, 0, 0][castigo(x.b, x.puesto) / 5], 0);
+    const h = huecos(e), titulares = once(e).reduce((s, x) => s + ({ 0: 1, 3: 0.85, 5: 0.7 }[castigo(x.b, x.puesto, x.et)] || 0), 0);
     let posibles = 0;
     for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) if (vecinos(h[i], h[j])) posibles++;
     return Math.round(Math.min(1, quimica(e).length / posibles * 2.2) * 55 + titulares / h.length * 45);
@@ -536,12 +548,12 @@
 
   /* Ataque, defensa y velocidad para enseñar en la carta. */
   /* «puesto» es el hueco en el que juega; fuera de un partido, el que trae. */
-  function atributos(b, puesto) {
+  function atributos(b, puesto, et) {
     puesto = puesto || b.puesto;
     const extra = { POR: [-20, 8, -8], DEF: [-8, 9, -3], MED: [1, -2, 3], DEL: [9, -12, 5] }[puesto];
     const mas = b.mas || {};
     return extra.map((x, i) => {
-      const base = mediaEn(b, puesto) + x + ((b.aspecto >> (i * 3)) % 7) - 3 + (mas[['atq', 'def', 'vel'][i]] || 0);
+      const base = mediaEn(b, puesto, et) + x + ((b.aspecto >> (i * 3)) % 7) - 3 + (mas[['atq', 'def', 'vel'][i]] || 0);
       const mult = objetoDe(b, puesto).mult;
       return Math.round(acotar(base * (mult ? mult[i] : 1), 1, 180));
     });
@@ -637,6 +649,7 @@
       });
       m.version = 7;
     }
+    if (!m.roles) { m.equipos.forEach(fijarRoles); m.roles = 1; }
     return m;
   }
 
@@ -1258,7 +1271,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, castigo, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

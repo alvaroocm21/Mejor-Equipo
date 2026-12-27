@@ -219,3 +219,5 @@ i.ico-tipo { border-radius: 50%; border: 1px solid var(--tinta); box-sizing: bor
 .arrastrada .carta { width: 100%; height: 100%; } .arrastrada .carta .foto { flex: 1 1 0; min-height: 0; overflow: hidden; } .arrastrada .carta .foto > img { height: 100%; object-fit: contain; }
 .arrastrada .carta .precio, .arrastrada .carta .cara { display: none; }
 .cogida { opacity: .35; } .destino { outline: 3px solid #fff; outline-offset: 2px; }
+
+.carta .suyo { position: absolute; right: 0; top: 0; background: #c4262f; color: #fff; font: 800 8px/11px Texto; font-style: normal; padding: 0 2px; }

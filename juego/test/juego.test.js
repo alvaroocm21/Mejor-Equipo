@@ -106,7 +106,7 @@ test('química de 0 a 100, suma atributos y permite el tiro en dúo', () => {
   const poner = tipos => e.plantilla.forEach((b, i) => { b.tipo = tipos(i); b.tipo2 = ''; });
   const claves = Object.keys(M.TIPOS);
   poner(() => 'fuego');
-  M.once(e).forEach(x => { x.b.puesto = x.puesto; });
+  M.once(e).forEach(x => { x.b.puesto = x.puesto; x.b.rol = x.et; });
   assert.strictEqual(M.nivelQuimica(e), 100);
   const con = M.fuerza(e).ataque, atq = J.crear(m, 0, 1).jugadores.find(p => !p.lado && !p.por).atq;
   e.titulares.forEach((id, i) => { const b = e.plantilla.find(x => x.id === id); b.tipo = claves[i]; });

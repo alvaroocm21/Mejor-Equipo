@@ -52,7 +52,7 @@
 
     const extra = [miId, rivalId].map(id => M.extraQuimica(mundo.equipos[id]));
     function ficha(p, b) {
-      const [atq, def, vel] = M.atributos(b, p.puesto).map((x, i) => i < 2 ? x + extra[p.lado] : x);
+      const [atq, def, vel] = M.atributos(b, p.puesto, p.et).map((x, i) => i < 2 ? x + extra[p.lado] : x);
       Object.assign(p, { bicho: b, atq, def, vel: 10 + vel * 0.14, pe: 100, fis: b.energia, mega: false, gigante: false, cristal: false,
         favAtq: elegirDe(Object.keys(ATAQUE)), favDef: elegirDe(Object.keys(DEFENSA)) });
       if (M.megaDe(b)) potenciar(p, 'mega');     // la megaevolución se activa sola
@@ -66,7 +66,7 @@
         const px = hs[x.hueco].x / 100 * W, py = hs[x.hueco].y / 100 * H;
         // En el saque cada equipo está en su campo.
         const casa = lado ? { x: W - px, y: H - py } : { x: px, y: py };
-        jugadores.push(ficha({ n: jugadores.length, lado, por: x.puesto === 'POR', puesto: x.puesto, casa, x: 0, y: 0,
+        jugadores.push(ficha({ n: jugadores.length, lado, por: x.puesto === 'POR', puesto: x.puesto, et: x.et, casa, x: 0, y: 0,
           ruta: null, parado: 0, inmune: 0, presiona: null }, x.b));
       });
     });
@@ -292,7 +292,7 @@
         p.mega = true;
         if (forma) p.bicho = Object.assign({}, p.bicho, { nombre: forma.nombre, tipo: forma.tipo, tipo2: forma.tipo2, imgMega: forma.img }, forma.valor ? { media: forma.valor } : {});
         if (forma && forma.valor) {
-          const [atq, def, vel] = M.atributos(p.bicho, p.puesto);
+          const [atq, def, vel] = M.atributos(p.bicho, p.puesto, p.et);
           p.atq = atq + extra[p.lado]; p.def = def + extra[p.lado]; p.vel = 10 + vel * 0.14;
         } else { p.atq *= 1.2; p.def *= 1.2; p.vel *= 1.12; }
       }
