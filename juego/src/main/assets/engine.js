@@ -535,6 +535,7 @@
       m.mercado.forEach(cambiar);
       m.version = 4;
     }
+    if (m.copas && !m.copas.some(c => c.id === 'rey')) m.copas.push(C.nuevas().find(c => c.id === 'rey'));
     if (m.version === 4) {                                // llegan las copas
       crearExtranjeros(m);
       Object.assign(m, { copas: C.nuevas(), turnos: [], ronda: null, version: 5 });

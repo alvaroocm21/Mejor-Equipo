@@ -689,6 +689,7 @@
   }
 
   const NOTAS = [
+    ['38.0', 'Llega la Copa del Rey.'],
     ['37.0', 'Once ideal de cada copa y de la temporada.'],
     ['36.0', 'Gala del Balón de Oro al acabar la temporada, con cinco nominados.'],
     ['35.0', 'Química de 0 a 100 y tiros en dúo.'],

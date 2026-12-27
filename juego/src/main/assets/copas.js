@@ -3,6 +3,7 @@
   'use strict';
   const COPAS = {
     copa: { nombre: 'Copa de la Liga', fechas: [2, 6, 10], ronda: 300, titulo: 1500 },
+    rey: { nombre: 'Copa del Rey', fechas: [3, 9, 12], ronda: 500, titulo: 3000 },
     champions: { nombre: 'Copa de Campeones', fechas: [4, 8, 14], ronda: 800, titulo: 5000 }
   };
   const FASES = ['Cuartos de final', 'Semifinal', 'Final'];
@@ -13,7 +14,7 @@
   /* Los ocho participantes: en Copa entran siempre las cuentas; en Campeones, los cuatro mejores y cuatro de fuera. */
   function inscritos(m, id, tabla, azar) {
     const locales = m.equipos.filter(e => !e.extranjero);
-    if (id === 'copa') {
+    if (id !== 'champions') {                   // las dos copas nacionales
       const humanos = locales.filter(e => e.humano).map(e => e.id).slice(0, 8);
       return barajar(humanos.concat(barajar(locales.filter(e => !e.humano).map(e => e.id), azar).slice(0, 8 - humanos.length)), azar);
     }

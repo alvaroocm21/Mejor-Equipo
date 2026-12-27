@@ -27,7 +27,7 @@ test('varias temporadas completas sin romper la partida', () => {
   const m = M.nuevoMundo(3);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   let goles = 0, partidos = 0;
-  for (let i = 0; i < 24 * 6; i++) {
+  for (let i = 0; i < 27 * 6; i++) {
     M.resolverEvento(m, e, 0);
     e.listo = true;
     M.autoAlinear(e);
@@ -219,7 +219,7 @@ test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () =
   const C = require('../src/main/assets/copas.js'), H = require('../src/main/assets/historias.js');
   const m = M.nuevoMundo(12);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
-  const vistos = { copa: 0, champions: 0 }, campeones = new Set();
+  const vistos = { copa: 0, rey: 0, champions: 0 }, campeones = new Set();
   let ligas = 0;
   while (m.temporada < 4) {
     const copa = m.ronda && m.ronda.copa;
@@ -238,8 +238,8 @@ test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () =
     assert.strictEqual(M.clasificacion(m).length, 10);
   }
   assert.strictEqual(ligas, 54);
-  assert.deepStrictEqual(vistos, { copa: 9, champions: 9 });
-  assert.strictEqual(campeones.size, 6);
+  assert.deepStrictEqual(vistos, { copa: 9, rey: 9, champions: 9 });
+  assert.strictEqual(campeones.size, 9);
   assert.strictEqual(m.premios.length, 3);
 });
 
@@ -352,4 +352,10 @@ test('once ideal de cada copa y de la temporada', () => {
     assert.strictEqual(once.length, 11);
     assert.strictEqual(new Set(once.map(x => x.id)).size, 11);
   }
+});
+
+test('una partida anterior recibe la Copa del Rey', () => {
+  const m = M.nuevoMundo(92);
+  m.copas = m.copas.filter(c => c.id !== 'rey');
+  assert.ok(M.migrar(m).copas.some(c => c.id === 'rey'));
 });
