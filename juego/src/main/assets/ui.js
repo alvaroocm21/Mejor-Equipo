@@ -125,10 +125,12 @@
       boton(A.icono('sobre', 20) + sobresDe(e), 'sobre', '', 'amarillo') + boton('Salir', 'salir') + '</div>';
   }
 
+  let verIconos = false;
   function vistaCuentas() {
     const humanos = mundo.equipos.filter(e => e.humano);
     const turno = e => M.enTurno(mundo, e.id);
     let h = titulo('partido', 'FaunaGol') + mascota(humanos.length ? '¿Quién juega ahora? Cuando todas las cuentas estén listas, se juega la jornada.' : 'Bienvenido. Crea tu primer equipo para empezar la liga.');
+    h += boton(verIconos ? '🖼 Cerrar las imágenes de los tipos' : '🖼 Imágenes de los tipos', 'verIconos', '', 'amarillo ancho') + (verIconos ? panelIconos() : '');
     h += boton('✎ Mis criaturas: nombre, tipo y rango', 'ir', 'editor', 'amarillo ancho');
     humanos.forEach(e => {
       h += `<div class="panel"><div class="fila"><img alt="" width="48" height="48" src="${A.criatura(mejorDe(e))}" style="background:${esc(e.color)};border:3px solid #2a1c3f">` +
@@ -736,6 +738,7 @@
   }
 
   const NOTAS = [
+    ['49.0', 'Las imágenes de los tipos se pueden poner desde la primera pantalla.'],
     ['48.0', 'Formación en la esquina del campo y tus imágenes para los tipos.'],
     ['47.0', 'La línea negra, más fina.'],
     ['46.0', 'Líneas negras sin química y botones para cambiar de formación.'],
@@ -1129,6 +1132,7 @@
         break;
       }
       case 'quitarIconos': A.ponerIconos({}); break;
+      case 'verIconos': verIconos = !verIconos; break;
       case 'apodo': {
         const b2 = e.plantilla.find(x => x.id === id);
         M.renombrar(b2, valorDe('apodo'));
