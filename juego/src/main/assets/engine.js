@@ -1256,7 +1256,7 @@
     m.resultados = [];
   }
 
-  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, castigo, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,

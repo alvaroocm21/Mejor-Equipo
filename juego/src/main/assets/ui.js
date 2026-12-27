@@ -215,7 +215,11 @@
     const hs = M.huecos(e), cap = capitanDe(e);
     let lineas = '<g stroke="#eaffea" stroke-width=".6" fill="none" opacity=".8"><rect x="3" y="3" width="94" height="134"/><path d="M3 70h94"/><circle cx="50" cy="70" r="13"/>' +
       '<rect x="24" y="3" width="52" height="22"/><rect x="24" y="115" width="52" height="22"/></g>';
-    M.quimica(e).forEach(([a, b]) => { lineas += `<path d="M${hs[a].x} ${hs[a].y * 1.4}L${hs[b].x} ${hs[b].y * 1.4}" stroke="#ffd04a" stroke-width="1.6"/>`; });
+    // Entre vecinos: dorada si hay química y negra si no.
+    const con = new Set(M.quimica(e).map(([a, b]) => a + '-' + b));
+    const uniones = [];
+    hs.forEach((a, i) => hs.forEach((b, j) => { if (j > i && M.vecinos(a, b)) uniones.push([i, j, con.has(i + '-' + j)]); }));
+    uniones.sort((x, y) => x[2] - y[2]).forEach(([a, b, hay]) => { lineas += `<path d="M${hs[a].x} ${hs[a].y * 1.4}L${hs[b].x} ${hs[b].y * 1.4}" stroke="${hay ? '#ffd04a' : '#111111'}" stroke-width="1.6" class="${hay ? 'con' : 'sin'}"/>`; });
     let h = `<div class="campo"><svg viewBox="0 0 100 140" preserveAspectRatio="none">${lineas}</svg>`;
     hs.forEach((x, i) => {
       const b = e.plantilla.find(p => p.id === e.titulares[i]);
@@ -228,10 +232,10 @@
     const f = M.fuerza(e);
     const reservas = e.plantilla.filter(b => !e.titulares.includes(b.id));
     return titulo('formacion', 'Formación') +
-      `<div class="panel"><div class="fila"><select id="formacion" class="crece">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${boton('Mejor once', 'auto', '', 'amarillo')}</div>` +
+      `<div class="panel"><h2>Cambiar formación</h2><div class="formaciones">${Object.keys(M.FORMACIONES).map(k => boton(k, 'formacion', k, k === e.formacion ? 'amarillo' : '')).join('')}</div>${boton('Mejor once', 'auto', '', 'verde ancho')}` +
       `<div class="fila pf"><span class="crece">Media ${f.media}</span><span class="crece">Ataque ${Math.round(f.ataque)}</span><span class="crece">Defensa ${Math.round(f.defensa)}</span><span>Química ${M.nivelQuimica(e)}/100</span></div>` +
       `<select id="capitan">${M.once(e).map(x => `<option value="${x.b.id}" ${x.b.id === capitanDe(e) ? 'selected' : ''}>Capitán: ${esc(x.b.nombre)}</option>`).join('')}</select></div>` +
-      campo(e) + '<p class="panel suave">Toca un puesto para elegir quién juega. Las líneas doradas unen vecinos que comparten tipo o son pareja: cuanta más química, mejores juegan y pueden tirar en dúo.</p>' +
+      campo(e) + '<p class="panel suave">Toca un puesto para elegir quién juega. Las líneas doradas unen vecinos que comparten tipo o son pareja y las negras, los que no tienen química: cuanta más química, mejores juegan y pueden tirar en dúo.</p>' +
       `<div class="panel"><h2>Reservas</h2><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
   }
 
@@ -692,6 +696,7 @@
   }
 
   const NOTAS = [
+    ['46.0', 'Líneas negras sin química y botones para cambiar de formación.'],
     ['45.0', 'Fuera de su puesto rinden menos, medias variadas y la edad hace mejorar o decaer.'],
     ['44.0', 'Nueva economía: sueldos y precios según cada jugador, y borrar cuentas.'],
     ['43.0', 'Al crear una cuenta puedes elegir la media de la plantilla.'],
@@ -1081,6 +1086,7 @@
         fichaModal(e, b2);
         break;
       }
+      case 'formacion': M.cambiarFormacion(e, d); break;
       case 'apodo': {
         const b2 = e.plantilla.find(x => x.id === id);
         M.renombrar(b2, valorDe('apodo'));

@@ -34,6 +34,7 @@ nav button { flex: 1 1 0; min-width: 0; background: none; border: 3px solid tran
 nav button svg { display: block; margin: 0 auto 2px; }
 nav button.activo { background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); }
 .campo { position: relative; aspect-ratio: 5 / 7; background: repeating-linear-gradient(#5cc157 0 10%, #52b350 10% 20%); border: 4px solid var(--tinta); margin: 10px 0; }
+.formaciones { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; } .formaciones button { flex: 1 0 28%; font-size: 12px; padding: 6px 2px; }
 .campo > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .puesto { position: absolute; width: 17%; aspect-ratio: 3 / 4.1; transform: translate(-50%, -50%); background: rgba(255,255,255,.22); border: 2px solid #eaffea; box-shadow: none; padding: 0; color: #fff; }
 .puesto:active { transform: translate(-50%, -50%); }
