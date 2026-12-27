@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setTextZoom(100);
         // Sin esto el WebView no abre el selector de archivos (imágenes y copias).
         web.setWebChromeClient(new Selector(this));
         // El juego solo carga sus propios archivos, así que el puente no queda expuesto a páginas ajenas.

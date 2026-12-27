@@ -45,14 +45,16 @@ nav button.activo { background: var(--amarillo); color: var(--tinta); border-col
 .carta .cab small { font-size: 9px; }
 .carta .foto { border: 2px solid var(--tinta); background: linear-gradient(#8fd4ee 0 55%, #e9f3c4 55%); line-height: 0; }
 .carta .foto img { width: 100%; }
-.carta .nom { font: 800 10px/1.3 Texto; white-space: nowrap; overflow: hidden; }
+.carta .nom { flex: none; font: 800 10px/1.3 Texto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .carta .precio { font: 700 10px Pixel; background: rgba(0,0,0,.14); }
 .carta .energia { height: 3px; background: #2fae45; margin-top: 2px; }
 .carta .cara { position: absolute; right: -6px; top: 58%; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--tinta); background: var(--amarillo); font: 800 9px/12px Texto; }
 .carta .cap { position: absolute; top: -9px; left: 40%; background: var(--amarillo); border: 2px solid var(--tinta); font: 700 10px Pixel; padding: 0 4px; }
 .puesto .carta .precio, .puesto .carta .cara { display: none; }
 .puesto .carta { padding: 1px 2px 3px; border-width: 2px; }
-.puesto .carta .cab { font-size: 11px; } .puesto .carta .nom { font-size: 8px; }
+.puesto .carta .cab { font-size: 11px; } .puesto .carta .nom { font-size: 9px; line-height: 12px; } .puesto .carta .nom.largo { font-size: 7.5px; letter-spacing: -.2px; }
+/* En el campo la carta mide siempre lo mismo: cede la foto, nunca el nombre. */
+.puesto .carta .foto { flex: 1 1 0; min-height: 0; overflow: hidden; } .puesto .carta .foto img { height: 100%; object-fit: contain; }
 .rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 10px; }
 button.sinmarco { background: none; border: 0; box-shadow: none; padding: 0; }
 .oferta { position: relative; display: grid; grid-template-columns: 90px 1fr; gap: 10px; }
