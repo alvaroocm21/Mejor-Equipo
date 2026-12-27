@@ -119,6 +119,76 @@
   document.addEventListener('pointerup', soltar);
   document.addEventListener('pointercancel', soltar);
 
+  /* Formación: dejar pulsada una criatura y soltarla sobre otra las cambia (en el campo o desde las reservas). */
+  const MOVIBLE = '[data-a=hueco], .reservas [data-a=ficha]';
+  let mudanza = null, recienSoltada = 0;
+  const debajo = ev => { const el = document.elementFromPoint(ev.clientX, ev.clientY); return el && el.closest(MOVIBLE); };
+  function finMudanza() {
+    if (!mudanza) return null;
+    const m = mudanza;
+    mudanza = null;
+    clearTimeout(m.espera);
+    if (m.sombra) { m.sombra.remove(); m.origen.classList.remove('cogida'); document.querySelectorAll('.destino').forEach(x => x.classList.remove('destino')); }
+    return m;
+  }
+  const llevar = ev => { mudanza.sombra.style.left = ev.clientX + 'px'; mudanza.sombra.style.top = ev.clientY + 'px'; };
+  document.addEventListener('pointerdown', ev => {
+    const origen = ev.target.closest && ev.target.closest(MOVIBLE);
+    finMudanza();
+    if (!origen || !origen.querySelector('.carta') || yo === null || ev.button > 0) return;
+    mudanza = { origen, x: ev.clientX, y: ev.clientY, sombra: null };
+    mudanza.espera = setTimeout(() => {
+      const carta = origen.querySelector('.carta'), r = carta.getBoundingClientRect(), s = document.createElement('div');
+      s.className = 'arrastrada';
+      s.style.width = r.width + 'px';
+      s.style.height = r.height + 'px';
+      s.appendChild(carta.cloneNode(true));
+      document.body.appendChild(s);
+      mudanza.sombra = s;
+      origen.classList.add('cogida');
+      llevar(ev);
+      if (navigator.vibrate) navigator.vibrate(30);
+    }, 350);
+  });
+  document.addEventListener('pointermove', ev => {
+    if (!mudanza) return;
+    // Si se mueve antes de tiempo es que está desplazando la pantalla.
+    if (!mudanza.sombra) { if (Math.hypot(ev.clientX - mudanza.x, ev.clientY - mudanza.y) > 10) finMudanza(); return; }
+    llevar(ev);
+    const d = debajo(ev);
+    document.querySelectorAll('.destino').forEach(x => x.classList.remove('destino'));
+    if (d && d !== mudanza.origen) d.classList.add('destino');
+  });
+  document.addEventListener('touchmove', ev => {
+    if (!mudanza || !mudanza.sombra) return;
+    ev.preventDefault();                           // mientras se arrastra, la pantalla no se desplaza sola
+    const y = ev.touches[0].clientY;               // salvo en los bordes, para llegar a las reservas
+    if (y > window.innerHeight - 110) window.scrollBy(0, 14); else if (y < 70) window.scrollBy(0, -14);
+  }, { passive: false });
+  document.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest(MOVIBLE)) ev.preventDefault(); });
+  document.addEventListener('pointercancel', finMudanza);
+  document.addEventListener('pointerup', ev => {
+    const m = finMudanza();
+    if (!m || !m.sombra) return;
+    recienSoltada = Date.now();
+    const d = debajo(ev);
+    if (!d || d === m.origen) return;
+    const e = mundo.equipos[yo], hueco = x => x.dataset.a === 'hueco' ? Number(x.dataset.d) : null;
+    const de = hueco(m.origen), a = hueco(d);
+    if (de !== null && a !== null) {
+      const t = e.titulares;
+      [t[de], t[a]] = [t[a], t[de]];
+    } else if (a !== null) M.ponerTitular(e, a, Number(m.origen.dataset.d));
+    else if (de !== null) M.ponerTitular(e, de, Number(d.dataset.d));
+    else return;
+    guardar();
+    pintar();
+  });
+  // Soltar no cuenta como toque.
+  document.addEventListener('click', ev => {
+    if (Date.now() - recienSoltada < 400 && ev.target.closest(MOVIBLE)) { ev.stopPropagation(); ev.preventDefault(); }
+  }, true);
+
   function cabecera(e) {
     return `<div class="barra"><div class="club" style="background:${esc(A.tono(e.color, -0.15))}"><b>${escudo(e, 18)} ${esc(e.nombre)}</b><span>Temporada ${mundo.temporada} · Jornada ${mundo.jornada + 1}</span></div>` +
       `<div class="dato">${A.icono('moneda', 18)}${e.dinero} €</div>` +
@@ -237,8 +307,8 @@
       `<div class="panel">${boton('Mejor once', 'auto', '', 'verde ancho')}` +
       `<div class="fila pf"><span class="crece">Media ${f.media}</span><span class="crece">Ataque ${Math.round(f.ataque)}</span><span class="crece">Defensa ${Math.round(f.defensa)}</span><span>Química ${M.nivelQuimica(e)}/100</span></div>` +
       `<select id="capitan">${M.once(e).map(x => `<option value="${x.b.id}" ${x.b.id === capitanDe(e) ? 'selected' : ''}>Capitán: ${esc(x.b.nombre)}</option>`).join('')}</select></div>` +
-      `<div class="campo-caja"><select id="formacion" class="esquina" aria-label="Formación">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${campo(e)}</div>` + '<p class="panel suave">Toca un puesto para elegir quién juega. Las líneas doradas unen vecinos que comparten tipo o son pareja y las negras, los que no tienen química: cuanta más química, mejores juegan y pueden tirar en dúo.</p>' +
-      `<div class="panel"><h2>Reservas</h2><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
+      `<div class="campo-caja"><select id="formacion" class="esquina" aria-label="Formación">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${campo(e)}</div>` + '<p class="panel suave">Toca un puesto para elegir quién juega, o deja pulsada una criatura y arrástrala sobre otra para cambiarlas. Las líneas doradas unen vecinos que comparten tipo o son pareja y las negras, los que no tienen química: cuanta más química, mejores juegan y pueden tirar en dúo.</p>' +
+      `<div class="panel reservas"><h2>Reservas</h2><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
   }
 
   function vistaPlantilla(e) {
@@ -738,6 +808,7 @@
   }
 
   const NOTAS = [
+    ['50.0', 'Deja pulsada una criatura y arrástrala sobre otra para cambiarlas.'],
     ['49.0', 'Las imágenes de los tipos se pueden poner desde la primera pantalla.'],
     ['48.0', 'Formación en la esquina del campo y tus imágenes para los tipos.'],
     ['47.0', 'La línea negra, más fina.'],
