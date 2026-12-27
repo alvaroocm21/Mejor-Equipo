@@ -54,11 +54,13 @@
     `<button class="${clase || ''}" data-a="${accion}" data-d="${dato === undefined ? '' : dato}" ${apagado ? 'disabled' : ''}>${texto}</button>`;
   const rareza = b => b.media >= 88 ? 'leyenda' : b.media >= 75 ? 'oro' : b.media >= 65 ? 'plata' : 'bronce';
   const animo = b => b.moral >= 60 ? '◡' : b.moral >= 35 ? '–' : '︵';
+  const tono = b => b.moral >= 75 ? 'feliz' : b.moral >= 55 ? 'bien' : b.moral >= 35 ? 'serio' : 'enfadado';
+  const HUMOR = { feliz: 'Muy feliz', bien: 'Contento', serio: 'Molesto', enfadado: 'Enfadado' };
 
   function carta(b, o) {
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || M.rolDe(b)}</small></div>` +
-      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div><span class="cara">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div><span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
       `<div class="precio">${M.valor(b)} €</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
@@ -808,6 +810,7 @@
   }
 
   const NOTAS = [
+    ['55.0', 'El ánimo depende de la química, la posición y los minutos; las lesiones se notan más.'],
     ['54.0', 'Se quita la Copa de la Liga.'],
     ['53.0', 'Se quita la etiqueta roja de las cartas.'],
     ['52.0', 'Formación sin el texto de ayuda.'],
@@ -979,6 +982,7 @@
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
+      `<div class="humor"><p>Ánimo: <b>${HUMOR[tono(b)]}</b> (${b.moral}/100)</p>${M.animoDe(e, b).razones.map(([t, n]) => `<div class="${n < 0 ? 'menos' : 'mas'}">${t} (${n > 0 ? '+' : ''}${n} por partido)</div>`).join('')}</div>` +
       (M.rango(b) ? `<p class="suave">Rango a su edad: ${M.rango(b).join('–')}</p>` : '') +
       `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))}${M.megaDe(b).valor ? ' · media ' + M.megaDe(b).valor : ''})</p>` : '') +
       (M.megasDe(b).length > 1 ? M.megasDe(b).map((f, k) => boton((f === M.megaDe(b) ? '✔ ' : '') + esc(f.nombre), 'elegirMega', b.id + ':' + k, 'ancho')).join('') : '') +

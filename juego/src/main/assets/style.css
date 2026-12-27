@@ -220,3 +220,7 @@ i.ico-tipo { border-radius: 50%; border: 1px solid var(--tinta); box-sizing: bor
 .arrastrada .carta .precio, .arrastrada .carta .cara { display: none; }
 .cogida { opacity: .35; } .destino { outline: 3px solid #fff; outline-offset: 2px; }
 
+
+/* Ánimo: el color de la cara, también en el campo */
+.carta .cara.feliz { background: #3ec04d; } .carta .cara.bien { background: #b9e36a; } .carta .cara.serio { background: #ffb62e; } .carta .cara.enfadado { background: #e8473c; color: #fff; }
+.puesto .carta .cara { display: block; right: -4px; top: 45%; width: 11px; height: 11px; font-size: 7px; line-height: 8px; border-width: 1px; }

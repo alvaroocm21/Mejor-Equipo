@@ -52,7 +52,8 @@
 
     const extra = [miId, rivalId].map(id => M.extraQuimica(mundo.equipos[id]));
     function ficha(p, b) {
-      const [atq, def, vel] = M.atributos(b, p.puesto, p.et).map((x, i) => i < 2 ? x + extra[p.lado] : x);
+      const ganas = 0.93 + b.moral / 1000;       // contento rinde algo más; enfadado, menos
+      const [atq, def, vel] = M.atributos(b, p.puesto, p.et).map((x, i) => i < 2 ? x * ganas + extra[p.lado] : x);
       Object.assign(p, { bicho: b, atq, def, vel: 10 + vel * 0.14, pe: 100, fis: b.energia, mega: false, gigante: false, cristal: false,
         favAtq: elegirDe(Object.keys(ATAQUE)), favDef: elegirDe(Object.keys(DEFENSA)) });
       if (M.megaDe(b)) potenciar(p, 'mega');     // la megaevolución se activa sola

@@ -445,3 +445,20 @@ test('una partida con la antigua Copa de la Liga a medias sigue sin ella', () =>
   v.equipos[e.id].listo = true;
   assert.ok(M.jugarJornada(v));
 });
+
+test('el ánimo depende de la posición y los minutos, y hay lesiones', () => {
+  const m = M.nuevoMundo(99), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ponerMedia(m, e, 80);
+  const titular = M.once(e)[5].b, suplente = e.plantilla.find(b => !e.titulares.includes(b.id));
+  const bien = M.animoDe(e, titular).delta;
+  assert.ok(bien > M.animoDe(e, suplente).delta);
+  titular.puesto = titular.puesto === 'DEL' ? 'DEF' : 'DEL';
+  assert.ok(M.animoDe(e, titular).delta < bien);
+  let lesiones = 0, partidos = 0;
+  for (let s = 0; s < 20; s++) {
+    const w = M.nuevoMundo(200 + s), q = M.crearPerfil(w, 'Uno', '#000000', '').equipo;
+    for (let i = 0; i < 10; i++) { q.listo = true; M.jugarJornada(w); partidos++; lesiones += q.plantilla.filter(b => b.baja && b.baja.motivo === 'lesión' && q.avisos.some(a => a.includes(b.nombre + ' se retira'))).length ? 1 : 0; }
+  }
+  assert.ok(lesiones > partidos * 0.05 && lesiones < partidos * 0.5, lesiones + '/' + partidos);
+  console.log('# lesiones', lesiones, 'en', partidos);
+});

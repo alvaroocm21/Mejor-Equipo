@@ -215,12 +215,20 @@
       else if (que < 0.985 || !equipos[o].humano) { st.faltas[o]++; st.amarillas[o]++; pon('AMARILLA', `Tarjeta amarilla para ${d.nombre}.`); }
       else if (disponibles(equipos[o]) > 11 && !st.rojas[o]) { st.faltas[o]++; st.rojas[o]++; d.baja = { motivo: 'sanción', n: 1, nueva: true }; pon('ROJA', `¡Roja directa a ${d.nombre}! Se pierde el próximo partido.`); }
     }
-    equipos.forEach((e, i) => {
-      if (!e.humano || azar() > 0.12 || disponibles(e) <= 11) return;
-      const b = jugador(i);
-      if (b.baja || b.objeto === 'espinilleras') return;
-      b.baja = { motivo: 'lesión', n: 1 + Math.floor(azar() * 4), nueva: true };
-      lineas.push({ min: 10 + Math.floor(azar() * 75), tipo: 'LESIÓN', texto: `${b.nombre} se retira lesionado. Baja de ${b.baja.n} jornada(s).` });
+    // Cada titular puede lesionarse: más si llega cansado o es veterano. Como mucho una por equipo y partido.
+    equipos.forEach(e => {
+      if (!e.humano) return;
+      for (const b of e.plantilla.filter(x => e.titulares.includes(x.id))) {
+        if (disponibles(e) <= 11) return;
+        if (b.baja || b.objeto === 'espinilleras') continue;
+        if (azar() >= 0.015 * (b.energia < 30 ? 3 : b.energia < 55 ? 1.8 : 1) * (b.edad >= 32 ? 1.6 : 1)) continue;
+        b.baja = { motivo: 'lesión', n: 1 + Math.floor(azar() * (b.edad >= 32 ? 5 : 4)), nueva: true };
+        const texto = `${b.nombre} se retira lesionado. Baja de ${b.baja.n} jornada(s).`;
+        lineas.push({ min: 10 + Math.floor(azar() * 75), tipo: 'LESIÓN', texto });
+        (e.avisos = e.avisos || []).push('🚑 ' + texto);
+        if (e.correo) e.correo.unshift({ de: 'El médico', asunto: 'Lesión de ' + b.nombre, texto: texto + ' Puedes curarlo antes con las medicinas de la tienda o dejar que descanse.', leido: false });
+        return;
+      }
     });
     const posesion = Math.round(50 + (azar() - 0.5) * 24);
     lineas.sort((a, b) => a.min - b.min);

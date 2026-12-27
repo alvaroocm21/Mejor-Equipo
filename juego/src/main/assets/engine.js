@@ -548,6 +548,19 @@
 
   /* Ataque, defensa y velocidad para enseñar en la carta. */
   /* «puesto» es el hueco en el que juega; fuera de un partido, el que trae. */
+  /* Cómo le sienta a un jugador su situación en el equipo: cuánto sube o baja su ánimo cada partido y por qué. */
+  function animoDe(e, b) {
+    const x = once(e).find(y => y.b.id === b.id), razones = [];
+    const suma = (texto, n) => razones.push([texto, n]);
+    if (x) {
+      const k = castigo(b, x.puesto, x.et);
+      if (!k) suma('Juega en su posición', 3); else if (k === 3) suma('No juega en su sitio exacto', -2); else suma('Juega fuera de su posición', -6);
+      if (quimica(e).some(p => p.includes(x.hueco))) suma('Tiene química con sus vecinos', 3); else suma('No tiene química con sus vecinos', -3);
+    } else if (!b.baja) suma('No está jugando', -4);
+    if (b.baja && b.baja.motivo === 'lesión') suma('Está lesionado', -2);
+    return { razones, delta: razones.reduce((s, r) => s + r[1], 0) };
+  }
+
   function atributos(b, puesto, et) {
     puesto = puesto || b.puesto;
     const extra = { POR: [-20, 8, -8], DEF: [-8, 9, -3], MED: [1, -2, 3], DEL: [9, -12, 5] }[puesto];
@@ -1084,10 +1097,12 @@
       [r.local, r.visitante].forEach((id, i) => {
         const e = m.equipos[id], dif = r.goles[i] - r.goles[1 - i];
         const titulares = new Set(e.titulares);
+        const animos = new Map(e.plantilla.map(b => [b.id, animoDe(e, b).delta]));
         e.plantilla.forEach(b => {
           const gasto = titulares.has(b.id) ? -18 * (objetoDe(b).gasto || 1) / (1 + (b.mas.est || 0) / 40) : 30;
           b.energia = Math.round(acotar(b.energia + gasto + 8 + e.estadio.instalaciones * 2, 0, 100));
-          b.moral = acotar(b.moral + (dif > 0 ? 6 : dif < 0 ? -6 : 0) + (titulares.has(b.id) ? 1 : -3), 0, 100);
+          // El resultado, su situación y una ligera vuelta a la normalidad.
+          b.moral = acotar(b.moral + (dif > 0 ? 6 : dif < 0 ? -6 : 0) + animos.get(b.id) + Math.round((60 - b.moral) * 0.08), 0, 100);
           if (titulares.has(b.id) && b.media - (b.forma || 0) < b.potencial && azar(m) < (b.edad < 24 ? 0.18 : 0.04) * (objetoDe(b).estudio || 1)) b.media++;
           ceñir(b);
           const ev = evolucionar(b);
@@ -1277,7 +1292,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, animoDe, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
