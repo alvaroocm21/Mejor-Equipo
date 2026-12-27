@@ -220,4 +220,3 @@ i.ico-tipo { border-radius: 50%; border: 1px solid var(--tinta); box-sizing: bor
 .arrastrada .carta .precio, .arrastrada .carta .cara { display: none; }
 .cogida { opacity: .35; } .destino { outline: 3px solid #fff; outline-offset: 2px; }
 
-.carta .suyo { position: absolute; right: 0; top: 0; background: #c4262f; color: #fff; font: 800 8px/11px Texto; font-style: normal; padding: 0 2px; }

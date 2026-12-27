@@ -58,7 +58,7 @@
   function carta(b, o) {
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || M.rolDe(b)}</small></div>` +
-      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span>${o.suyo ? `<em class="suyo">es ${o.suyo}</em>` : ''}</div><span class="cara">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div><span class="cara">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
       `<div class="precio">${M.valor(b)} €</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
@@ -295,7 +295,7 @@
     let h = `<div class="campo"><svg viewBox="0 0 100 140" preserveAspectRatio="none">${lineas}</svg>`;
     hs.forEach((x, i) => {
       const b = e.plantilla.find(p => p.id === e.titulares[i]);
-      h += `<button class="puesto" style="left:${x.x}%;top:${x.y}%" data-a="hueco" data-d="${i}">${b ? carta(b, { et: x.et, capitan: b.id === cap, media: M.mediaEn(b, x.puesto, x.et), suyo: M.castigo(b, x.puesto, x.et) ? M.rolDe(b) : '' }) : `<i>${x.et}</i>?`}</button>`;
+      h += `<button class="puesto" style="left:${x.x}%;top:${x.y}%" data-a="hueco" data-d="${i}">${b ? carta(b, { et: x.et, capitan: b.id === cap, media: M.mediaEn(b, x.puesto, x.et) }) : `<i>${x.et}</i>?`}</button>`;
     });
     return h + '</div>';
   }
@@ -808,6 +808,7 @@
   }
 
   const NOTAS = [
+    ['53.0', 'Se quita la etiqueta roja de las cartas.'],
     ['52.0', 'Formación sin el texto de ayuda.'],
     ['51.0', 'Cada jugador tiene su posición concreta y baja si juega fuera de ella.'],
     ['50.0', 'Deja pulsada una criatura y arrástrala sobre otra para cambiarlas.'],
