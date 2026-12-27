@@ -373,3 +373,21 @@ test('plantilla con la media pedida, en la misma liga', () => {
   assert.ok(m.calendario.some(j => j.some(p => p.includes(a.id) && p.includes(b.id))));
   assert.ok(M.ponerMedia(m, a, 500));
 });
+
+test('economía: quien queda donde se espera acaba casi como empezó; borrar deja la plaza limpia', () => {
+  const saldos = [];
+  for (let s = 100; s < 130; s++) {
+    const m = M.nuevoMundo(s), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+    if (s % 2) M.ponerMedia(m, e, 95);
+    for (let i = 0; i < 80 && m.temporada === 1; i++) { e.listo = true; e.dinero = 100000; M.jugarJornada(m).forEach(() => {}); saldos.push(null); if (e.resumen && !e.resumen.copa && e.resumen.movimientos.some(x => x[0] === 'Sueldos')) saldos.push([s % 2, e.resumen.movimientos.filter(x => x[0] !== 'Taquilla extra del Clásico').reduce((t, x) => t + x[1], 0)]); delete e.resumen; }
+  }
+  for (const alta of [0, 1]) {
+    const v = saldos.filter(x => x && x[0] === alta).map(x => x[1]), media = v.reduce((a, b) => a + b, 0) / v.length;
+    console.log('# balance medio', alta, Math.round(media));
+    assert.ok(Math.abs(media) < 150, 'balance ' + media);
+  }
+  const m = M.nuevoMundo(5), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ponerMedia(m, e, 99);
+  M.borrarPerfil(m, e.id);
+  assert.ok(!e.humano && e.plantilla.every(b => b.media < 90));
+});

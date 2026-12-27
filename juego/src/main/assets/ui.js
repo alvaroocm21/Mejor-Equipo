@@ -134,6 +134,8 @@
       h += `<div class="panel"><div class="fila"><img alt="" width="48" height="48" src="${A.criatura(mejorDe(e))}" style="background:${esc(e.color)};border:3px solid #2a1c3f">` +
         `<div class="crece"><h2 style="margin:0">${escudo(e, 24)} ${esc(e.nombre)}</h2><div class="suave">${!turno(e) ? '💤 Descansa' : e.listo ? '✅ Listo' : '⏳ Pendiente'} · media ${M.fuerza(e).media} · ${e.titulos} títulos</div></div>` +
         `${boton('Entrar', 'entrar', e.id, 'amarillo')}</div>`;
+      // Con PIN solo se borra desde dentro de la cuenta.
+      if (!e.pin) h += boton(confirmando === 'borrar' + e.id ? '¿Seguro? Toca otra vez para borrar ' + esc(e.nombre) : '🗑 Borrar cuenta', 'borrar', e.id, 'rojo ancho');
       if (entrando === e.id) h += `<input id="pinEntrar" type="password" inputmode="numeric" maxlength="4" placeholder="PIN">${boton('Abrir', 'abrir', e.id, 'verde ancho')}`;
       h += '</div>';
     });
@@ -313,7 +315,7 @@
   function vistaFinanzas(e) {
     const [marca, , paga] = M.patrocinador(e);
     const nomina = e.plantilla.reduce((s, b) => s + M.sueldo(b), 0);
-    return titulo('finanzas', 'Finanzas') + `<div class="panel"><h2>${eur(e.dinero)}</h2><div>Patrocinador: <b>${marca}</b> (${eur(paga)} por jornada)<br>Sueldos: ${eur(nomina)} por jornada<br>Valor de la plantilla: ${eur(e.plantilla.reduce((s, b) => s + M.valor(b), 0))}</div></div>` +
+    return titulo('finanzas', 'Finanzas') + `<div class="panel"><h2>${eur(e.dinero)}</h2><div>Patrocinador: <b>${marca}</b> (${eur(paga)} por jornada)<br>Sueldos: ${eur(nomina)} por jornada<br>${M.reparto(mundo, e) < 0 ? 'Gastos del club' : 'Derechos de TV'}: ${eur(Math.abs(M.reparto(mundo, e)))} por jornada<br>Por tu plantilla se espera que acabes ${M.esperado(mundo, e)}º: si cumples, ni ganas ni pierdes<br>Valor de la plantilla: ${eur(e.plantilla.reduce((s, b) => s + M.valor(b), 0))}</div></div>` +
       `<div class="panel"><h2>Movimientos</h2>${e.libro.map(x => `<div class="fila linea"><span class="suave">${x.t}</span><span class="crece">${esc(x.concepto)}</span><b class="${x.cantidad < 0 ? 'menos' : 'mas'}">${x.cantidad > 0 ? '+' : ''}${eur(x.cantidad)}</b></div>`).join('') || '<div class="suave">Todavía no hay movimientos.</div>'}</div>`;
   }
 
@@ -690,6 +692,7 @@
   }
 
   const NOTAS = [
+    ['44.0', 'Nueva economía: sueldos y precios según cada jugador, y borrar cuentas.'],
     ['43.0', 'Al crear una cuenta puedes elegir la media de la plantilla.'],
     ['42.0', 'Medias de 1 a 150 y media propia para cada megaevolución.'],
     ['41.0', 'Los nombres de las cartas se ven enteros.'],
@@ -931,7 +934,7 @@
     if (!b) return;
     const a = b.dataset.a, d = b.dataset.d, id = Number(d);
     const e = yo === null ? null : mundo.equipos[yo];
-    const clave = a === 'vender' || a === 'clausula' || a === 'retirar' ? a + d : a;
+    const clave = a === 'vender' || a === 'clausula' || a === 'retirar' || (a === 'borrar' && d !== '') ? a + d : a;
     if (['reiniciar', 'borrar', 'vender', 'clausula', 'retirar'].includes(a) && confirmando !== clave) {
       confirmando = clave;
       if (a === 'clausula') rivalModal(e, mundo.equipos[Number(d.split(':')[0])]);
@@ -1105,7 +1108,7 @@
       }
       case 'fichar': error = M.fichar(mundo, e, id); if (!error) avisar('¡Fichado!'); break;
       case 'vender': error = M.vender(mundo, e, id); cerrarModal(); break;
-      case 'borrar': M.borrarPerfil(mundo, yo); cerrarSesion(); arriba = true; break;
+      case 'borrar': M.borrarPerfil(mundo, d === '' ? yo : id); cerrarSesion(); arriba = true; break;
       case 'reiniciar': mundo = M.nuevoMundo(Date.now() | 0); cerrarSesion(); arriba = true; break;
       case 'jugar': ultima = M.jugarJornada(mundo); if (ultima) { pantalla = 'resultados'; arriba = true; } break;
       case 'ver': viendo = id; pantalla = 'partido'; arriba = true; break;

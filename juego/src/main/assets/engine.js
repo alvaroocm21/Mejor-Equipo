@@ -266,8 +266,16 @@
     const a = D.ajuste(b.especie);
     return a && a.precio >= 0 && a.precio !== null && a.precio !== undefined ? a.precio : valorNormal(b);
   };
-  const valorNormal = b => Math.round(Math.pow(b.media / 10, 3) * (b.edad < 23 ? 1.5 : b.edad > 30 ? 0.6 : 1)) * 10 * (b.variocolor ? 2 : 1);
-  const sueldo = b => Math.round(valorNormal(b) / (b.variocolor ? 200 : 100)) * 2;
+  /* Precio: la media es la base; suben la juventud, el margen de mejora, poder evolucionar, tener mega, la buena forma y ser variocolor. */
+  const valorNormal = b => {
+    const esp = D.especie(b.especie) || {};
+    const edad = b.edad < 23 ? 1.3 : b.edad > 30 ? 0.6 : 1;
+    const potencial = 1 + acotar((b.potencial || b.media) - b.media, 0, 40) / 100;
+    const extras = (esp.a ? 1.15 : 1) * (esp.mega ? 1.2 : 1) * (1 + (b.forma || 0) * 0.04) * (b.variocolor ? 2 : 1);
+    return Math.max(1, Math.round(Math.pow(b.media / 10, 3) * edad * potencial * extras)) * 10;
+  };
+  /* Lo que cobra cada jornada, según lo bueno que es. */
+  const sueldo = b => Math.max(2, Math.round(valorNormal(b) / 50));
 
   function crearEquipo(m, nombre, base) {
     const e = { id: m.equipos.length, nombre, humano: false, color: '#888888', pin: '', dinero: 3000,
@@ -397,9 +405,27 @@
     return '';
   }
 
+  /* Puesto que le toca a un club en la liga por la media de sus once mejores. */
+  const nivel = e => e.plantilla.map(b => enMega(b).media).sort((a, b) => b - a).slice(0, 11).reduce((s, v) => s + v, 0) / 11;
+  const esperado = (m, e) => 1 + nacionales(m).filter(x => x !== e && nivel(x) > nivel(e)).length;
+  const taquillaDe = (e, gradas, enCasa) => enCasa ? (8000 + gradas * 6000) * (0.45 + e.aficion / 200) / 7 : 350;
+  /* Lo que ingresa de más (o paga) cada jornada para que, quedando donde se espera, ni gane ni pierda.
+     Cubre los sueldos de los once titulares y un banquillo como ellos; lo que pase de ahí sale de la caja.
+     Se calcula sin mejoras del estadio: lo que se gane con ellas es beneficio. */
+  function reparto(m, e) {
+    const titulares = once(e).reduce((s, x) => s + sueldo(x.b), 0);
+    const cubierto = Math.min(e.plantilla.reduce((s, b) => s + sueldo(b), 0), Math.round(titulares * 16 / 11));
+    const victorias = 0.65 - (esperado(m, e) - 1) * 0.045;
+    const fijo = (taquillaDe(e, 0, true) + taquillaDe(e, 0, false)) / 2 + PATROCINADORES[0][2] + victorias * 400 + 0.2 * 150;
+    return Math.round(cubierto - fijo + 85);
+  }
+
   function borrarPerfil(m, id) {
     const e = m.equipos[id];
     delete e.escudo;
+    e.plantilla = huecos(e).map(h => h.puesto).concat(BANQUILLO).map(p => crearBicho(m, p, entero(m, 50, 60)));
+    autoAlinear(e);
+    m.pujas = m.pujas.filter(p => p.equipo !== id);
     const libre = CLUBES.find(n => !m.equipos.some(x => x.nombre === n));
     Object.assign(e, { humano: false, pin: '', listo: false, avisos: [], evento: null, nombre: libre || 'Club ' + (id + 1) });
   }
@@ -1030,17 +1056,20 @@
         const [marca, , paga] = patrocinador(e);
         const camisetas = Math.round(e.estadio.tienda * (40 + e.aficion));
         const nomina = e.plantilla.reduce((s, b) => s + sueldo(b), 0);
+        const tele = copa ? 0 : reparto(m, e);
         const gana = copa && r.pasa === e.id, datos = copa && C.COPAS[copa.copa];
         // En las copas no se pagan sueldos; se cobra por pasar de ronda.
         const movimientos = copa
           ? [['Taquilla', taquilla], ['Camisetas', camisetas], [copa.nombre + ': premio', gana ? (campeonCopa === e.id ? datos.titulo : datos.ronda) : 0]]
-          : [['Taquilla', taquilla], ['Premio del partido', prima], ['Patrocinador ' + marca, paga], ['Camisetas', camisetas], ['Sueldos', -nomina]];
+          : [['Taquilla', taquilla], ['Premio del partido', prima], ['Patrocinador ' + marca, paga], ['Camisetas', camisetas], [tele < 0 ? 'Gastos del club' : 'Derechos de TV', tele], ['Sueldos', -nomina]];
         const clasico = !copa && rival.id === e.rival;
         if (clasico) {
           movimientos.push(['Taquilla extra del Clásico', taquilla]);
           e.aficion = acotar(e.aficion + (dif > 0 ? 8 : dif < 0 ? -6 : 0), 0, 100);
           H.avisar(e, dif > 0 ? 'clasicoGanado' : dif < 0 ? 'clasicoPerdido' : 'clasicoEmpate', { rival: rival.nombre });
         }
+        // En las copas, la plantilla se lleva en primas casi todo lo ingresado: así los títulos no disparan la caja.
+        if (copa) movimientos.push(['Primas a la plantilla', -Math.round(movimientos.reduce((s, x) => s + x[1], 0) * 0.8)]);
         movimientos.filter(x => x[1]).forEach(([c, n]) => apunte(m, e, c, n));
         const total = movimientos.reduce((s, x) => s + x[1], 0);
         e.dinero = Math.max(0, e.dinero + total);
@@ -1169,12 +1198,13 @@
     const campeon = m.equipos[tabla[0].id];
     campeon.titulos++;
     m.historial.push({ temporada: m.temporada, campeon: campeon.nombre });
+    const previsto = new Map(tabla.map(f => [f.id, esperado(m, m.equipos[f.id])]));
     tabla.forEach((fila, puesto) => {
       const e = m.equipos[fila.id];
-      const premio = (tabla.length - puesto) * 250;
+      const premio = Math.max(0, previsto.get(fila.id) - puesto - 1) * 500 + (puesto === 0 ? 1000 : 0);
       if (e.humano) {
         e.dinero += premio;
-        e.avisos.push(`Fin de temporada: ${puesto + 1}º puesto, ${premio} € de premio. Campeón: ${campeon.nombre}.`);
+        e.avisos.push(`Fin de temporada: ${puesto + 1}º puesto (se esperaba el ${previsto.get(fila.id)}º), ${premio} € de premio. Campeón: ${campeon.nombre}.`);
       }
       e.plantilla.forEach((b, i) => {
         b.edad++;
@@ -1199,7 +1229,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
