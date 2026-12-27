@@ -90,6 +90,7 @@
   /* Media mínima, máxima y habitual de una especie, con lo que haya fijado el usuario. */
   const centro = e => { const a = D.ajuste(e.id); return a && a.min ? Math.round((a.min + a.max) / 2) : e.base; };
   const minimo = e => { const a = D.ajuste(e.id); return a && a.min || e.base; };
+  const tope = b => { const a = D.ajuste(b.especie); return a && a.max > 99 ? a.max : 99; };
   /* Mete la media y el tope de un jugador dentro del rango de su criatura. */
   function ceñir(b) {
     const a = D.ajuste(b.especie);
@@ -101,7 +102,7 @@
   const FORMA_MAX = 5;
   function cambiarForma(b, delta) {
     const antes = b.media, forma = b.forma || 0;
-    b.media = acotar(b.media + acotar(forma + delta, -FORMA_MAX, FORMA_MAX) - forma, 30, 99);
+    b.media = acotar(b.media + acotar(forma + delta, -FORMA_MAX, FORMA_MAX) - forma, 1, tope(b));
     ceñir(b);
     b.forma = forma + b.media - antes;
     return b.media - antes;
@@ -212,7 +213,7 @@
   function crearBicho(m, puesto, base, suerte) {
     const objetivo = acotar(base + entero(m, -7, 7), 44, 96);
     const esp = especiePara(m, objetivo, puesto);
-    const b = poner({ id: ++m.ultimoId, puesto, media: acotar(esp.base + entero(m, -3, 3), 30, 99), edad: entero(m, 17, 32),
+    const b = poner({ id: ++m.ultimoId, puesto, media: acotar(esp.base + entero(m, -3, 3), 1, 150), edad: entero(m, 17, 32),
       energia: 100, moral: 70, goles: 0, mas: { atq: 0, def: 0, vel: 0, est: 0 }, objeto: '', entrenado: '',
       variocolor: azar(m) < (suerte || 0.015), aspecto: esp.rasgos }, esp);
     b.potencial = acotar(b.media + Math.max(4, entero(m, 6, 30) - (b.edad - 17)), b.media, 99);
@@ -255,7 +256,7 @@
     if (!sig || (!forzar && b.media - (b.forma || 0) < minimo(sig) - 2)) return null;
     const antes = b.nombre;
     poner(b, sig);
-    if (forzar) b.media = acotar(Math.max(b.media + 3, sig.base - 2), 30, 99);
+    if (forzar) b.media = acotar(Math.max(b.media + 3, sig.base - 2), 1, tope(b));
     b.potencial = Math.max(b.potencial, b.media);
     ceñir(b);
     return `¡${antes} ha evolucionado a ${b.nombre}!`;
@@ -288,7 +289,7 @@
     const r = crearEquipo(m, nombre, media);
     const lista = filtro ? D.especies.filter(x => !x.oculta && filtro(x)).sort((a, b) => Math.abs(a.base - media) - Math.abs(b.base - media)).slice(0, 24) : [];
     if (lista.length) r.plantilla.forEach(b => poner(b, elegir(m, lista)));
-    r.plantilla.forEach(b => { b.media = acotar(media + entero(m, -4, 4), 30, 99); b.potencial = Math.max(b.potencial, b.media); });
+    r.plantilla.forEach(b => { b.media = acotar(media + entero(m, -4, 4), 1, tope(b)); b.potencial = Math.max(b.potencial, b.media); });
     autoAlinear(r);
     return r;
   }
@@ -379,13 +380,15 @@
     Object.assign(e, { humano: false, pin: '', listo: false, avisos: [], evento: null, nombre: libre || 'Club ' + (id + 1) });
   }
 
+  /* El jugador tal y como sale al campo cuando su mega tiene media propia. */
+  const enMega = b => { const f = megaDe(b); return f && f.valor ? Object.assign({}, b, { media: f.valor }) : b; };
   const rendimiento = (b, puesto) =>
     b.media * (0.6 + 0.4 * b.energia / 100) * (0.9 + b.moral / 700);
 
   /* Todos valen para cualquier puesto: juegan los once mejores, cada uno en el suyo si hay hueco. */
   function autoAlinear(e) {
     const h = huecos(e);
-    const libres = e.plantilla.slice().sort((a, b) => !!a.baja - !!b.baja || rendimiento(b) - rendimiento(a)).slice(0, h.length);
+    const libres = e.plantilla.slice().sort((a, b) => !!a.baja - !!b.baja || rendimiento(enMega(b)) - rendimiento(enMega(a))).slice(0, h.length);
     const sitios = h.map(({ puesto }) => {
       const i = libres.findIndex(b => b.puesto === puesto);
       return i < 0 ? null : libres.splice(i, 1)[0];
@@ -398,7 +401,7 @@
     return e.titulares.map((id, i) => {
       let b = e.plantilla.find(x => x.id === id);
       if (!b || b.baja) {                       // juega el mejor suplente disponible
-        const s = e.plantilla.filter(x => !x.baja && !usados.has(x.id)).sort((a, c) => (c.puesto === h[i].puesto) - (a.puesto === h[i].puesto) || rendimiento(c) - rendimiento(a))[0];
+        const s = e.plantilla.filter(x => !x.baja && !usados.has(x.id)).sort((a, c) => (c.puesto === h[i].puesto) - (a.puesto === h[i].puesto) || rendimiento(enMega(c)) - rendimiento(enMega(a)))[0];
         if (s) { usados.add(s.id); b = s; }
       }
       return { b, puesto: h[i].puesto, hueco: i };
@@ -414,16 +417,17 @@
   function fuerza(e) {
     const t = TACTICAS[e.tactica];
     const suma = { POR: 0, DEF: 0, MED: 0, DEL: 0 };
-    once(e).forEach(({ b, puesto }) => { suma[puesto] += rendimiento(b); });
+    let base = 0;
+    once(e).forEach(({ b, puesto }) => { suma[puesto] += rendimiento(enMega(b)); base += rendimiento(b); });
     const n = puesto => huecos(e).filter(h => h.puesto === puesto).length;
     const por = suma.POR, def = suma.DEF / n('DEF'), med = suma.MED / n('MED'), del = suma.DEL / n('DEL');
     // Cada titular con megaevolución empuja al equipo, igual que en los partidos jugados.
-    const q = 1 + 0.2 * once(e).filter(x => megaDe(x.b)).length / 11, mas = extraQuimica(e);
+    const q = 1 + 0.2 * once(e).filter(x => megaDe(x.b) && !megaDe(x.b).valor).length / 11, mas = extraQuimica(e);
     // Más delanteros atacan más; más defensas defienden mejor.
     return {
       ataque: (del * 0.65 + med * 0.35 + mas) * (1 + (n('DEL') - 2.5) * 0.04) * q * t.ataque,
       defensa: (def * 0.45 + por * 0.35 + med * 0.2 + mas) * (1 + (n('DEF') - 3.5) * 0.04) * q * t.defensa,
-      media: Math.round((por + suma.DEF + suma.MED + suma.DEL) / huecos(e).length)
+      media: Math.round(base / huecos(e).length)
     };
   }
 
@@ -461,7 +465,7 @@
     return extra.map((x, i) => {
       const base = b.media + x + ((b.aspecto >> (i * 3)) % 7) - 3 + (mas[['atq', 'def', 'vel'][i]] || 0);
       const mult = objetoDe(b, puesto).mult;
-      return Math.round(acotar(base * (mult ? mult[i] : 1), 20, 110));
+      return Math.round(acotar(base * (mult ? mult[i] : 1), 1, 180));
     });
   }
 
@@ -611,7 +615,7 @@
       if (!b) return;
       b.moral = acotar(b.moral + (op.moral || 0), 0, 100);
       b.energia = acotar(b.energia + (op.energia || 0), 0, 100);
-      b.media = acotar(b.media + (op.media || 0), 30, 99);
+      b.media = acotar(b.media + (op.media || 0), 1, tope(b));
     });
     e.evento = null;
   }
@@ -834,7 +838,7 @@
     e.medicinas[k]--;
     const veces = b.variocolor ? 3 : 1;
     Object.entries(MEDICINAS[k][3]).forEach(([s, n]) => { b.mas[s] += n * veces; });
-    if (k === 'caramelo') b.media = acotar(b.media + veces, 30, 99);
+    if (k === 'caramelo') b.media = acotar(b.media + veces, 1, tope(b));
     ceñir(b);
     return { evolucion: evolucionar(b) };
   }
@@ -1153,7 +1157,7 @@
         cambiarForma(b, -(b.forma || 0));
         b.goles = 0;
         b.energia = 100;
-        if (b.edad > 31) b.media = Math.max(30, b.media - entero(m, 1, 4));
+        if (b.edad > 31) b.media = Math.max(1, b.media - entero(m, 1, 4));
         if (b.edad > 36) e.plantilla[i] = crearBicho(m, b.puesto, 50);
         else evolucionar(b);
       });

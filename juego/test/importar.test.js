@@ -121,3 +121,26 @@ test('varias megas en una fila', () => {
   assert.strictEqual(M.megaDe(b).img, 'https://a.es/y.png');
   D.propias([]); D.ajustes({});
 });
+
+test('medias hasta 150 y media propia de la mega', () => {
+  const M = require('../src/main/assets/engine.js'), I = require('../src/main/assets/importar.js'), D = require('../src/main/assets/dex.js'), J = require('../src/main/assets/juego.js');
+  const r = I.leer('nombre;tipo;min;max;mega;mega_valor\nFuerte;Fuego;110;121;Fuerte X;140\nFlojo;Agua;0;15;;', M.TIPOS);
+  assert.deepStrictEqual(r.errores, []);
+  const a = I.aplicar(r.filas, [], {}, D.especies, {});
+  D.propias(a.propias); D.ajustes(a.ajustes);
+  const m = M.nuevoMundo(93), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const [fuerte, flojo] = a.propias;
+  M.anadirPropia(m, e, fuerte.id); M.anadirPropia(m, e, flojo.id);
+  const f = e.plantilla.find(b => b.especie === fuerte.id), g = e.plantilla.find(b => b.especie === flojo.id);
+  assert.ok(f.media >= 110 && f.media <= 121, 'media ' + f.media);
+  assert.ok(g.media >= 1 && g.media <= 15, 'media ' + g.media);
+  M.cambiarForma(f, 5);
+  assert.ok(f.media <= 121 && f.media >= 110);
+  e.titulares[1] = f.id;
+  const s = J.crear(m, e.id, (e.id + 1) % 10);
+  const p = s.jugadores.find(x => !x.lado && x.bicho.especie === fuerte.id);
+  assert.strictEqual(p.bicho.media, 140);
+  assert.ok(p.atq > 100 || p.def > 100);
+  assert.ok(f.media <= 121);
+  D.propias([]); D.ajustes({});
+});

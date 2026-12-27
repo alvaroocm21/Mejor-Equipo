@@ -379,8 +379,8 @@
       `<label>Tipo</label><select data-e="tipo">${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), x.tipo)}</select>` +
       `<label>Segundo tipo</label><select data-e="tipo2">${opciones([['', 'Ninguno'], ...Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre])], x.tipo2 || '')}</select>` +
       
-      `<div class="fila"><div class="crece"><label>Rango: mínima (30-99)</label><input data-e="min" type="number" inputmode="numeric" value="${x.min}"></div>` +
-      `<div class="crece"><label>Máxima (30-99)</label><input data-e="max" type="number" inputmode="numeric" value="${x.max}"></div></div>` +
+      `<div class="fila"><div class="crece"><label>Rango: mínima (1-150)</label><input data-e="min" type="number" inputmode="numeric" value="${x.min}"></div>` +
+      `<div class="crece"><label>Máxima (1-150)</label><input data-e="max" type="number" inputmode="numeric" value="${x.max}"></div></div>` +
       `<label>Evoluciona a</label><select data-e="a">${opciones([[0, 'Nadie'], ...destinos.map(p => [p.id, esc(p.nombre)])], x.a)}</select>` +
       `<label>Dibujo (si no pones ninguno, se inventa uno)</label><input data-e="img" type="file" accept="image/*">` +
       `<input id="enlace" type="url" placeholder="…o pega un enlace https://">` +
@@ -514,8 +514,8 @@
       `<div class="fila">${foto({ especie: x.id }, 56)}<div class="suave">${nombreTipo(x)} · media habitual ${x.base}</div></div>` +
       `<label>Tipo</label><select id="ajTipo"><option value="">Como venga de serie (${M.TIPOS[x.tipoSerie || x.tipo].nombre})</option>${opciones(Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre]), a.tipo)}</select>` +
       `<label>Segundo tipo (si cambias el primero)</label><select id="ajTipo2">${opciones([['', 'Ninguno'], ...Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre])], a.tipo2 || '')}</select>` +
-      `<div class="fila"><div class="crece"><label>Mínima (30-99)</label><input id="ajMin" type="number" inputmode="numeric" value="${a.min || ''}" placeholder="auto"></div>` +
-      `<div class="crece"><label>Máxima (30-99)</label><input id="ajMax" type="number" inputmode="numeric" value="${a.max || ''}" placeholder="auto"></div></div>` +
+      `<div class="fila"><div class="crece"><label>Mínima (1-150)</label><input id="ajMin" type="number" inputmode="numeric" value="${a.min || ''}" placeholder="auto"></div>` +
+      `<div class="crece"><label>Máxima (1-150)</label><input id="ajMax" type="number" inputmode="numeric" value="${a.max || ''}" placeholder="auto"></div></div>` +
       `<label>Precio en € (vacío = según su media)</label><input id="ajPrecio" type="number" inputmode="numeric" value="${a.precio === undefined || a.precio === null ? '' : a.precio}" placeholder="auto">` +
       [['ajDe', 'Preevolución (de qué criatura evoluciona)', a.de], ['ajA', 'Evolución (a qué criatura evoluciona)', a.a]].map(([campo, rotulo, actual]) =>
         `<label>${rotulo}</label><select id="${campo}"><option value="">Como venga de serie</option><option value="0" ${actual === 0 ? 'selected' : ''}>Ninguna</option>` +
@@ -540,7 +540,7 @@
     if (min !== null || max !== null) {
       min = min === null ? max : min;
       max = max === null ? min : max;
-      if (!(min >= 30 && max <= 99 && min <= max)) return 'La media va de 30 a 99, y la mínima no puede pasar a la máxima.';
+      if (!(min >= 1 && max <= 150 && min <= max)) return 'La media va de 1 a 150, y la mínima no puede pasar a la máxima.';
     }
     if (precio !== null && !(precio >= 0)) return 'El precio no puede ser negativo.';
     const elegido = k => valorDe(k) === '' ? null : Number(valorDe(k));
@@ -577,7 +577,7 @@
     x.nombre = x.nombre.trim();
     if (!x.nombre) return 'Ponle un nombre.';
     const min = Math.round(Number(x.min)), max = Math.round(Number(x.max));
-    if (!(min >= 30 && max <= 99 && min <= max)) return 'El rango va de 30 a 99, y la mínima no puede pasar a la máxima.';
+    if (!(min >= 1 && max <= 150 && min <= max)) return 'El rango va de 1 a 150, y la mínima no puede pasar a la máxima.';
     x.base = Math.round((min + max) / 2);
     if (!x.id) x.id = propias.reduce((n, p) => Math.max(n, p.id), 10000) + 1;
     const i = propias.findIndex(p => p.id === x.id), antes = propias.slice();
@@ -689,6 +689,7 @@
   }
 
   const NOTAS = [
+    ['42.0', 'Medias de 1 a 150 y media propia para cada megaevolución.'],
     ['41.0', 'Los nombres de las cartas se ven enteros.'],
     ['40.0', 'Varias megaevoluciones por criatura: se elige en su ficha.'],
     ['39.0', 'Llega la Supercopa.'],
@@ -847,7 +848,7 @@
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
-      `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))})</p>` : '') +
+      `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))}${M.megaDe(b).valor ? ' · media ' + M.megaDe(b).valor : ''})</p>` : '') +
       (M.megasDe(b).length > 1 ? M.megasDe(b).map((f, k) => boton((f === M.megaDe(b) ? '✔ ' : '') + esc(f.nombre), 'elegirMega', b.id + ':' + k, 'ancho')).join('') : '') +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +

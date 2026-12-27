@@ -3,7 +3,7 @@
   'use strict';
   const llano = t => String(t || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const COLUMNAS = { nombre: 'nombre', tipo: 'tipo', puesto: 'puesto', posicion: 'puesto', minima: 'min', min: 'min', maxima: 'max', max: 'max',
-    precio: 'precio', evoluciona_a: 'a', 'evoluciona a': 'a', evolucion: 'a', imagen: 'imagen', mega: 'mega', mega_tipo: 'mtipo', 'mega tipo': 'mtipo', mega_imagen: 'mimagen', 'mega imagen': 'mimagen' };
+    precio: 'precio', evoluciona_a: 'a', 'evoluciona a': 'a', evolucion: 'a', imagen: 'imagen', mega: 'mega', mega_tipo: 'mtipo', 'mega tipo': 'mtipo', mega_imagen: 'mimagen', 'mega imagen': 'mimagen', mega_valor: 'mvalor', 'mega valor': 'mvalor' };
   const PUESTOS = { por: 'POR', portero: 'POR', def: 'DEF', defensa: 'DEF', med: 'MED', mediocentro: 'MED', del: 'DEL', delantero: 'DEL' };
   const PUESTO = ['POR', 'DEF', 'MED', 'DEL'];       // se reparte al azar: todos valen para todo
   const clave = archivo => llano(String(archivo).replace(/\.[a-z0-9]+$/i, ''));
@@ -46,21 +46,23 @@
         if (!t) return mal(`el tipo «${x.tipo}» no existe.`);
         [x.tipo, x.tipo2] = t;
       }
-      if (x.mega || x.mtipo || x.mimagen) {        // varias megas en la misma fila: separadas por comas
+      if (x.mega || x.mtipo || x.mimagen || x.mvalor) {        // varias megas en la misma fila: separadas por comas
         const partes = c => String(x[c] || '').split(',').map(v => v.trim());
-        const nombres = partes('mega'), suTipo = partes('mtipo'), dibujos = partes('mimagen');
+        const nombres = partes('mega'), suTipo = partes('mtipo'), dibujos = partes('mimagen'), valores = partes('mvalor');
         x.megas = [];
-        for (let k = 0; k < Math.max(nombres.length, suTipo.length, dibujos.length); k++) {
+        for (let k = 0; k < Math.max(nombres.length, suTipo.length, dibujos.length, valores.length); k++) {
           const t = suTipo[k] ? dos(suTipo[k]) : ['', ''];
           if (!t) return mal(`el tipo «${suTipo[k]}» no existe.`);
-          x.megas.push({ nombre: nombres[k] || '', tipo: t[0], tipo2: t[1], imagen: dibujos[k] || '' });
+          const valor = Math.round(Number(valores[k] || 0));
+          if (!(valor >= 0 && valor <= 150)) return mal(`el valor de la mega «${valores[k]}» no vale (de 1 a 150).`);
+          x.megas.push({ valor, nombre: nombres[k] || '', tipo: t[0], tipo2: t[1], imagen: dibujos[k] || '' });
         }
       }
       if (x.puesto) { const p = PUESTOS[llano(x.puesto)]; if (!p) return mal(`la posición «${x.puesto}» no existe (POR, DEF, MED o DEL).`); x.puesto = p; }
       if (x.min || x.max) {
         const min = Math.round(Number(x.min || x.max)), max = Math.round(Number(x.max || x.min));
-        if (!(min >= 30 && max <= 99 && min <= max)) return mal('el rango va de 30 a 99, y la mínima no puede pasar a la máxima.');
-        x.min = min; x.max = max;
+        if (!(min >= 0 && max <= 150 && min <= max)) return mal('el rango va de 1 a 150, y la mínima no puede pasar a la máxima.');
+        x.min = Math.max(1, min); x.max = Math.max(1, max);
       }
       if (x.precio !== undefined) {
         const n = Number(String(x.precio).replace(/[€\s.]/g, ''));
@@ -119,7 +121,7 @@
           const previa = antes[k] || {}, nombre = (m.nombre || previa.nombre || 'Mega ' + x.nombre).slice(0, 30);
           const img = m.imagen ? dibujo({ imagen: m.imagen }, nombre) : imagenes[clave(nombre)];
           if (imagenes[clave(nombre)]) usadas.add(clave(nombre));
-          return { nombre, tipo: m.tipo || previa.tipo || '', tipo2: m.tipo ? m.tipo2 : previa.tipo2 || '', img: img || previa.img || '' };
+          return { nombre, valor: m.valor || previa.valor || 0, tipo: m.tipo || previa.tipo || '', tipo2: m.tipo ? m.tipo2 : previa.tipo2 || '', img: img || previa.img || '' };
         });
         a.mega = Object.assign(formas[0], formas.length > 1 ? { otras: formas.slice(1) } : {});
       }

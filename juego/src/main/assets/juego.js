@@ -288,9 +288,13 @@
     /* Poderes especiales: uno de cada por partido. */
     function potenciar(p, poder) {
       if (poder === 'mega') {
-        p.atq *= 1.2; p.def *= 1.2; p.vel *= 1.12; p.mega = true;
         const forma = M.megaDe(p.bicho);          // cambia solo en este partido: la plantilla no se toca
-        if (forma) p.bicho = Object.assign({}, p.bicho, { nombre: forma.nombre, tipo: forma.tipo, tipo2: forma.tipo2, imgMega: forma.img });
+        p.mega = true;
+        if (forma) p.bicho = Object.assign({}, p.bicho, { nombre: forma.nombre, tipo: forma.tipo, tipo2: forma.tipo2, imgMega: forma.img }, forma.valor ? { media: forma.valor } : {});
+        if (forma && forma.valor) {
+          const [atq, def, vel] = M.atributos(p.bicho, p.puesto);
+          p.atq = atq + extra[p.lado]; p.def = def + extra[p.lado]; p.vel = 10 + vel * 0.14;
+        } else { p.atq *= 1.2; p.def *= 1.2; p.vel *= 1.12; }
       }
       else if (poder === 'gigante') { p.atq *= 1.4; p.def *= 1.4; p.vel *= 0.92; p.gigante = true; }
       else { p.pe = 100; p.cristal = true; }
