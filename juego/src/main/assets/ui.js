@@ -219,7 +219,7 @@
     const con = new Set(M.quimica(e).map(([a, b]) => a + '-' + b));
     const uniones = [];
     hs.forEach((a, i) => hs.forEach((b, j) => { if (j > i && M.vecinos(a, b)) uniones.push([i, j, con.has(i + '-' + j)]); }));
-    uniones.sort((x, y) => x[2] - y[2]).forEach(([a, b, hay]) => { lineas += `<path d="M${hs[a].x} ${hs[a].y * 1.4}L${hs[b].x} ${hs[b].y * 1.4}" stroke="${hay ? '#ffd04a' : '#111111'}" stroke-width="1.6" class="${hay ? 'con' : 'sin'}"/>`; });
+    uniones.sort((x, y) => x[2] - y[2]).forEach(([a, b, hay]) => { lineas += `<path d="M${hs[a].x} ${hs[a].y * 1.4}L${hs[b].x} ${hs[b].y * 1.4}" stroke="${hay ? '#ffd04a' : '#111111'}" stroke-width="${hay ? 1.6 : 0.6}" class="${hay ? 'con' : 'sin'}"/>`; });
     let h = `<div class="campo"><svg viewBox="0 0 100 140" preserveAspectRatio="none">${lineas}</svg>`;
     hs.forEach((x, i) => {
       const b = e.plantilla.find(p => p.id === e.titulares[i]);
@@ -696,6 +696,7 @@
   }
 
   const NOTAS = [
+    ['47.0', 'La línea negra, más fina.'],
     ['46.0', 'Líneas negras sin química y botones para cambiar de formación.'],
     ['45.0', 'Fuera de su puesto rinden menos, medias variadas y la edad hace mejorar o decaer.'],
     ['44.0', 'Nueva economía: sueldos y precios según cada jugador, y borrar cuentas.'],
