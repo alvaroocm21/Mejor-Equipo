@@ -18,10 +18,11 @@
   /* Árbol del torneo: tres columnas, de cuartos a la final. */
   function cuadro(m, c, yo) {
     const ahora = m.ronda && m.ronda.copa === c.id ? m.ronda : null;
-    const columnas = C.FASES.map((fase, i) => {
+    const desde = C.COPAS[c.id].desde || 0;
+    const columnas = C.FASES.slice(desde).map((fase, i) => {
       let cruces = c.partidos.filter(p => p.fase === fase);
       if (!cruces.length && ahora && ahora.fase === fase) cruces = ahora.cruces.map(([a, b]) => ({ local: a, visitante: b }));
-      const huecos = 4 >> i;
+      const huecos = 4 >> (i + desde);
       let h = '';
       for (let k = 0; k < huecos; k++) {
         const p = cruces[k];
@@ -92,7 +93,7 @@
     const cruce = r.cruces.find(p => p.includes(e.id));
     if (!cruce || !nuevo(clave)) return null;
     let cuerpo;
-    if (r.fase === C.FASES[0]) {
+    if (r.fase === C.FASES[C.COPAS[r.copa].desde || 0]) {
       cuerpo = `<p>Sorteo de ${r.fase.toLowerCase()}. Partido único: si hay empate, penaltis.</p>` +
         r.cruces.map(p => `<div class="sorteado">${tarjeta(M, m.equipos[p[0]], p[0] === e.id, 2)}<em>VS</em>${tarjeta(M, m.equipos[p[1]], p[1] === e.id, 2)}</div>`).join('');
     } else {

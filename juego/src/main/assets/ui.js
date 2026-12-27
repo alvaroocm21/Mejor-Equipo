@@ -321,7 +321,7 @@
       const x = C.COPAS[c.id], empezada = c.partidos.length || (mundo.ronda && mundo.ronda.copa === c.id);
       return `<div class="gala-panel"><span class="rotulo">${x.nombre}</span>` +
         `<p>Tras las jornadas ${x.fechas.join(', ')} · ${eur(x.ronda)} por ronda, ${eur(x.titulo)} al campeón</p>` +
-        (empezada ? '' : `<p>${c.id === 'champions' ? `Entran los 4 primeros ${mundo.ultimaTabla ? 'de la temporada pasada' : 'de la liga en la jornada 4'} y 4 clubes extranjeros.` : 'Tus equipos entran siempre.'}</p>`) +
+        (empezada ? '' : `<p>${c.id === 'supercopa' ? 'Entran el 1º y el 2º de liga y los finalistas de la Copa del Rey (la primera temporada, los mejores de la liga).' : c.id === 'champions' ? `Entran los 4 primeros ${mundo.ultimaTabla ? 'de la temporada pasada' : 'de la liga en la jornada 4'} y 4 clubes extranjeros.` : 'Tus equipos entran siempre.'}</p>`) +
         window.Gala.cuadro(mundo, c, e.id) + '</div>';
     }).join('') +
       `<div class="panel"><h2>Tu vitrina</h2>${(e.copas || []).map(t => `<div>🏆 ${t.nombre} · temporada ${t.temporada}</div>`).join('') || '<div class="suave">Todavía vacía.</div>'}</div>` +
@@ -689,6 +689,7 @@
   }
 
   const NOTAS = [
+    ['39.0', 'Llega la Supercopa.'],
     ['38.0', 'Llega la Copa del Rey.'],
     ['37.0', 'Once ideal de cada copa y de la temporada.'],
     ['36.0', 'Gala del Balón de Oro al acabar la temporada, con cinco nominados.'],

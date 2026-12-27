@@ -4,6 +4,7 @@
   const COPAS = {
     copa: { nombre: 'Copa de la Liga', fechas: [2, 6, 10], ronda: 300, titulo: 1500 },
     rey: { nombre: 'Copa del Rey', fechas: [3, 9, 12], ronda: 500, titulo: 3000 },
+    supercopa: { nombre: 'Supercopa', fechas: [5, 7], ronda: 800, titulo: 2500, desde: 1 },
     champions: { nombre: 'Copa de Campeones', fechas: [4, 8, 14], ronda: 800, titulo: 5000 }
   };
   const FASES = ['Cuartos de final', 'Semifinal', 'Final'];
@@ -14,6 +15,8 @@
   /* Los ocho participantes: en Copa entran siempre las cuentas; en Campeones, los cuatro mejores y cuatro de fuera. */
   function inscritos(m, id, tabla, azar) {
     const locales = m.equipos.filter(e => !e.extranjero);
+    // Supercopa: primero y segundo de liga y finalistas de la Copa del Rey; si se repiten, entran los siguientes.
+    if (id === 'supercopa') return barajar([...new Set((m.ultimaTabla || tabla).slice(0, 2).concat(m.ultimaRey || [], m.ultimaTabla || tabla))].slice(0, 4), azar);
     if (id !== 'champions') {                   // las dos copas nacionales
       const humanos = locales.filter(e => e.humano).map(e => e.id).slice(0, 8);
       return barajar(humanos.concat(barajar(locales.filter(e => !e.humano).map(e => e.id), azar).slice(0, 8 - humanos.length)), azar);
@@ -30,7 +33,7 @@
       if (!c.vivos) c.vivos = inscritos(m, c.id, tabla, azar);
       const cruces = [];
       for (let i = 0; i + 1 < c.vivos.length; i += 2) cruces.push([c.vivos[i], c.vivos[i + 1]]);
-      turnos.push({ copa: c.id, nombre: COPAS[c.id].nombre, fase: FASES[c.ronda], cruces });
+      turnos.push({ copa: c.id, nombre: COPAS[c.id].nombre, fase: FASES[c.ronda + (COPAS[c.id].desde || 0)], cruces });
     });
     return turnos;
   }

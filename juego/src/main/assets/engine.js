@@ -535,7 +535,7 @@
       m.mercado.forEach(cambiar);
       m.version = 4;
     }
-    if (m.copas && !m.copas.some(c => c.id === 'rey')) m.copas.push(C.nuevas().find(c => c.id === 'rey'));
+    if (m.copas) m.copas.push(...C.nuevas().filter(n => !m.copas.some(c => c.id === n.id)));      // copas nuevas
     if (m.version === 4) {                                // llegan las copas
       crearExtranjeros(m);
       Object.assign(m, { copas: C.nuevas(), turnos: [], ronda: null, version: 5 });
@@ -1160,6 +1160,8 @@
       e.cantera = [juvenil(m), juvenil(m), juvenil(m)];
     });
     m.equipos.filter(e => e.extranjero).forEach(e => { e.plantilla.forEach(b => { b.energia = 100; b.goles = 0; }); });
+    const final = m.copas.find(c => c.id === 'rey').partidos.find(p => p.fase === C.FASES[2]);
+    m.ultimaRey = final ? [final.local, final.visitante] : [];
     m.copas = C.nuevas();
     m.temporada++;
     m.jornada = 0;
