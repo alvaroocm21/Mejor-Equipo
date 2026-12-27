@@ -2,7 +2,6 @@
 (function (root) {
   'use strict';
   const COPAS = {
-    copa: { nombre: 'Copa de la Liga', fechas: [2, 6, 10], ronda: 300, titulo: 1500 },
     rey: { nombre: 'Copa del Rey', fechas: [3, 9, 12], ronda: 500, titulo: 3000 },
     supercopa: { nombre: 'Supercopa', fechas: [5, 7], ronda: 800, titulo: 2500, desde: 1 },
     champions: { nombre: 'Copa de Campeones', fechas: [4, 8, 14], ronda: 800, titulo: 5000 }

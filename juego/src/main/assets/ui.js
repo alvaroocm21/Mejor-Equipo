@@ -808,6 +808,7 @@
   }
 
   const NOTAS = [
+    ['54.0', 'Se quita la Copa de la Liga.'],
     ['53.0', 'Se quita la etiqueta roja de las cartas.'],
     ['52.0', 'Formación sin el texto de ayuda.'],
     ['51.0', 'Cada jugador tiene su posición concreta y baja si juega fuera de ella.'],

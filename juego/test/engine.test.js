@@ -27,7 +27,7 @@ test('varias temporadas completas sin romper la partida', () => {
   const m = M.nuevoMundo(3);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   let goles = 0, partidos = 0;
-  for (let i = 0; i < 29 * 6; i++) {
+  for (let i = 0; i < 26 * 6; i++) {
     M.resolverEvento(m, e, 0);
     e.listo = true;
     M.autoAlinear(e);
@@ -219,7 +219,7 @@ test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () =
   const C = require('../src/main/assets/copas.js'), H = require('../src/main/assets/historias.js');
   const m = M.nuevoMundo(12);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
-  const vistos = { copa: 0, rey: 0, supercopa: 0, champions: 0 }, campeones = new Set();
+  const vistos = { rey: 0, supercopa: 0, champions: 0 }, campeones = new Set();
   let ligas = 0;
   while (m.temporada < 4) {
     const copa = m.ronda && m.ronda.copa;
@@ -238,8 +238,8 @@ test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () =
     assert.strictEqual(M.clasificacion(m).length, 10);
   }
   assert.strictEqual(ligas, 54);
-  assert.deepStrictEqual(vistos, { copa: 9, rey: 9, supercopa: 6, champions: 9 });
-  assert.strictEqual(campeones.size, 12);
+  assert.deepStrictEqual(vistos, { rey: 9, supercopa: 6, champions: 9 });
+  assert.strictEqual(campeones.size, 9);
   assert.strictEqual(m.ultimaRey.length, 2);
   assert.strictEqual(m.premios.length, 3);
 });
@@ -433,4 +433,15 @@ test('posición concreta: dentro de la misma línea también baja', () => {
   delete vieja.roles; vieja.equipos.forEach(q => q.plantilla.forEach(b => delete b.rol));
   const v = M.migrar(vieja).equipos[e.id];
   assert.ok(M.once(v).every(y => y.b.puesto !== y.puesto || !M.castigo(y.b, y.puesto, y.et)));
+});
+
+test('una partida con la antigua Copa de la Liga a medias sigue sin ella', () => {
+  const m = M.nuevoMundo(98), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  m.copas.push({ id: 'copa', ronda: 0, vivos: [0, 1], campeon: null, partidos: [] });
+  m.ronda = { copa: 'copa', nombre: 'Copa de la Liga', fase: 'Final', cruces: [[e.id, 1]] };
+  m.jornada = 2;
+  const v = M.migrar(JSON.parse(JSON.stringify(m)));
+  assert.ok(!v.ronda && v.copas.every(c => c.id !== 'copa'));
+  v.equipos[e.id].listo = true;
+  assert.ok(M.jugarJornada(v));
 });

@@ -630,6 +630,12 @@
       m.mercado.forEach(cambiar);
       m.version = 4;
     }
+    // Ya no existe la Copa de la Liga: se retira de las partidas empezadas.
+    if (m.copas) {
+      m.copas = m.copas.filter(c => c.id !== 'copa');
+      m.turnos = (m.turnos || []).filter(t => t.copa !== 'copa');
+      if (m.ronda && m.ronda.copa === 'copa') { m.ronda = m.turnos.shift() || null; m.jugados = []; m.equipos.forEach(q => { q.listo = false; }); }
+    }
     if (m.copas) m.copas.push(...C.nuevas().filter(n => !m.copas.some(c => c.id === n.id)));      // copas nuevas
     if (m.version === 4) {                                // llegan las copas
       crearExtranjeros(m);
