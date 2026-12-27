@@ -313,7 +313,7 @@ test('objetos: efectos según puesto y tipo', () => {
   assert.ok(e.plantilla.filter(x => x.objeto === 'talisman').every(x => (x.forma || 0) >= 0));
 });
 
-test('cualquiera juega en cualquier puesto y puede cambiar de imagen', () => {
+test('cualquiera puede jugar en cualquier puesto, rindiendo menos, y cambiar de imagen', () => {
   const D = require('../src/main/assets/dex.js');
   const m = M.nuevoMundo(60);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
@@ -321,7 +321,7 @@ test('cualquiera juega en cualquier puesto y puede cambiar de imagen', () => {
   const todos = M.fuerza(e);
   e.plantilla.forEach((b, i) => { b.puesto = ['POR', 'DEF', 'MED', 'DEL'][i % 4]; });
   M.autoAlinear(e);
-  assert.strictEqual(M.fuerza(e).media, todos.media);
+  assert.ok(M.fuerza(e).media >= todos.media);
   assert.strictEqual(new Set(e.titulares).size, 11);
   const b = e.plantilla[0];
   assert.ok(M.atributos(b, 'POR')[1] > M.atributos(b, 'DEL')[1]);
@@ -366,7 +366,7 @@ test('plantilla con la media pedida, en la misma liga', () => {
   const a = M.crearPerfil(m, 'Uno', '#000000', '').equipo, b = M.crearPerfil(m, 'Dos', '#111111', '').equipo;
   assert.strictEqual(M.ponerMedia(m, a, 90), '');
   assert.strictEqual(M.ponerMedia(m, b, 55), '');
-  assert.ok(a.plantilla.every(x => x.media === 90));
+  assert.ok(a.plantilla.some(x => x.media > 90) && a.plantilla.some(x => x.media < 90) && a.plantilla.some(x => x.media === 90));
   assert.strictEqual(M.fuerza(a).media, 90);
   assert.strictEqual(M.fuerza(b).media, 55);
   assert.strictEqual(a.plantilla.length, 16);
@@ -390,4 +390,31 @@ test('economía: quien queda donde se espera acaba casi como empezó; borrar dej
   M.ponerMedia(m, e, 99);
   M.borrarPerfil(m, e.id);
   assert.ok(!e.humano && e.plantilla.every(b => b.media < 90));
+});
+
+test('fuera de su puesto rinde menos', () => {
+  const m = M.nuevoMundo(95), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ponerMedia(m, e, 80);
+  assert.ok(M.once(e).every(x => x.b.puesto === x.puesto));
+  const antes = M.fuerza(e).media, por = e.titulares[0], del = e.titulares[10];
+  M.ponerTitular(e, 0, del);
+  assert.ok(M.fuerza(e).media < antes);
+  const b = e.plantilla.find(x => x.id === por);
+  assert.strictEqual(M.mediaEn(b, 'DEL'), b.media - 20);
+});
+
+test('la edad mueve la media y el rango', () => {
+  const D = require('../src/main/assets/dex.js');
+  const m = M.nuevoMundo(96), b = M.crearPerfil(m, 'Uno', '#000000', '').equipo.plantilla[0];
+  D.ajustes({ [b.especie]: { min: 60, max: 70 } });
+  Object.assign(b, { media: 65, potencial: 70, edad: 19 });
+  M.cumplirAnos(m, b, true);
+  assert.ok(b.media > 65 && M.rango(b)[0] > 60 && M.rango(b)[1] > 70);
+  const joven = M.valor(b);
+  Object.assign(b, { edad: 34 });
+  assert.ok(M.valor(b) < joven);
+  const media = b.media, max = M.rango(b)[1];
+  M.cumplirAnos(m, b, true);
+  assert.ok(b.media < media && M.rango(b)[1] < max);
+  D.ajustes({});
 });

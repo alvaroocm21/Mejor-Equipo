@@ -57,7 +57,7 @@
 
   function carta(b, o) {
     o = o || {};
-    return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span>${b.media}</span><small>${o.et || b.puesto}</small></div>` +
+    return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || b.puesto}</small></div>` +
       `<div class="foto"><img alt="" src="${A.criatura(b)}"></div><span class="cara">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
       `<div class="precio">${M.valor(b)} €</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
@@ -219,7 +219,7 @@
     let h = `<div class="campo"><svg viewBox="0 0 100 140" preserveAspectRatio="none">${lineas}</svg>`;
     hs.forEach((x, i) => {
       const b = e.plantilla.find(p => p.id === e.titulares[i]);
-      h += `<button class="puesto" style="left:${x.x}%;top:${x.y}%" data-a="hueco" data-d="${i}">${b ? carta(b, { et: x.et, capitan: b.id === cap }) : `<i>${x.et}</i>?`}</button>`;
+      h += `<button class="puesto" style="left:${x.x}%;top:${x.y}%" data-a="hueco" data-d="${i}">${b ? carta(b, { et: x.et, capitan: b.id === cap, media: M.mediaEn(b, x.puesto) }) : `<i>${x.et}</i>?`}</button>`;
     });
     return h + '</div>';
   }
@@ -692,6 +692,7 @@
   }
 
   const NOTAS = [
+    ['45.0', 'Fuera de su puesto rinden menos, medias variadas y la edad hace mejorar o decaer.'],
     ['44.0', 'Nueva economía: sueldos y precios según cada jugador, y borrar cuentas.'],
     ['43.0', 'Al crear una cuenta puedes elegir la media de la plantilla.'],
     ['42.0', 'Medias de 1 a 150 y media propia para cada megaevolución.'],
@@ -853,6 +854,7 @@
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
+      (M.rango(b) ? `<p class="suave">Rango a su edad: ${M.rango(b).join('–')}</p>` : '') +
       `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))}${M.megaDe(b).valor ? ' · media ' + M.megaDe(b).valor : ''})</p>` : '') +
       (M.megasDe(b).length > 1 ? M.megasDe(b).map((f, k) => boton((f === M.megaDe(b) ? '✔ ' : '') + esc(f.nombre), 'elegirMega', b.id + ':' + k, 'ancho')).join('') : '') +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
@@ -921,7 +923,7 @@
     const x = M.huecos(e)[i];
     const lista = e.plantilla.slice().sort((a, b) => (b.puesto === x.puesto) - (a.puesto === x.puesto) || b.media - a.media);
     abrirModal(`<div class="panel"><h2>Elige ${x.et}</h2><div class="rejilla">` +
-      lista.map(b => boton(carta(b) + (e.titulares.includes(b.id) ? '<div class="suave">titular</div>' : ''), 'poner', i + ':' + b.id, 'sinmarco')).join('') +
+      lista.map(b => boton(carta(b, { media: M.mediaEn(b, M.huecos(e)[i].puesto) }) + (e.titulares.includes(b.id) ? '<div class="suave">titular</div>' : ''), 'poner', i + ':' + b.id, 'sinmarco')).join('') +
       '</div>' + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
 

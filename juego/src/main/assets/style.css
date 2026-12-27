@@ -42,7 +42,7 @@ nav button.activo { background: var(--amarillo); color: var(--tinta); border-col
 .carta { display: flex; flex-direction: column; position: relative; width: 100%; border: 3px solid var(--tinta); padding: 2px 3px 4px; text-align: center; color: var(--tinta); background: #e0a671; box-shadow: inset 0 -4px 0 rgba(0,0,0,.18); font-family: Texto; }
 .carta.plata { background: #dfe4f2; } .carta.oro { background: #ffd755; }
 .carta .cab { display: flex; justify-content: space-between; font: 700 13px Pixel; line-height: 1.1; }
-.carta .cab small { font-size: 9px; }
+.carta .cab small { font-size: 9px; } .carta .cab .fuera { color: #c4262f; }
 .carta .foto { border: 2px solid var(--tinta); background: linear-gradient(#8fd4ee 0 55%, #e9f3c4 55%); line-height: 0; }
 .carta .foto img { width: 100%; }
 .carta .nom { flex: none; font: 800 10px/1.3 Texto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
