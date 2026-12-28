@@ -683,7 +683,7 @@
       if (otra === a && f.de !== id) f.de = null;
       if (otra === de && f.a !== id) f.a = null;
     });
-    nuevos[id] = { min, max, precio, de, a, tipo: valorDe('ajTipo') || null, tipo2: valorDe('ajTipo') && valorDe('ajTipo2') || null, img: (ajustes[id] || {}).img || null, mega: (ajustes[id] || {}).mega || null };
+    nuevos[id] = { min, max, precio, de, a, tipo: valorDe('ajTipo') || null, tipo2: valorDe('ajTipo') && valorDe('ajTipo2') || null, img: (ajustes[id] || {}).img || null, mega: (ajustes[id] || {}).mega || null, comodin: (ajustes[id] || {}).comodin || false };
     const tipoAntes = D.especie(id).tipo;
     Object.keys(nuevos).forEach(k => { if (Object.values(nuevos[k]).every(v => v === null || v === undefined)) delete nuevos[k]; });
     D.ajustes(nuevos);
@@ -815,6 +815,7 @@
   }
 
   const NOTAS = [
+    ['67.0', 'Criaturas comodín y la química suma a la media del equipo.'],
     ['66.0', 'Química ajustada y clasificación completa, con goles a favor y en contra.'],
     ['65.0', 'Al jugar a mano contra otra cuenta tuya, la jornada ya no se queda atascada.'],
     ['64.0', 'Cada jugador solo se une con los que tiene alrededor.'],
@@ -1004,6 +1005,7 @@
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
       `<p>Su papel en el equipo: <b>${M.PAPELES[M.papelDe(e, b)].nombre}</b>. Espera ${M.PAPELES[M.papelDe(e, b)].espera}.</p>` +
       `<select id="papel" data-b="${b.id}"><option value="">Automático (${M.PAPELES[M.papelNatural(e, b)].nombre})</option>${Object.entries(M.PAPELES).map(([k, p]) => `<option value="${k}" ${b.papel === k ? 'selected' : ''}>${p.nombre}</option>`).join('')}</select>` +
+      `<label class="casilla"><input id="comodin" type="checkbox" data-b="${b.id}" ${M.esComodin(b) ? 'checked' : ''}> Comodín: tiene química con todos</label>` +
       `<div class="humor"><p>Ánimo: <b>${HUMOR[tono(b)]}</b> (${b.moral}/100)</p>${M.animoDe(e, b).razones.map(([t, n]) => `<div class="${n < 0 ? 'menos' : 'mas'}">${t} (${n > 0 ? '+' : ''}${n} por partido)</div>`).join('')}</div>` +
       (M.rango(b) ? `<p class="suave">Rango a su edad: ${M.rango(b).join('–')}</p>` : '') +
       `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))}${M.megaDe(b).valor ? ' · media ' + M.megaDe(b).valor : ''})</p>` : '') +
@@ -1311,6 +1313,13 @@
     else if (t.id === 'capitan') e.capitan = Number(t.value);
     else if (t.id === 'stat') entrenoStat = t.value;
     else if (t.id === 'granRival') e.rival = Number(t.value);
+    else if (t.id === 'comodin') {
+      // Vale para la especie entera: todos los que tengas de ella, en cualquier cuenta.
+      const b2 = e.plantilla.find(x => x.id === Number(t.dataset.b));
+      ajustes[b2.especie] = Object.assign({}, ajustes[b2.especie], { comodin: t.checked });
+      localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); D.ajustes(ajustes);
+      fichaModal(e, b2);
+    }
     else if (t.id === 'papel') { const b2 = e.plantilla.find(x => x.id === Number(t.dataset.b)); M.darPapel(e, b2, t.value); fichaModal(e, b2); }
     else if (t.id === 'objeto') { const id = Number(t.dataset.b); M.equipar(e, id, t.value); fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else return;

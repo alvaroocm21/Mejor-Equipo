@@ -570,13 +570,15 @@
     return {
       ataque: (del * 0.65 + med * 0.35 + mas) * (1 + (n('DEL') - 2.5) * 0.04) * q * t.ataque,
       defensa: (def * 0.45 + por * 0.35 + med * 0.2 + mas) * (1 + (n('DEF') - 3.5) * 0.04) * q * t.defensa,
-      media: Math.round(base / huecos(e).length)
+      media: Math.round(base / huecos(e).length + nivelQuimica(e) / 100 * 3)
     };
   }
 
   /* Química: líneas entre puestos vecinos cuyos jugadores comparten tipo o son pareja. Nivel de 0 a 100. */
   const vecinos = (a, b) => a.junto.includes(b.n);
-  const seEntienden = (e, a, b) => (e.parejas || []).some(p => p.includes(a.id) && p.includes(b.id)) || tiposDe(a).some(t => tiposDe(b).includes(t));
+  /* Un comodín tiene química con cualquiera. Lo marcas tú en la ficha de la criatura. */
+  const esComodin = b => !!(D.ajuste(b.especie) || {}).comodin;
+  const seEntienden = (e, a, b) => esComodin(a) || esComodin(b) || (e.parejas || []).some(p => p.includes(a.id) && p.includes(b.id)) || tiposDe(a).some(t => tiposDe(b).includes(t));
   function quimica(e) {
     const h = huecos(e), t = once(e), lineas = [];
     for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++)
@@ -1390,7 +1392,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, esComodin, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

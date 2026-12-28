@@ -369,8 +369,10 @@ test('plantilla con la media pedida, en la misma liga', () => {
   assert.strictEqual(M.ponerMedia(m, a, 90), '');
   assert.strictEqual(M.ponerMedia(m, b, 55), '');
   assert.ok(a.plantilla.some(x => x.media > 90) && a.plantilla.some(x => x.media < 90) && a.plantilla.some(x => x.media === 90));
-  assert.strictEqual(M.fuerza(a).media, 90);
-  assert.strictEqual(M.fuerza(b).media, 55);
+  // La media del equipo lleva además hasta 3 puntos de química.
+  assert.ok(Math.abs(M.fuerza(a).media - M.nivelQuimica(a) / 100 * 3 - 90) <= 1);
+  // La media del equipo lleva además hasta 3 puntos de química.
+  assert.ok(Math.abs(M.fuerza(b).media - M.nivelQuimica(b) / 100 * 3 - 55) <= 1);
   assert.strictEqual(a.plantilla.length, 16);
   assert.ok(m.calendario.some(j => j.some(p => p.includes(a.id) && p.includes(b.id))));
   assert.ok(M.ponerMedia(m, a, 500));
@@ -566,4 +568,18 @@ test('química: en su sitio cuenta entero, en otro de su línea 0,7 y en otra l�
   assert.strictEqual(M.nivelQuimica(e), 100);
   M.once(e).forEach(x => { x.b.puesto = x.puesto === 'DEL' ? 'DEF' : 'DEL'; });
   assert.strictEqual(M.nivelQuimica(e), 55);
+});
+
+test('comodín: química con todos, y la química suma a la media', () => {
+  const D = require('../src/main/assets/dex.js');
+  const m = M.nuevoMundo(106), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.empezarCon(e, '4-3-3');
+  const tipos = Object.keys(M.TIPOS);
+  M.once(e).forEach((x, i) => { x.b.tipo = tipos[i]; x.b.tipo2 = ''; });
+  assert.strictEqual(M.quimica(e).length, 0);
+  const antes = M.fuerza(e).media, x = M.once(e)[5].b;
+  D.ajustes({ [x.especie]: { comodin: true } });
+  assert.ok(M.quimica(e).length >= M.huecos(e)[5].junto.length);
+  assert.ok(M.fuerza(e).media >= antes);
+  D.ajustes({});
 });
