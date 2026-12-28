@@ -815,6 +815,7 @@
   }
 
   const NOTAS = [
+    ['64.0', 'Cada jugador solo se une con los que tiene alrededor.'],
     ['63.0', 'Cartas al tamaño de antes en un campo más grande.'],
     ['62.0', 'Las cartas ya no tapan las líneas.'],
     ['61.0', 'Líneas de química ordenadas en todas las formaciones.'],

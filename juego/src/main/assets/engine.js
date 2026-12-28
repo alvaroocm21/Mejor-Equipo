@@ -80,6 +80,17 @@
       if (puestas.some(([c, d]) => cruzan(a, b, c, d))) return;
       puestas.push([a, b]); a.junto.push(b.n); b.junto.push(a.n);
     });
+    // Sobran las diagonales largas: si los dos ya tienen a alguien mucho más de frente en esa fila, no están «al lado».
+    const fila = (p, q) => Math.abs(p.y - q.y) <= 6;
+    const mejor = (a, b) => a.junto.some(n => n !== b.n && fila(f[n], b) && Math.abs(f[n].x - a.x) <= Math.abs(b.x - a.x) * 0.5);
+    puestas.filter(([a, b]) => !fila(a, b) && mejor(a, b) && mejor(b, a)).forEach(([a, b]) => {
+      a.junto.splice(a.junto.indexOf(b.n), 1); b.junto.splice(b.junto.indexOf(a.n), 1);
+    });
+    // Ni las que cruzan medio campo (el delantero centro con el pivote), si ambos ya tienen con quién.
+    puestas.forEach(([a, b]) => {
+      if (Math.abs(a.y - b.y) <= 38 || !a.junto.includes(b.n) || a.junto.length < 3 || b.junto.length < 3) return;
+      a.junto.splice(a.junto.indexOf(b.n), 1); b.junto.splice(b.junto.indexOf(a.n), 1);
+    });
   });
   const huecos = e => FORMACIONES[e.formacion] || FORMACIONES['4-3-3'];
   const BANQUILLO = ['POR', 'DEF', 'DEF', 'MED', 'DEL'];
