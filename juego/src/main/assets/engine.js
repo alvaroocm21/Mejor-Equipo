@@ -956,6 +956,20 @@
     return { puntos, jugadores: linea.length, subidas };
   }
 
+  /* Entrena sin jugar todo lo que quede de la jornada: las líneas y cada jugador. El resultado sale a suertes, entre regular y muy bien. */
+  function simularEntrenos(m, e, stat) {
+    const suerte = () => 0.3 + azar(m) * 0.65;
+    let lineas = 0, jugadores = 0, puntos = 0, subidas = 0;
+    const antes = new Map(e.plantilla.map(b => [b.id, b.media]));
+    Object.keys(STAT_LINEA).forEach(p => { if (!entrenarLinea(m, e, p, suerte()).error) lineas++; });
+    e.plantilla.forEach(b => {
+      const r = entrenar(m, e, b.id, stat, suerte());
+      if (!r.error) { jugadores++; puntos += r.puntos; }
+    });
+    e.plantilla.forEach(b => { if (b.media > antes.get(b.id)) subidas++; });
+    return { lineas, jugadores, puntos, subidas };
+  }
+
   /* ---- cofre: reservas que no cobran ni juegan ---- */
   const MAX_COFRE = 40;
   function alCofre(e, id) {
@@ -1407,7 +1421,7 @@
   }
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
-    autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
+    autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };

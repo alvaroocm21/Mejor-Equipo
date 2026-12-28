@@ -592,3 +592,13 @@ test('dinero como en la referencia: empiezas con 25 millones y cada punto de med
   assert.strictEqual(M.valor(Object.assign({}, b, { media: 75, potencial: 75 })), 4620);
   assert.strictEqual(M.eur(4620), '€4,6M');
 });
+
+test('simular los entrenos: todo una vez por jornada', () => {
+  const m = M.nuevoMundo(108), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const r = M.simularEntrenos(m, e, 'atq');
+  assert.strictEqual(r.lineas, 4);
+  assert.strictEqual(r.jugadores, e.plantilla.length);
+  assert.ok(r.puntos > 0);
+  const otra = M.simularEntrenos(m, e, 'atq');
+  assert.deepStrictEqual([otra.lineas, otra.jugadores], [0, 0]);
+});

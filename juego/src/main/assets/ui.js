@@ -330,6 +330,7 @@
   function vistaEntreno(e) {
     const hecho = b => b.entrenado === M.claveJornada(mundo);
     return titulo('entreno', 'Entreno') + mascota('Cada línea entrena junta con su minijuego, y además cada jugador puede entrenar solo. Una vez por jornada, gratis.') +
+      `<div class="panel">${boton('Simular todos los entrenos', 'simularEntrenos', '', 'verde ancho', Object.keys(N.LINEAS).every(k => (e.lineas || {})[k] === M.claveJornada(mundo)) && e.plantilla.every(hecho))}<div class="suave">Sin minijuegos: entrena las líneas y a cada jugador en lo que tengas elegido en «Qué entrenar».</div></div>` +
       `<div class="panel"><h2>Por líneas</h2>${Object.entries(N.LINEAS).map(([k, x]) => {
         const ya = (e.lineas || {})[k] === M.claveJornada(mundo);
         return `<div class="fila linea"><span class="crece"><b>${x.nombre}</b> <span class="suave">${x.juego} · +${STATS[x.stat].toLowerCase()}</span></span>${boton(ya ? 'Hecho' : 'Entrenar', 'linea', k, 'verde', ya)}</div>`;
@@ -815,6 +816,7 @@
   }
 
   const NOTAS = [
+    ['69.0', 'Puedes simular todos los entrenos de la jornada con un botón.'],
     ['68.0', 'El dinero va en millones, con precios, premios e ingresos como en los grandes mánager.'],
     ['67.0', 'Criaturas comodín y la química suma a la media del equipo.'],
     ['66.0', 'Química ajustada y clasificación completa, con goles a favor y en contra.'],
@@ -1165,6 +1167,11 @@
       case 'canjear': {
         const r = M.canjear(e, valorDe('codigo'));
         if (r.error) error = r.error; else avisar('¡' + r.premio + '!');
+        break;
+      }
+      case 'simularEntrenos': {
+        const r = M.simularEntrenos(mundo, e, entrenoStat);
+        avisar(`Entrenado: ${r.lineas} líneas y ${r.jugadores} jugadores. ${r.subidas} suben de media.`);
         break;
       }
       case 'linea': {
