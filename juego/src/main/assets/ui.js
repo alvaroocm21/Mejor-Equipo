@@ -248,6 +248,9 @@
     const ronda = mundo.ronda ? `${mundo.ronda.nombre} · ${mundo.ronda.fase}` : '';
     let h = titulo('inicio', 'Inicio') + mascota(e.avisos.length ? e.avisos.map(esc).join('<br>') : 'Revisa la formación, ficha lo que te falte y márcate como listo.',
       sobresDe(e) ? boton(`Abrir sobre (${sobresDe(e)})`, 'sobre', '', 'rosa') : '');
+    const pide = e.pide && e.plantilla.find(b => b.id === e.pide.id);
+    if (pide) h += `<div class="panel"><h2>💶 ${esc(pide.nombre)} pide una subida</h2><p>Quiere un ${e.pide.pct} % más: de ${eur(M.sueldo(pide))} a ${eur(Math.round(M.sueldo(pide) * (1 + e.pide.pct / 100)))} por jornada. Si no contestas antes del próximo partido de liga, lo toma como un no.</p>` +
+      boton('Aceptar', 'subida', 'si', 'verde ancho') + boton('Ofrecerle la mitad', 'subida', 'medio', 'ancho') + boton('Negarse', 'subida', 'no', 'rojo ancho') + '</div>';
     if (e.evento) {
       h += `<div class="panel"><h2>📣 Vestuario</h2><p>${esc(M.textoEvento(e))}</p>` +
         M.EVENTOS[e.evento.tipo].opciones.map((o, i) => boton(o.texto, 'evento', i, 'ancho')).join('') + '</div>';
@@ -323,7 +326,7 @@
     const orden = ['POR', 'DEF', 'MED', 'DEL'];
     const lista = e.plantilla.slice().sort((a, b) => orden.indexOf(a.puesto) - orden.indexOf(b.puesto) || b.media - a.media);
     return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div><br>` +
-      `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${M.PAPELES[M.papelDe(e, b)].nombre}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
+      `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${M.PAPELES[M.papelDe(e, b)].nombre}<br>cobra ${eur(M.sueldo(b))}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
       `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla. También puedes guardar a alguien desde su ficha.</div><br>` +
       `<div class="rejilla">${(e.cofre || []).map(b => boton(carta(b), 'sacar', b.id, 'sinmarco')).join('')}</div></div>`;
   }
@@ -401,6 +404,7 @@
     const [marca, , paga] = M.patrocinador(e);
     const nomina = e.plantilla.reduce((s, b) => s + M.sueldo(b), 0);
     return titulo('finanzas', 'Finanzas') + `<div class="panel"><h2>${eur(e.dinero)}</h2><div>Patrocinador: <b>${marca}</b> (${eur(paga)} por jornada)<br>Sueldos: ${eur(nomina)} por jornada<br>${M.reparto(mundo, e) < 0 ? 'Gastos del club' : 'Derechos de TV'}: ${eur(Math.abs(M.reparto(mundo, e)))} por jornada<br>Por tu plantilla se espera que acabes ${M.esperado(mundo, e)}º: si cumples, ni ganas ni pierdes<br>Valor de la plantilla: ${eur(e.plantilla.reduce((s, b) => s + M.valor(b), 0))}</div></div>` +
+      `<div class="panel"><h2>Sueldos</h2><div class="suave">Toca un jugador para negociar con él.</div>${e.plantilla.slice().sort((a, b) => M.sueldo(b) - M.sueldo(a)).map(b => `<button class="fila linea tocable" data-a="ficha" data-d="${b.id}">${foto(b, 32)}<span class="crece">${esc(b.nombre)}</span><b>${eur(M.sueldo(b))}</b></button>`).join('')}</div>` +
       `<div class="panel"><h2>Movimientos</h2>${e.libro.map(x => `<div class="fila linea"><span class="suave">${x.t}</span><span class="crece">${esc(x.concepto)}</span><b class="${x.cantidad < 0 ? 'menos' : 'mas'}">${x.cantidad > 0 ? '+' : ''}${eur(x.cantidad)}</b></div>`).join('') || '<div class="suave">Todavía no hay movimientos.</div>'}</div>`;
   }
 
@@ -817,6 +821,7 @@
   }
 
   const NOTAS = [
+    ['72.0', 'Mira lo que cobra cada jugador, negocia su sueldo y contesta a quien pida una subida.'],
     ['71.0', 'En Liga, toca un goleador para ver su equipo y ficharlo.'],
     ['70.0', 'Cada cuenta tiene su propio mercado de fichajes.'],
     ['69.0', 'Puedes simular todos los entrenos de la jornada con un botón.'],
@@ -1005,8 +1010,9 @@
       (e.piedras && sig ? boton(`Usar piedra lunar (${e.piedras})`, 'piedra', b.id, 'ancho') : '');
     const objetos = Object.keys(M.OBJETOS).filter(k => e.objetos[k] || b.objeto === k);
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
-      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))}` +
+      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))} por jornada${b.pacto && b.pacto !== 1 ? ` (${b.pacto > 1 ? '+' : ''}${Math.round((b.pacto - 1) * 100)} %)` : ''}` +
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
+      boton(M.puedeHablar(mundo, b) ? 'Negociar sueldo' : 'Sueldo: ya habéis hablado hace poco', 'negociar', b.id, 'amarillo ancho', !M.puedeHablar(mundo, b)) +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
       `<p>Su papel en el equipo: <b>${M.PAPELES[M.papelDe(e, b)].nombre}</b>. Espera ${M.PAPELES[M.papelDe(e, b)].espera}.</p>` +
@@ -1051,6 +1057,13 @@
       '<div class="punteria"><b></b><s></s><u id="marca"></u></div>' + boton('¡Ahora!', 'golpe', '', 'rosa ancho') + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
     const mover = () => { const m = document.getElementById('marca'); if (!m) return; m.style.left = posBarra() * 96 + '%'; requestAnimationFrame(mover); };
     mover();
+  }
+
+  function sueldoModal(e, b) {
+    const oferta = (tipo, texto, factor) => boton(`${texto}: ${eur(Math.round(M.sueldo(b) * factor))} (${Math.round(M.ganasDeAceptar(e, b, tipo) * 100)} % de que acepte)`, 'ofrecer', b.id + ':' + tipo, 'ancho');
+    abrirModal(`<div class="panel" style="text-align:center">${foto(b, 96)}<h2>${esc(b.nombre)}</h2><p>Cobra ${eur(M.sueldo(b))} por jornada. Ánimo ${b.moral}/100.</p>` +
+      oferta('poco', 'Pedirle un 10 % menos', 0.9) + oferta('mucho', 'Pedirle un 25 % menos', 0.75) +
+      '<p class="suave">Si dice que no, se molesta, y puede que pida más.</p>' + boton('Cancelar', 'ficha', b.id, 'ancho') + '</div>');
   }
 
   function escenaModal(e) {
@@ -1269,6 +1282,13 @@
       case 'pujar': error = M.pujar(mundo, e, id, Number(valorDe('puja' + d))); if (!error) avisar('Puja enviada.'); break;
       case 'especie': especieModal(e, id); return;
       case 'rival': visto = 0; rivalModal(e, mundo.equipos[id]); return;
+      case 'negociar': sueldoModal(e, e.plantilla.find(x => x.id === id)); return;
+      case 'ofrecer': {
+        const [quien, tipo] = d.split(':'), r = M.negociar(mundo, e, Number(quien), tipo);
+        if (r.error) error = r.error; else { cerrarModal(); avisar(r.texto); }
+        break;
+      }
+      case 'subida': { const r = M.responderSubida(mundo, e, d); if (r.error) error = r.error; else avisar(r.texto); break; }
       case 'goleador': {
         const [de, quien] = d.split(':').map(Number), equipo = mundo.equipos[de];
         if (equipo === e) fichaModal(e, e.plantilla.find(x => x.id === quien));

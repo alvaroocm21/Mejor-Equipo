@@ -618,3 +618,27 @@ test('cada cuenta tiene su mercado, también en las partidas empezadas', () => {
   assert.ok(a.mercado.every(x => !b.mercado.some(y => y.id === x.id)));
   assert.ok(b.mercado.some(x => x.id === m.pujas[0].id));
 });
+
+test('sueldos: se negocian, algunos piden más y eso cambia lo que pagas', () => {
+  const m = M.nuevoMundo(110), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ponerMedia(m, e, 85);
+  const b = e.plantilla[0], antes = M.sueldo(b), reparto = M.reparto(m, e);
+  const vistos = new Set();
+  for (let i = 0; i < 60; i++) {
+    delete b.hablado; delete b.pacto; delete e.pide; b.moral = 80;
+    const r = M.negociar(m, e, b.id, 'poco');
+    vistos.add(r.acepta ? 'acepta' : e.pide ? 'pide' : 'no');
+    assert.strictEqual(M.sueldo(b), r.acepta ? Math.round(antes * 0.9) : antes);
+  }
+  assert.strictEqual(vistos.size, 3);
+  assert.ok(M.negociar(m, e, b.id, 'poco').error);
+  delete b.pacto; e.pide = { id: b.id, pct: 20 };
+  M.responderSubida(m, e, 'si');
+  assert.strictEqual(M.sueldo(b), Math.round(antes * 1.2));
+  assert.strictEqual(M.reparto(m, e), reparto);      // lo pactado no lo compensa el club
+  let alguno = false;
+  for (let i = 0; i < 100 && !alguno; i++) { e.plantilla.forEach(x => { x.moral = 90; }); M.pedirSubida(m, e); alguno = !!e.pide; }
+  assert.ok(alguno);
+  M.vender(m, e, b.id);
+  assert.ok(!b.pacto);
+});

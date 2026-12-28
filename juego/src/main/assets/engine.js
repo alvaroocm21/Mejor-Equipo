@@ -336,7 +336,9 @@
     return Math.max(100, Math.round(Math.pow(1.2, b.media - 60) * 30 * edad * potencial * extras * (esComodin(b) ? 3 : 1)) * 10);
   };
   /* Lo que cobra cada jornada, según lo bueno que es. */
-  const sueldo = b => Math.max(2, Math.round(valorNormal(b) / 200));
+  const sueldoNormal = b => Math.max(5, Math.round(valorNormal(b) / 20));
+  /* Lo que cobra de verdad: lo normal por lo que hayáis pactado. */
+  const sueldo = b => Math.max(1, Math.round(sueldoNormal(b) * (b.pacto || 1)));
 
   function crearEquipo(m, nombre, base) {
     const e = { id: m.equipos.length, nombre, humano: false, color: '#888888', pin: '', dinero: 25000,
@@ -505,8 +507,8 @@
      Cubre los sueldos de los once titulares y un banquillo como ellos; lo que pase de ahí sale de la caja.
      Se calcula sin mejoras del estadio: lo que se gane con ellas es beneficio. */
   function reparto(m, e) {
-    const titulares = once(e).reduce((s, x) => s + sueldo(x.b), 0);
-    const cubierto = Math.min(e.plantilla.reduce((s, b) => s + sueldo(b), 0), Math.round(titulares * 16 / 11));
+    // El club cubre los sueldos de una plantilla de 16; a partir de ahí los pagas tú.
+    const cubierto = e.plantilla.map(sueldoNormal).sort((a, b) => b - a).slice(0, 16).reduce((s, v) => s + v, 0);
     const victorias = 0.65 - (esperado(m, e) - 1) * 0.405 / (nacionales(m).length - 1);
     // Lo que entra de media por partido sin contar mejoras: taquilla, tienda, patrocinio, patrocinador, goles y porterías a cero.
     const fijo = (taquillaDe(e, 0, true) + taquillaDe(e, 0, false)) / 2 + 0.8 * 50 * (0.5 + e.aficion / 100) +
@@ -874,6 +876,7 @@
     if (i < 0) return 'No está en tu plantilla.';
     if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
     const [b] = e.plantilla.splice(i, 1);
+    delete b.pacto; delete b.hablado;
     e.dinero += venta(b);
     apunte(m, e, 'Venta de ' + b.nombre, venta(b));
     autoAlinear(e);
@@ -988,6 +991,55 @@
 
   /* ---- cofre: reservas que no cobran ni juegan ---- */
   const MAX_COFRE = 40;
+  /* ---- sueldos: negociar a la baja y peticiones de subida ---- */
+  const pactar = (b, f) => { b.pacto = Math.round(acotar((b.pacto || 1) * f, 0.5, 2) * 100) / 100; };
+  const momento = m => m.temporada * 100 + m.jornada;
+  const puedeHablar = (m, b) => !b.hablado || momento(m) - b.hablado >= 5;
+  const OFERTAS = { poco: { factor: 0.9, base: 0.6, enfado: 8, pena: 3 }, mucho: { factor: 0.75, base: 0.3, enfado: 16, pena: 8 } };
+  /* Las posibilidades de que acepte cobrar menos: ayudan el buen ánimo, la edad y jugar poco. */
+  function ganasDeAceptar(e, b, tipo) {
+    const papel = papelDe(e, b);
+    return acotar(OFERTAS[tipo].base + (b.moral - 70) / 100 + (b.edad >= 31 ? 0.2 : b.edad <= 21 ? 0.1 : 0) +
+      (papel === 'suplente' || papel === 'rotacion' ? 0.15 : papel === 'estrella' ? -0.15 : 0), 0.05, 0.9);
+  }
+  function negociar(m, e, id, tipo) {
+    const b = e.plantilla.find(x => x.id === id), o = OFERTAS[tipo];
+    if (!b || !o) return { error: 'No está en tu plantilla.' };
+    if (!puedeHablar(m, b)) return { error: 'Ya habéis hablado hace poco.' };
+    b.hablado = momento(m);
+    if (azar(m) < ganasDeAceptar(e, b, tipo)) {
+      pactar(b, o.factor);
+      b.moral = acotar(b.moral - o.pena, 0, 100);
+      return { acepta: true, texto: `«De acuerdo, míster. Por el equipo». ${b.nombre} pasa a cobrar ${eur(sueldo(b))}.` };
+    }
+    b.moral = acotar(b.moral - o.enfado, 0, 100);
+    if (!e.pide && azar(m) < 0.3) {
+      e.pide = { id: b.id, pct: 15, desde: momento(m) };
+      return { acepta: false, texto: `«¿Que cobre menos? Todo lo contrario». ${b.nombre} pide ahora una subida del 15 %.` };
+    }
+    return { acepta: false, texto: `«Ni hablar». A ${b.nombre} no le ha sentado bien.` };
+  }
+  /* Contestar a quien pide una subida: 'si', 'medio' (proponer la mitad) o 'no'. */
+  function responderSubida(m, e, como) {
+    const p = e.pide, b = p && e.plantilla.find(x => x.id === p.id);
+    delete e.pide;
+    if (!b) return { error: 'Ya no está en el equipo.' };
+    b.hablado = momento(m);
+    if (como === 'si') { pactar(b, 1 + p.pct / 100); b.moral = acotar(b.moral + 12, 0, 100); return { texto: `${b.nombre} firma encantado: cobra ${eur(sueldo(b))}.` }; }
+    if (como === 'medio' && azar(m) < 0.6) { pactar(b, 1 + p.pct / 200); b.moral = acotar(b.moral + 3, 0, 100); return { texto: `${b.nombre} acepta la mitad: cobra ${eur(sueldo(b))}.` }; }
+    b.moral = acotar(b.moral - (como === 'medio' ? 10 : 15), 0, 100);
+    return { texto: `${b.nombre} se marcha enfadado del despacho.` };
+  }
+  /* Tras cada jornada de liga, a veces alguien que está jugando bien llama a la puerta. */
+  function pedirSubida(m, e) {
+    if (e.pide) { responderSubida(m, e, 'no'); return; }
+    if (azar(m) >= 0.15) return;
+    const candidatos = e.plantilla.filter(b => e.titulares.includes(b.id) && puedeHablar(m, b) && (b.moral >= 70 || b.forma > 0 || b.goles > 2));
+    if (!candidatos.length) return;
+    const b = candidatos[Math.floor(azar(m) * candidatos.length)];
+    e.pide = { id: b.id, pct: [10, 15, 20, 30][Math.floor(azar(m) * 4)], desde: momento(m) };
+  }
+
   function alCofre(e, id) {
     const i = e.plantilla.findIndex(b => b.id === id);
     if (i < 0) return 'No está en tu plantilla.';
@@ -1148,6 +1200,7 @@
     if (e.dinero < clausula(b)) return 'No te llega el dinero.';
     if (e.clausulado === claveJornada(m)) return 'Solo una cláusula por jornada.';
     e.clausulado = claveJornada(m);
+    delete b.pacto; delete b.hablado;
     e.dinero -= clausula(b);
     apunte(m, e, 'Cláusula: ' + b.nombre, -clausula(b));
     rival.plantilla.splice(i, 1);
@@ -1249,6 +1302,7 @@
         const formas = formaTrasPartido(m, e, dif, r.cronica.filter(g => g.equipo === e.id).map(g => g.id));
         if (!e.humano) return;
         H.trasPartido(m, e, dif, dado, valor);
+        if (!copa) pedirSubida(m, e);
         const rival = m.equipos[i ? r.local : r.visitante];
         e.aficion = acotar(e.aficion + (dif > 0 ? 5 : dif < 0 ? -4 : 1), 0, 100);
         const taquilla = Math.round(taquillaDe(e, e.estadio.gradas, i === 0) * (r.aMano ? 1.3 : 1));
@@ -1439,7 +1493,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
