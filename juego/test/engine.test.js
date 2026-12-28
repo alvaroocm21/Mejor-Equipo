@@ -516,3 +516,20 @@ test('el gran rival puede ser otra cuenta y el Clásico no le toca nada', () => 
   assert.ok(!E.simular(m, a, 'clasico').error);
   assert.strictEqual(JSON.stringify(b), antes);
 });
+
+test('la cuenta nace con la formación elegida y cumplir el objetivo da dinero', () => {
+  Object.keys(M.FORMACIONES).forEach((f, k) => {
+    const m = M.nuevoMundo(300 + k), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+    M.empezarCon(e, f);
+    assert.strictEqual(e.formacion, f);
+    assert.strictEqual(new Set(e.titulares).size, 11);
+    assert.ok(M.once(e).every(x => !M.castigo(x.b, x.puesto, x.et)), f);
+  });
+  const m = M.nuevoMundo(103), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ponerMedia(m, e, 130);
+  assert.strictEqual(M.objetivoDe(m, e), 1);
+  let antes = 0;
+  for (let i = 0; i < 60 && m.temporada === 1; i++) { e.listo = true; M.autoAlinear(e); antes = e.dinero; M.jugarJornada(m); }
+  const premio = e.libro.find(x => x.concepto === 'Premios de fin de temporada');
+  assert.ok(premio && premio.cantidad === M.premioObjetivo(m, 1) + 1000, JSON.stringify(premio));
+});

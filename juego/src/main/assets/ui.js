@@ -219,6 +219,7 @@
     if (humanos.length < M.MAX_PERFILES) {
       h += `<div class="panel"><h2>Nueva cuenta</h2><p class="suave">Todas tus cuentas juegan en la misma liga.</p><input id="nombre" maxlength="24" placeholder="Nombre del equipo">` +
         `<input id="mediaIni" type="number" inputmode="numeric" min="1" max="150" placeholder="Media de la plantilla (opcional)">` +
+        `<select id="formacionIni">${Object.keys(M.FORMACIONES).map(f => `<option value="${f}" ${f === '4-3-3' ? 'selected' : ''}>Formación ${f}</option>`).join('')}</select>` +
         `<input id="color" type="color" value="#e8603c"><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN de 4 cifras (opcional)">` +
         (propias.some(p => !p.oculta) ? '<label class="casilla"><input id="conPropias" type="checkbox" checked> Empezar con mis criaturas</label>' : '') +
         `${boton('Crear equipo', 'crear', '', 'rosa ancho')}</div>`;
@@ -260,6 +261,8 @@
           boton(e.listo ? '✅ Listo para simular (tocar para cambiar)' : 'Simular: marcar como listo', 'listo', '', 'verde ancho')) + '</div>';
     const posicion = M.clasificacion(mundo).findIndex(f => f.id === e.id) + 1;
     const meta = M.metaLikes(e);
+    const objetivo = M.objetivoDe(mundo, e);
+    h += `<div class="panel"><h2>🎯 Objetivo de la temporada</h2><div>Quedar ${objetivo}º o mejor${mundo.resultados.length ? ` · vas ${posicion}º` : ''}. Si lo cumples: <b>${eur(M.premioObjetivo(mundo, objetivo))}</b>, y más por cada puesto por encima.</div></div>`;
     h += `<div class="panel"><h2>♥ Meta de me gusta</h2><div class="suave">${Math.min(meta.lleva, meta.total)} / ${meta.total} · premio: ${meta.premio}. Se consiguen jugando partidos.</div><div class="progreso"><u style="width:${Math.min(100, meta.lleva * 100 / meta.total)}%"></u></div>` +
       (meta.lleva >= meta.total ? boton('🎁 Recoger premio', 'meta', '', 'amarillo ancho') : '') + '</div>';
     h += `<div class="panel"><h2>El club</h2><div>${posicion}º en la liga · ${M.fase(e)} · afición ${e.aficion}/100<br>Álbum ${e.album.length}/${visibles()}</div></div>`;
@@ -812,6 +815,7 @@
   }
 
   const NOTAS = [
+    ['60.0', 'Elige formación al crear la cuenta y cobra por cumplir el objetivo de la temporada.'],
     ['59.0', 'El gran rival del Clásico puede ser otra cuenta tuya.'],
     ['58.0', 'Más sorpresas: el equipo débil tiene más opciones.'],
     ['57.0', 'La liga es de 20 equipos: 38 jornadas.'],
@@ -1178,8 +1182,9 @@
         if (media && !(Number(media) >= 1 && Number(media) <= 150)) { error = 'La media va de 1 a 150.'; break; }
         // Sin cuentas todavía, la liga se rehace para que los rivales también las usen.
         if (mias.length && !mundo.equipos.some(q => q.humano)) mundo = M.nuevoMundo(Date.now() | 0);
+        const forma0 = valorDe('formacionIni');
         const r = M.crearPerfil(mundo, valorDe('nombre'), valorDe('color'), valorDe('pin'));
-        if (r.error) error = r.error; else { if (media) M.ponerMedia(mundo, r.equipo, media, mias.length > 0); else M.ficharPropias(mundo, r.equipo, mias); abrirSesion(r.equipo.id); arriba = true; }
+        if (r.error) error = r.error; else { if (media) M.ponerMedia(mundo, r.equipo, media, mias.length > 0); else M.ficharPropias(mundo, r.equipo, mias); M.empezarCon(r.equipo, forma0); abrirSesion(r.equipo.id); arriba = true; }
         break;
       }
       case 'entrar': if (mundo.equipos[id].pin) entrando = id; else { abrirSesion(id); arriba = true; } break;

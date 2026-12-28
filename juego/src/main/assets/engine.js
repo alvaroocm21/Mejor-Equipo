@@ -420,7 +420,7 @@
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
     const e = m.equipos.find(x => !x.humano && !x.extranjero);
     if (!e) return { error: 'No quedan plazas en la liga.' };
-    Object.assign(e, { likes: 0, metas: 0, suerte: 10, eventos: {}, rival: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
+    Object.assign(e, { objetivo: null, likes: 0, metas: 0, suerte: 10, eventos: {}, rival: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 3000, avisos: [], titulos: 0, sobres: 3 });
     prepararClub(m, e);
     carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
     return { equipo: e };
@@ -488,7 +488,8 @@
   const LINEA = { POR: 0, DEF: 1, MED: 2, DEL: 3 };
   const ROLES = { POR: ['POR'], DEF: ['DFC', 'LI', 'DFC', 'LD'], MED: ['MC', 'MCD', 'MC', 'MCO', 'MI', 'MD'], DEL: ['DC', 'EI', 'DC', 'ED'] };
   const comoRol = et => et === 'CI' ? 'LI' : et === 'CD' ? 'LD' : et;          // el carrilero es el lateral
-  const rolDe = b => b.rol && ROLES[b.puesto].includes(b.rol) ? b.rol : ROLES[b.puesto][b.id % ROLES[b.puesto].length];
+  // En algunas formaciones el carrilero juega de medio.
+  const rolDe = b => b.rol && (ROLES[b.puesto].includes(b.rol) || b.puesto === 'MED' && (b.rol === 'LI' || b.rol === 'LD')) ? b.rol : ROLES[b.puesto][b.id % ROLES[b.puesto].length];
   const castigo = (b, puesto, et) => !puesto ? 0 : puesto === b.puesto ? (et && comoRol(et) !== rolDe(b) ? 3 : 0) :
     puesto === 'POR' || b.puesto === 'POR' ? 20 : Math.abs(LINEA[puesto] - LINEA[b.puesto]) * 5;
   /* Los titulares nacen con la posición del hueco que ocupan. */
@@ -563,6 +564,17 @@
     if (!FORMACIONES[f]) return;
     e.formacion = f;
     autoAlinear(e);
+  }
+
+  /* Al estrenar la cuenta: la plantilla se reparte para la formación elegida, cada titular en su posición. */
+  function empezarCon(e, f) {
+    if (!FORMACIONES[f]) return;
+    e.formacion = f;
+    const libres = e.titulares.map(id => e.plantilla.find(b => b.id === id)).filter(Boolean);
+    e.plantilla.filter(b => !libres.includes(b)).sort((a, b) => b.media - a.media).forEach(b => { if (libres.length < 11) libres.push(b); });
+    const hs = huecos(e), elegidos = hs.map(h => { const i = libres.findIndex(b => b.puesto === h.puesto); return i < 0 ? null : libres.splice(i, 1)[0]; });
+    hs.forEach((h, i) => { const b = elegidos[i] || libres.shift(); b.puesto = h.puesto; b.rol = comoRol(h.et); elegidos[i] = b; });
+    e.titulares = elegidos.map(b => b.id);
   }
 
   /* Ataque, defensa y velocidad para enseñar en la carta. */
@@ -1114,6 +1126,7 @@
 
   function jugarJornada(m) {
     if (!todosListos(m)) return null;
+    m.equipos.forEach(e => { if (e.humano && (!e.objetivo || e.objetivo.temporada !== m.temporada)) e.objetivo = { temporada: m.temporada, puesto: esperado(m, e) }; });
     const copa = m.ronda;
     if (!copa) resolverPujas(m);
     m.equipos.filter(e => !e.humano).forEach(e => {
@@ -1297,6 +1310,10 @@
     m.noticias.length = Math.min(m.noticias.length, 40);
   }
 
+  /* El objetivo de la temporada se fija antes de la primera jornada; cumplirlo tiene premio. */
+  const objetivoDe = (m, e) => e.objetivo && e.objetivo.temporada === m.temporada ? e.objetivo.puesto : esperado(m, e);
+  const premioObjetivo = (m, puesto) => 500 + (nacionales(m).length - puesto) * 100;
+
   function finTemporada(m) {
     const tabla = clasificacion(m);
     gala(m);
@@ -1304,13 +1321,15 @@
     const campeon = m.equipos[tabla[0].id];
     campeon.titulos++;
     m.historial.push({ temporada: m.temporada, campeon: campeon.nombre });
-    const previsto = new Map(tabla.map(f => [f.id, esperado(m, m.equipos[f.id])]));
+    const previsto = new Map(tabla.map(f => [f.id, objetivoDe(m, m.equipos[f.id])]));
     tabla.forEach((fila, puesto) => {
       const e = m.equipos[fila.id];
-      const premio = Math.max(0, previsto.get(fila.id) - puesto - 1) * Math.round(4500 / (tabla.length - 1)) + (puesto === 0 ? 1000 : 0);
+      const cumple = puesto + 1 <= previsto.get(fila.id);
+      const premio = (cumple ? premioObjetivo(m, previsto.get(fila.id)) + (previsto.get(fila.id) - puesto - 1) * Math.round(4500 / (tabla.length - 1)) : 0) + (puesto === 0 ? 1000 : 0);
       if (e.humano) {
         e.dinero += premio;
-        e.avisos.push(`Fin de temporada: ${puesto + 1}º puesto (se esperaba el ${previsto.get(fila.id)}º), ${premio} € de premio. Campeón: ${campeon.nombre}.`);
+        if (premio) apunte(m, e, 'Premios de fin de temporada', premio);
+        e.avisos.push(`Fin de temporada: ${puesto + 1}º puesto. ${cumple ? '¡Objetivo cumplido!' : `El objetivo era el ${previsto.get(fila.id)}º.`} Premio: ${premio} €. Campeón: ${campeon.nombre}.`);
       }
       e.plantilla.forEach((b, i) => {
         const titular = e.titulares.includes(b.id);
@@ -1337,7 +1356,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
