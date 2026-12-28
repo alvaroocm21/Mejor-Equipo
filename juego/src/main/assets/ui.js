@@ -22,6 +22,7 @@
   let pantalla = 'cuentas';
   let entrando = null;    // cuenta que está pidiendo PIN
   const fechasDe = c => mundo.calendario.length > 18 ? c.largas : c.fechas;
+  let visto = 0;           // jugador rival por el que se ha abierto una plantilla
   let confirmando = '';   // acción peligrosa a la espera de un segundo toque
   let ultima = null;      // partidos de la última jornada
   let viendo = null;      // partido que se está viendo
@@ -816,6 +817,7 @@
   }
 
   const NOTAS = [
+    ['71.0', 'En Liga, toca un goleador para ver su equipo y ficharlo.'],
     ['70.0', 'Cada cuenta tiene su propio mercado de fichajes.'],
     ['69.0', 'Puedes simular todos los entrenos de la jornada con un botón.'],
     ['68.0', 'El dinero va en millones, con precios, premios e ingresos como en los grandes mánager.'],
@@ -913,7 +915,7 @@
   function vistaLiga(e) {
     const goleadores = M.goleadores(mundo);
     return titulo('liga', 'Liga') + tabla() +
-      `<div class="panel"><h2>Goleadores</h2>${goleadores.map((x, i) => `<div class="fila linea"><span>${i + 1}.</span>${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.e.nombre)}</span></span><b>${x.b.goles}</b></div>`).join('') || '<div class="suave">Aún no ha marcado nadie.</div>'}</div>` +
+      `<div class="panel"><h2>Goleadores</h2><div class="suave">Toca un jugador para ver su equipo y fichar.</div>${goleadores.map((x, i) => `<button class="fila linea tocable" data-a="goleador" data-d="${x.e.id}:${x.b.id}"><span>${i + 1}.</span>${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.e.nombre)}</span></span><b>${x.b.goles}</b></button>`).join('') || '<div class="suave">Aún no ha marcado nadie.</div>'}</div>` +
       `<div class="panel"><h2>Plantillas rivales</h2><div class="suave">Puedes pagar la cláusula (valor + 20 %) de un jugador, una vez por jornada.</div>${mundo.equipos.filter(x => !x.humano).map(x => boton(esc(x.nombre) + ' · ' + M.fuerza(x).media, 'rival', x.id, 'ancho')).join('')}</div>`;
   }
 
@@ -1033,9 +1035,10 @@
       boton('Valoración y precio', 'ajustar', elegida.id, 'ancho') + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
 
+  /* La plantilla de un rival; el jugador por el que has entrado sale el primero y marcado. */
   function rivalModal(e, x) {
-    abrirModal(`<div class="panel"><h2>${esc(x.nombre)}</h2>${x.plantilla.slice().sort((a, b) => b.media - a.media).map(b =>
-      `<div class="fila linea">${foto(b, 40)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media}</div></div>` +
+    abrirModal(`<div class="panel"><h2>${esc(x.nombre)}</h2>${x.plantilla.slice().sort((a, b) => (b.id === visto) - (a.id === visto) || b.media - a.media).map(b =>
+      `<div class="fila linea ${b.id === visto ? 'visto' : ''}">${foto(b, 40)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media}</div></div>` +
       boton(confirmando === 'clausula' + x.id + ':' + b.id ? '¿Seguro?' : eur(M.clausula(b)), 'clausula', x.id + ':' + b.id, 'amarillo', e.dinero < M.clausula(b)) + '</div>').join('')}` +
       boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
@@ -1265,7 +1268,14 @@
       case 'subir': error = M.subirJuvenil(mundo, e, id); if (!error) avisar('¡Al primer equipo!'); break;
       case 'pujar': error = M.pujar(mundo, e, id, Number(valorDe('puja' + d))); if (!error) avisar('Puja enviada.'); break;
       case 'especie': especieModal(e, id); return;
-      case 'rival': rivalModal(e, mundo.equipos[id]); return;
+      case 'rival': visto = 0; rivalModal(e, mundo.equipos[id]); return;
+      case 'goleador': {
+        const [de, quien] = d.split(':').map(Number), equipo = mundo.equipos[de];
+        if (equipo === e) fichaModal(e, e.plantilla.find(x => x.id === quien));
+        else if (equipo.humano) avisar(`Es de ${equipo.nombre}, otra cuenta tuya: no se le puede fichar.`);
+        else { visto = quien; rivalModal(e, equipo); }
+        return;
+      }
       case 'clausula': { const [de, quien] = d.split(':').map(Number); error = M.pagarClausula(mundo, e, de, quien); if (!error) { cerrarModal(); avisar('¡Cláusula pagada!'); } break; }
       case 'leer': {
         const x = e.correo[id];
