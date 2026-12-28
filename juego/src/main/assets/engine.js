@@ -440,6 +440,7 @@
   }
   /* Para no esperar al final: la temporada en curso vuelve a empezar, ya con 20 equipos. */
   function empezarLiga20(m) {
+    devolverCesiones(m, false);
     Object.assign(m, { jornada: 0, resultados: [], copas: C.nuevas(), turnos: [], ronda: null, jugados: [] });
     m.equipos.forEach(q => { q.listo = false; });
     ampliarLiga(m);
@@ -518,6 +519,7 @@
 
   function borrarPerfil(m, id) {
     const e = m.equipos[id];
+    devolverCesiones(m, false, id);
     delete e.escudo;
     delete e.mercado;
     e.plantilla = huecos(e).map(h => h.puesto).concat(BANQUILLO).map(p => crearBicho(m, p, entero(m, 50, 60)));
@@ -875,6 +877,7 @@
     const i = e.plantilla.findIndex(b => b.id === id);
     if (i < 0) return 'No está en tu plantilla.';
     if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
+    if (e.plantilla[i].cedido) return 'Está cedido: no es tuyo.';
     const [b] = e.plantilla.splice(i, 1);
     delete b.pacto; delete b.hablado;
     e.dinero += venta(b);
@@ -1005,6 +1008,7 @@
   function negociar(m, e, id, tipo) {
     const b = e.plantilla.find(x => x.id === id), o = OFERTAS[tipo];
     if (!b || !o) return { error: 'No está en tu plantilla.' };
+    if (b.cedido) return { error: 'Está cedido: su sueldo no se negocia.' };
     if (!puedeHablar(m, b)) return { error: 'Ya habéis hablado hace poco.' };
     b.hablado = momento(m);
     if (azar(m) < ganasDeAceptar(e, b, tipo)) {
@@ -1034,15 +1038,84 @@
   function pedirSubida(m, e) {
     if (e.pide) { responderSubida(m, e, 'no'); return; }
     if (azar(m) >= 0.15) return;
-    const candidatos = e.plantilla.filter(b => e.titulares.includes(b.id) && puedeHablar(m, b) && (b.moral >= 70 || b.forma > 0 || b.goles > 2));
+    const candidatos = e.plantilla.filter(b => !b.cedido && e.titulares.includes(b.id) && puedeHablar(m, b) && (b.moral >= 70 || b.forma > 0 || b.goles > 2));
     if (!candidatos.length) return;
     const b = candidatos[Math.floor(azar(m) * candidatos.length)];
     e.pide = { id: b.id, pct: [10, 15, 20, 30][Math.floor(azar(m) * 4)], desde: momento(m) };
   }
 
+  /* ---- cesiones: hasta final de temporada ---- */
+  const MAX_CESIONES = 3;
+  const cuotaCesion = b => Math.max(50, Math.round(valor(b) * 0.1));
+  const cuotaPrestamo = b => Math.max(50, Math.round(valor(b) * 0.05));
+  const cedidosA = e => e.plantilla.filter(b => b.cedido);
+  const prestadosDe = (m, e) => m.equipos.reduce((l, q) => l.concat(q.plantilla.filter(b => b.cedido && b.cedido.de === e.id).map(b => ({ b, en: q }))), []);
+  /* Los rivales no ceden a sus tres mejores ni se quedan con menos de trece. */
+  function cedible(rival, b) {
+    return !rival.humano && !b.cedido && rival.plantilla.length > 12 &&
+      rival.plantilla.slice().sort((x, y) => y.media - x.media).indexOf(b) >= 3;
+  }
+  function pedirCesion(m, e, deId, id) {
+    const rival = m.equipos[deId], b = rival && rival.plantilla.find(x => x.id === id);
+    if (!b || rival.humano) return 'No se puede.';
+    if (!cedible(rival, b)) return 'Su club no quiere cederlo.';
+    if (cedidosA(e).length >= MAX_CESIONES) return 'Ya tienes tres cedidos.';
+    if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
+    const cuota = cuotaCesion(b);
+    if (e.dinero < cuota) return 'No te llega el dinero.';
+    e.dinero -= cuota;
+    rival.plantilla.splice(rival.plantilla.indexOf(b), 1);
+    autoAlinear(rival);
+    delete b.pacto; delete b.hablado;
+    b.cedido = { de: deId };
+    e.plantilla.push(b); anotarAlbum(e, b);
+    apunte(m, e, 'Cesión: ' + b.nombre, -cuota);
+    return '';
+  }
+  /* Prestar un jugador tuyo a un club de la máquina: no cobra de ti y vuelve más hecho. */
+  function prestar(m, e, id) {
+    const b = e.plantilla.find(x => x.id === id);
+    if (!b) return { error: 'No está en tu plantilla.' };
+    if (b.cedido) return { error: 'Está cedido: no es tuyo.' };
+    if (e.plantilla.length <= 11) return { error: 'Necesitas al menos 11.' };
+    if (prestadosDe(m, e).length >= MAX_CESIONES) return { error: 'Ya tienes tres jugadores cedidos.' };
+    const destinos = nacionales(m).filter(q => !q.humano && q.plantilla.length < MAX_PLANTILLA);
+    if (!destinos.length) return { error: 'Nadie lo quiere ahora.' };
+    const destino = destinos[Math.floor(azar(m) * destinos.length)], cuota = cuotaPrestamo(b);
+    e.plantilla.splice(e.plantilla.indexOf(b), 1);
+    if (e.titulares.includes(b.id)) autoAlinear(e);
+    delete b.pacto; delete b.hablado;
+    b.cedido = { de: e.id };
+    destino.plantilla.push(b);
+    autoAlinear(destino);
+    e.dinero += cuota;
+    apunte(m, e, 'Cedido: ' + b.nombre, cuota);
+    return { destino, cuota };
+  }
+  /* Cada cedido vuelve a su club. Con «mejora», los que estaban fuera vuelven con más media. */
+  function devolverCesiones(m, mejora, solo) {
+    const vuelven = [];
+    m.equipos.forEach(q => q.plantilla.forEach(b => { if (b.cedido && (solo === undefined || q.id === solo || b.cedido.de === solo)) vuelven.push({ b, q }); }));
+    vuelven.forEach(({ b, q }) => {
+      const dueno = m.equipos[b.cedido.de];
+      q.plantilla.splice(q.plantilla.indexOf(b), 1);
+      if (q.titulares.includes(b.id)) autoAlinear(q);
+      delete b.cedido; delete b.pacto; delete b.hablado;
+      dueno.plantilla.push(b);
+      if (!dueno.humano) { autoAlinear(dueno); return; }
+      if (!mejora) return;
+      const antes = b.media;
+      const sube = b.edad <= 23 ? 1 + Math.floor(azar(m) * 3) : b.edad <= 29 ? Math.floor(azar(m) * 2) : 0;
+      b.media = Math.max(b.media, Math.min(b.potencial, b.media + sube));
+      ceñir(b);
+      carta(dueno, q.nombre, 'Vuelve ' + b.nombre, b.media > antes ? `Vuelve de la cesión con ${b.media} de media (antes ${antes}).` : 'Vuelve de la cesión.');
+    });
+  }
+
   function alCofre(e, id) {
     const i = e.plantilla.findIndex(b => b.id === id);
     if (i < 0) return 'No está en tu plantilla.';
+    if (e.plantilla[i].cedido) return 'Está cedido: no es tuyo.';
     if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
     if ((e.cofre || []).length >= MAX_COFRE) return 'El cofre está lleno.';
     (e.cofre = e.cofre || []).push(e.plantilla.splice(i, 1)[0]);
@@ -1196,6 +1269,7 @@
     const rival = m.equipos[deId], i = rival.plantilla.findIndex(b => b.id === id);
     if (i < 0 || rival.humano) return 'No se puede.';
     const b = rival.plantilla[i];
+    if (b.cedido) return 'Está cedido: su club no puede venderlo.';
     if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
     if (e.dinero < clausula(b)) return 'No te llega el dinero.';
     if (e.clausulado === claveJornada(m)) return 'Solo una cláusula por jornada.';
@@ -1454,6 +1528,7 @@
   function finTemporada(m) {
     const tabla = clasificacion(m);
     gala(m);
+    devolverCesiones(m, true);
     m.ultimaTabla = tabla.map(f => f.id);
     const campeon = m.equipos[tabla[0].id];
     campeon.titulos++;
@@ -1493,7 +1568,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

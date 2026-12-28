@@ -237,3 +237,7 @@ table.clasi tr.mia .pos { background: #fff; color: var(--tinta); text-shadow: no
 table.clasi button.enlace { display: block; width: 100%; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 button.tocable { width: 100%; margin: 0; border: 0; border-bottom: 2px solid var(--borde); border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; text-transform: none; text-shadow: none; }
 .fila.visto { background: #ffe79a; font-weight: 800; }
+.tratos { display: flex; flex-direction: column; gap: 4px; }
+.tratos button { margin: 0; font-size: 12px; }
+button.nombre-equipo { display: inline; margin: 0; padding: 4px 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-transform: none; text-shadow: none; text-decoration: underline; }
+button.nombre-equipo.mio { font-weight: 800; }

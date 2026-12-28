@@ -642,3 +642,28 @@ test('sueldos: se negocian, algunos piden más y eso cambia lo que pagas', () =>
   M.vender(m, e, b.id);
   assert.ok(!b.pacto);
 });
+
+test('cesiones: se piden y se prestan, no se venden y vuelven al acabar la temporada', () => {
+  const m = M.nuevoMundo(111), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const rival = m.equipos.find(q => !q.humano && !q.extranjero);
+  const orden = rival.plantilla.slice().sort((a, b) => b.media - a.media), suyo = orden[orden.length - 1];
+  assert.ok(M.pedirCesion(m, e, rival.id, orden[0].id));
+  const antes = e.dinero, cuota = M.cuotaCesion(suyo), n = rival.plantilla.length;
+  assert.strictEqual(M.pedirCesion(m, e, rival.id, suyo.id), '');
+  assert.strictEqual(e.dinero, antes - cuota);
+  assert.ok(M.vender(m, e, suyo.id) && M.alCofre(e, suyo.id) && M.prestar(m, e, suyo.id).error && M.negociar(m, e, suyo.id, 'poco').error);
+  const mio = e.plantilla[12];
+  mio.edad = 19; mio.potencial = mio.media + 10;
+  const media = mio.media, r = M.prestar(m, e, mio.id);
+  assert.ok(!r.error && !e.plantilla.includes(mio) && r.destino.plantilla.includes(mio));
+  assert.ok(M.pagarClausula(m, e, r.destino.id, mio.id));
+  M.devolverCesiones(m, true);
+  assert.ok(e.plantilla.includes(mio) && !e.plantilla.includes(suyo) && rival.plantilla.includes(suyo));
+  assert.ok(mio.media > media && !mio.cedido);
+  assert.strictEqual(rival.plantilla.length, n);
+  // Con temporadas enteras nadie se queda perdido.
+  M.prestar(m, e, mio.id);
+  for (let i = 0; i < 80 && m.temporada === 1; i++) { e.listo = true; M.jugarJornada(m); }
+  assert.strictEqual(m.temporada, 2);
+  assert.ok(m.equipos.every(q => q.plantilla.every(b => !b.cedido)) && e.plantilla.some(b => b.id === mio.id));
+});

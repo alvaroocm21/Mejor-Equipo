@@ -148,7 +148,7 @@
         if (fx.mejora2) b2.media = Math.min(99, b2.media + fx.mejora2);
       }
       if (fx.pareja) (e.parejas = e.parejas || []).push(x.ids.slice(0, 2));
-      if ((fx.marcha || fx.vender) && (disponibles(e) > 11 || a.baja && e.plantilla.length > 11)) {
+      if ((fx.marcha || fx.vender) && !a.cedido && (disponibles(e) > 11 || a.baja && e.plantilla.length > 11)) {
         if (fx.vender) e.dinero += x.cantidad;
         e.plantilla.splice(e.plantilla.indexOf(a), 1);
         e.titulares = e.titulares.map(id => id === a.id ? null : id);
@@ -178,11 +178,11 @@
       poner(id, e.plantilla.slice().sort(() => azar() - 0.5).slice(0, n).map(b => b.id));
     };
     const banquillo = e.plantilla.filter(b => !e.titulares.includes(b.id));
-    const triste = banquillo.filter(b => b.moral < 35);
+    const triste = banquillo.filter(b => b.moral < 35 && !b.cedido);
     if (e.escenas.length === 0) {
       if (triste.length && e.plantilla.length > 11 && azar() < 0.4) poner('adios', [elige(triste).id]);
       else if (e.plantilla.length > 12 && azar() < 0.15) {
-        const b = elige(e.plantilla), rival = elige(m.equipos.filter(x => !x.humano));
+        const b = elige(e.plantilla.filter(x => !x.cedido)), rival = elige(m.equipos.filter(x => !x.humano));
         if (rival) poner('oferta', [b.id], { rival: rival.nombre, cantidad: Math.round(valor(b) * (0.8 + azar() * 0.6)) });
       } else suelto();
       if (azar() < 0.35) suelto();
