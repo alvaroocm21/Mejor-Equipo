@@ -51,7 +51,7 @@ test('el calendario enfrenta a todos dos veces', () => {
 test('fichar y vender mueven el dinero', () => {
   const m = M.nuevoMundo(5);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
-  const b = m.mercado[0];
+  const b = e.mercado[0];
   e.dinero = 100000;
   assert.strictEqual(M.fichar(m, e, b.id), '');
   assert.strictEqual(e.dinero, 100000 - M.compra(b));
@@ -601,4 +601,20 @@ test('simular los entrenos: todo una vez por jornada', () => {
   assert.ok(r.puntos > 0);
   const otra = M.simularEntrenos(m, e, 'atq');
   assert.deepStrictEqual([otra.lineas, otra.jugadores], [0, 0]);
+});
+
+test('cada cuenta tiene su mercado, también en las partidas empezadas', () => {
+  const m = M.nuevoMundo(109);
+  const a = M.crearPerfil(m, 'Uno', '#000000', '').equipo, b = M.crearPerfil(m, 'Dos', '#111111', '').equipo;
+  assert.strictEqual(a.mercado.length, 10);
+  assert.ok(a.mercado.every(x => !b.mercado.some(y => y.id === x.id)));
+  assert.ok(M.fichar(m, b, a.mercado[0].id));
+  // Partida de una versión anterior: un solo mercado para todos.
+  m.mercado = a.mercado; delete a.mercado; delete b.mercado;
+  b.dinero = 100000;
+  m.pujas.push({ equipo: b.id, id: m.mercado[0].id, cantidad: 5000 });
+  M.migrar(m);
+  assert.ok(!m.mercado && a.mercado.length === 10 && b.mercado.length === 10);
+  assert.ok(a.mercado.every(x => !b.mercado.some(y => y.id === x.id)));
+  assert.ok(b.mercado.some(x => x.id === m.pujas[0].id));
 });

@@ -347,7 +347,7 @@
     const t = sub || 'fichar';
     const cuantos = p => e.plantilla.filter(b => b.puesto === p).length;
     const falta = { POR: 2, DEF: 6, MED: 5, DEL: 4 };
-    let h = titulo('mercado', 'Mercado') + mascota(`Tienes <b>${eur(e.dinero)}</b>. El mercado cambia cada jornada y lo comparten todas las cuentas.`) +
+    let h = titulo('mercado', 'Mercado') + mascota(`Tienes <b>${eur(e.dinero)}</b>. El mercado cambia cada jornada y cada cuenta tiene el suyo.`) +
       pestanas([['fichar', 'Fichar'], ['puja', 'Puja'], ['vender', 'Vender']]);
     if (t === 'vender') {
       return h + `<div class="panel">${e.plantilla.slice().sort((a, b) => a.media - b.media).map(b =>
@@ -355,7 +355,7 @@
         boton(confirmando === 'vender' + b.id ? '¿Seguro?' : eur(M.venta(b)), 'vender', b.id, 'rojo') + '</div>').join('')}</div>`;
     }
     if (t === 'puja') h += '<p class="panel suave">Puja a ciegas: al jugarse la jornada se lo lleva la oferta más alta. Si pierdes, recuperas el dinero.</p>';
-    return h + mundo.mercado.map(b => {
+    return h + (e.mercado || []).map(b => {
       const n = cuantos(b.puesto) < falta[b.puesto], [atq, def, vel] = M.atributos(b);
       const puja = mundo.pujas.find(p => p.equipo === e.id && p.id === b.id);
       return `<div class="panel oferta ${n ? 'necesita' : ''}">${n ? '<span class="cinta">Lo necesitas</span>' : ''}${carta(b)}<div><h2>${esc(b.nombre)}</h2>` +
@@ -618,7 +618,7 @@
     ajustes = r.ajustes;
     D.ajustes(ajustes);
     r.tocadas.forEach(id => M.aplicarAjuste(mundo, id, tipos.get(id)));
-    mundo.equipos.forEach(q => q.plantilla.concat(q.cantera || []).concat(mundo.mercado).forEach(b => {
+    mundo.equipos.forEach(q => q.plantilla.concat(q.cantera || []).concat(M.enVenta(mundo)).forEach(b => {
       const p = r.tocadas.includes(b.especie) && propias.find(x => x.id === b.especie);
       if (p) Object.assign(b, { tipo: p.tipo, tipo2: p.tipo2 || '', nombre: b.apodo || p.nombre });
     }));
@@ -717,7 +717,7 @@
     localStorage.setItem(AJUSTES, JSON.stringify(ajustes));
     M.aplicarAjuste(mundo, x.id);
     // Los jugadores que ya la tienen se actualizan (salvo el apodo que les hayas puesto).
-    mundo.equipos.forEach(q => q.plantilla.concat(q.cantera || []).concat(mundo.mercado).forEach(b => {
+    mundo.equipos.forEach(q => q.plantilla.concat(q.cantera || []).concat(M.enVenta(mundo)).forEach(b => {
       if (b.especie === x.id) Object.assign(b, { tipo: x.tipo, tipo2: x.tipo2 || '', nombre: b.apodo || x.nombre });
     }));
     borrador = null;
@@ -816,6 +816,7 @@
   }
 
   const NOTAS = [
+    ['70.0', 'Cada cuenta tiene su propio mercado de fichajes.'],
     ['69.0', 'Puedes simular todos los entrenos de la jornada con un botón.'],
     ['68.0', 'El dinero va en millones, con precios, premios e ingresos como en los grandes mánager.'],
     ['67.0', 'Criaturas comodín y la química suma a la media del equipo.'],

@@ -183,7 +183,7 @@
   /* Al cambiar un ajuste, los jugadores que ya existen se adaptan. */
   function aplicarAjuste(m, id, tipoAntes) {
     const a = D.ajuste(id), esp = D.especie(id);
-    m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || []), m.mercado.concat(...m.equipos.map(e => (e.porVer || []).concat(e.cofre || [])))).forEach(b => {
+    m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || []), enVenta(m).concat(...m.equipos.map(e => (e.porVer || []).concat(e.cofre || [])))).forEach(b => {
       if (b.especie !== id) return;
       if (tipoAntes && esp && b.tipo === tipoAntes) { b.tipo = esp.tipo; b.tipo2 = esp.tipo2 || ''; }      // si usó un prisma, se respeta
       if (!a || !a.min) return;
@@ -208,7 +208,7 @@
       e.plantilla.concat(e.cantera || [], e.porVer || [], e.cofre || []).forEach(cambiar);
       if (e.album) e.album = [...new Set(e.album.concat(e.plantilla.map(b => b.especie)))].filter(id => D.especie(id) && !D.especie(id).oculta);
     });
-    (m.mercado || []).forEach(cambiar);
+    (m.mercado || []).concat(enVenta(m)).forEach(cambiar);
     return n;
   }
 
@@ -400,7 +400,7 @@
 
   function nuevoMundo(semilla) {
     const m = { version: 7, enMiles: true, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
-      calendario: [], mercado: [], resultados: [], historial: [] };
+      calendario: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.map(q => q.id));
     crearExtranjeros(m);
@@ -443,10 +443,14 @@
     ampliarLiga(m);
   }
 
-  function renovarMercado(m) {
-    m.mercado = [];
-    for (let i = 0; i < 10; i++) m.mercado.push(crearBicho(m, elegir(m, Object.keys(PUESTOS)), entero(m, 48, 72)));
+  /* Cada cuenta tiene su propio mercado: nadie te quita lo que ves. */
+  function mercadoNuevo(m) {
+    const l = [];
+    for (let i = 0; i < 10; i++) l.push(crearBicho(m, elegir(m, Object.keys(PUESTOS)), entero(m, 48, 72)));
+    return l;
   }
+  const renovarMercado = m => { delete m.mercado; m.equipos.forEach(e => { if (e.humano) e.mercado = mercadoNuevo(m); }); };
+  const enVenta = m => m.equipos.reduce((l, e) => l.concat(e.mercado || []), []);
 
   /* Crear una cuenta = quedarse con uno de los equipos de la máquina. */
   function crearPerfil(m, nombre, color, pin) {
@@ -458,6 +462,7 @@
     if (!e) return { error: 'No quedan plazas en la liga.' };
     Object.assign(e, { objetivo: null, likes: 0, metas: 0, suerte: 10, eventos: {}, rival: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 25000, avisos: [], titulos: 0, sobres: 3 });
     prepararClub(m, e);
+    e.mercado = mercadoNuevo(m);
     carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
     return { equipo: e };
   }
@@ -512,6 +517,7 @@
   function borrarPerfil(m, id) {
     const e = m.equipos[id];
     delete e.escudo;
+    delete e.mercado;
     e.plantilla = huecos(e).map(h => h.puesto).concat(BANQUILLO).map(p => crearBicho(m, p, entero(m, 50, 60)));
     huecos(e).forEach((h, i) => { e.plantilla[i].rol = comoRol(h.et); });
     autoAlinear(e);
@@ -731,7 +737,7 @@
         Object.assign(b, { mas: { atq: 0, def: 0, vel: 0, est: 0 }, objeto: '', entrenado: '', variocolor: false });
       };
       m.equipos.forEach(e => { e.plantilla.forEach(adaptar); prepararClub(m, e); });
-      m.mercado.forEach(adaptar);
+      (m.mercado || []).forEach(adaptar);
       m.noticias = []; m.pujas = []; m.jugados = m.jugados || [];
       m.version = 3;
     }
@@ -743,7 +749,7 @@
         b.aspecto = esp.rasgos;
       };
       m.equipos.forEach(e => { e.plantilla.forEach(cambiar); (e.cantera || []).forEach(cambiar); e.plantilla.forEach(b => anotarAlbum(e, b)); });
-      m.mercado.forEach(cambiar);
+      (m.mercado || []).forEach(cambiar);
       m.version = 4;
     }
     // Ya no existe la Copa de la Liga: se retira de las partidas empezadas.
@@ -758,14 +764,14 @@
       Object.assign(m, { copas: C.nuevas(), turnos: [], ronda: null, version: 5 });
     }
     if (m.version === 5) {                                // de 6 a 18 tipos (quien usó un prisma conserva el suyo)
-      m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || [], e.porVer || [], e.cofre || []), m.mercado.slice()).forEach(b => {
+      m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || [], e.porVer || [], e.cofre || []), (m.mercado || []).slice()).forEach(b => {
         const esp = D.especie(b.especie);
         if (esp && b.tipo === esp.tipo0) b.tipo = esp.tipo;
       });
       m.version = 6;
     }
     if (m.version === 6) {                                // las criaturas normales de Tuxemon pasan a tipo Normal
-      m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || [], e.porVer || [], e.cofre || []), m.mercado.slice()).forEach(b => {
+      m.equipos.reduce((l, e) => l.concat(e.plantilla, e.cantera || [], e.porVer || [], e.cofre || []), (m.mercado || []).slice()).forEach(b => {
         const esp = D.especie(b.especie);
         if (esp && esp.tipo1 && b.tipo === esp.tipo1) b.tipo = esp.tipo;
       });
@@ -773,6 +779,16 @@
     }
     if (!m.roles) { m.equipos.forEach(fijarRoles); m.roles = 1; }
     if (nacionales(m).length < CLUBES.length && m.jornada === 0 && !m.ronda && !(m.jugados || []).length) ampliarLiga(m);
+    if (m.mercado) {
+      m.equipos.filter(e => e.humano).forEach((e, n) => {
+        e.mercado = m.mercado.map(x => {
+          const copia = JSON.parse(JSON.stringify(x));
+          if (n) { copia.id = ++m.ultimoId; (m.pujas || []).forEach(p => { if (p.equipo === e.id && p.id === x.id) p.id = copia.id; }); }
+          return copia;
+        });
+      });
+      delete m.mercado;
+    }
     return m;
   }
 
@@ -840,16 +856,16 @@
   };
 
   function fichar(m, e, id) {
-    const i = m.mercado.findIndex(b => b.id === id);
+    const i = e.mercado.findIndex(b => b.id === id);
     if (i < 0) return 'Ya no está disponible.';
-    const b = m.mercado[i];
+    const b = e.mercado[i];
     if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
     if (e.dinero < compra(b)) return 'No te llega el dinero.';
     e.dinero -= compra(b);
     apunte(m, e, 'Fichaje de ' + b.nombre, -compra(b));
     e.plantilla.push(b);
     anotarAlbum(e, b);
-    m.mercado.splice(i, 1);
+    e.mercado.splice(i, 1);
     return '';
   }
 
@@ -1092,7 +1108,7 @@
 
   /* ---- pujas a ciegas y cláusulas ---- */
   function pujar(m, e, id, cantidad) {
-    const b = m.mercado.find(x => x.id === id);
+    const b = (e.mercado || []).find(x => x.id === id);
     cantidad = Math.floor(cantidad);
     if (!b) return 'Ya no está disponible.';
     const previa = m.pujas.find(p => p.equipo === e.id && p.id === id);
@@ -1106,8 +1122,9 @@
     const porBicho = {};
     m.pujas.forEach(p => { (porBicho[p.id] = porBicho[p.id] || []).push(p); });
     Object.entries(porBicho).forEach(([id, ofertas]) => {
-      const i = m.mercado.findIndex(b => b.id === Number(id));
-      const b = m.mercado[i];
+      const mercado = m.equipos[ofertas[0].equipo].mercado, i = mercado.findIndex(b => b.id === Number(id));
+      if (i < 0) return;
+      const b = mercado[i];
       const rival = Math.round(valor(b) * (0.75 + azar(m) * 0.45));
       ofertas.sort((x, y) => y.cantidad - x.cantidad);
       const gana = ofertas[0].cantidad >= rival && m.equipos[ofertas[0].equipo].plantilla.length < MAX_PLANTILLA ? ofertas[0] : null;
@@ -1118,7 +1135,7 @@
           carta(e, 'Mercado', 'Puja ganada', `${b.nombre} es tuyo por ${eur(o.cantidad)}.`);
         } else { e.dinero += o.cantidad; carta(e, 'Mercado', 'Puja perdida', `Otro club se llevó a ${b.nombre}. Recuperas ${eur(o.cantidad)}.`); }
       });
-      if (gana) m.mercado.splice(i, 1);
+      if (gana) mercado.splice(i, 1);
     });
     m.pujas = [];
   }
@@ -1421,7 +1438,7 @@
   }
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
-    autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, evolucionar, crearBicho,
+    autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
