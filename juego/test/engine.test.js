@@ -506,3 +506,13 @@ test('una partida de 10 equipos pasa a 20 al acabar la temporada o al pedirlo', 
   M.empezarLiga20(b);
   assert.deepStrictEqual([M.nacionales(b).length, b.jornada, b.resultados.length, b.equipos.find(x => x.humano).dinero], [20, 0, 0, dinero]);
 });
+
+test('el gran rival puede ser otra cuenta y el Clásico no le toca nada', () => {
+  const E = require('../src/main/assets/eventos.js');
+  const m = M.nuevoMundo(102), a = M.crearPerfil(m, 'Uno', '#000000', '').equipo, b = M.crearPerfil(m, 'Dos', '#000000', '').equipo;
+  a.rival = b.id;
+  assert.strictEqual(E.elegirRival(m, a), b);
+  const antes = JSON.stringify(b);
+  assert.ok(!E.simular(m, a, 'clasico').error);
+  assert.strictEqual(JSON.stringify(b), antes);
+});

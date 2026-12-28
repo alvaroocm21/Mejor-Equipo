@@ -28,9 +28,9 @@
 
   function elegirRival(m, e) {
     const x = m.equipos[e.rival];
-    if (x && !x.humano) return x;
+    if (x && x !== e && !x.extranjero) return x;            // puede ser un club u otra cuenta tuya
     const libres = m.equipos.filter(q => !q.humano && !q.extranjero);
-    const mejor = libres.slice().sort((a, b) => M.fuerza(b).media - M.fuerza(a).media)[0] || m.equipos.find(q => !q.humano);
+    const mejor = libres.slice().sort((a, b) => M.fuerza(b).media - M.fuerza(a).media)[0] || m.equipos.find(q => q !== e);
     e.rival = mejor.id;
     return mejor;
   }
@@ -46,7 +46,13 @@
   }
 
   function rival(m, e, x) {
-    if (x.id === 'clasico') { const r = elegirRival(m, e); M.autoAlinear(r); return r; }
+    if (x.id === 'clasico') {
+      const r = elegirRival(m, e);
+      // Contra otra cuenta tuya se juega con una copia: respeta su once y no le cambia nada.
+      if (r.humano) return JSON.parse(JSON.stringify(r));
+      M.autoAlinear(r);
+      return r;
+    }
     const r = M.crearEspecial(m, x.equipo, x.media, x.filtro);
     r.color = x.color;
     return r;

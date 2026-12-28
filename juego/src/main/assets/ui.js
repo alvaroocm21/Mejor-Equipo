@@ -419,12 +419,12 @@
 
   function vistaEventos(e) {
     const r = E.elegirRival(mundo, e);
-    const clubes = mundo.equipos.filter(q => !q.humano && !q.extranjero);
+    const clubes = mundo.equipos.filter(q => q !== e && !q.extranjero).sort((a, b) => Number(b.humano) - Number(a.humano));
     return titulo('liga', 'Eventos') +
       `<div class="panel"><h2>Tu gran rival</h2><div class="suave">Contra él juegas el Clásico, también en liga (taquilla doble).</div>` +
-      `<select id="granRival">${clubes.map(q => `<option value="${q.id}" ${q.id === r.id ? 'selected' : ''}>${esc(q.nombre)} · media ${M.fuerza(q).media}</option>`).join('')}</select>` +
-      `<input id="nombreClub" maxlength="24" placeholder="Cambiarle el nombre" value="${esc(r.nombre)}">` +
-      boton('Cambiar nombre', 'nombreRival', '', 'ancho') + boton('⭐ Llenarlo de estrellas', 'granRival', '', 'amarillo ancho') + '</div>' +
+      `<select id="granRival">${clubes.map(q => `<option value="${q.id}" ${q.id === r.id ? 'selected' : ''}>${q.humano ? '★ ' : ''}${esc(q.nombre)} · media ${M.fuerza(q).media}${q.humano ? ' (cuenta tuya)' : ''}</option>`).join('')}</select>` +
+      (r.humano ? '' : `<input id="nombreClub" maxlength="24" placeholder="Cambiarle el nombre" value="${esc(r.nombre)}">` +
+      boton('Cambiar nombre', 'nombreRival', '', 'ancho') + boton('⭐ Llenarlo de estrellas', 'granRival', '', 'amarillo ancho')) + '</div>' +
       E.disponibles(mundo, e).map(x => `<div class="gala-panel"><span class="rotulo">${x.nombre}</span><h1>${esc(x.equipo)}</h1><p>${x.texto}</p>` +
         `<p>Premio: ${eur(x.dinero)}${x.sobres ? ` y ${x.sobres} sobre(s)` : ''}${x.media ? ` · media ${x.media}` : ''}</p>` +
         (x.hecho ? `<p><b>Jugado: ${x.hecho.goles.join(' - ')}</b></p>` : boton('⚽ Jugar', 'jugarEvento', x.id, 'amarillo ancho') + boton('Simular', 'simularEvento', x.id, 'verde ancho')) + '</div>').join('') +
@@ -812,6 +812,7 @@
   }
 
   const NOTAS = [
+    ['59.0', 'El gran rival del Clásico puede ser otra cuenta tuya.'],
     ['58.0', 'Más sorpresas: el equipo débil tiene más opciones.'],
     ['57.0', 'La liga es de 20 equipos: 38 jornadas.'],
     ['56.0', 'Cada jugador tiene un papel (estrella, titular, rotación, promesa o suplente) que cuenta para su ánimo.'],
