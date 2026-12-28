@@ -467,7 +467,7 @@
     const cubierto = Math.min(e.plantilla.reduce((s, b) => s + sueldo(b), 0), Math.round(titulares * 16 / 11));
     const victorias = 0.65 - (esperado(m, e) - 1) * 0.405 / (nacionales(m).length - 1);
     const fijo = (taquillaDe(e, 0, true) + taquillaDe(e, 0, false)) / 2 + PATROCINADORES[0][2] + victorias * 400 + 0.2 * 150;
-    return Math.round(cubierto - fijo + 125);
+    return Math.round(cubierto - fijo + 105);
   }
 
   function borrarPerfil(m, id) {
