@@ -207,7 +207,7 @@
     h += boton('✎ Mis criaturas: nombre, tipo y rango', 'ir', 'editor', 'amarillo ancho');
     humanos.forEach(e => {
       h += `<div class="panel"><div class="fila"><img alt="" width="48" height="48" src="${A.criatura(mejorDe(e))}" style="background:${esc(e.color)};border:3px solid #2a1c3f">` +
-        `<div class="crece"><h2 style="margin:0">${escudo(e, 24)} ${esc(e.nombre)}</h2><div class="suave">${!turno(e) ? '💤 Descansa' : e.listo ? '✅ Listo' : '⏳ Pendiente'} · media ${M.fuerza(e).media} · ${e.titulos} títulos</div></div>` +
+        `<div class="crece"><h2 style="margin:0">${escudo(e, 24)} ${esc(e.nombre)}</h2><div class="suave">${!turno(e) ? '💤 Descansa' : e.listo || M.partidoJugado(mundo, e.id) ? '✅ Listo' : '⏳ Pendiente'} · media ${M.fuerza(e).media} · ${e.titulos} títulos</div></div>` +
         `${boton('Entrar', 'entrar', e.id, 'amarillo')}</div>`;
       // Con PIN solo se borra desde dentro de la cuenta.
       if (!e.pin) h += boton(confirmando === 'borrar' + e.id ? '¿Seguro? Toca otra vez para borrar ' + esc(e.nombre) : '🗑 Borrar cuenta', 'borrar', e.id, 'rojo ancho');
@@ -815,6 +815,7 @@
   }
 
   const NOTAS = [
+    ['65.0', 'Al jugar a mano contra otra cuenta tuya, la jornada ya no se queda atascada.'],
     ['64.0', 'Cada jugador solo se une con los que tiene alrededor.'],
     ['63.0', 'Cartas al tamaño de antes en un campo más grande.'],
     ['62.0', 'Las cartas ya no tapan las líneas.'],

@@ -1150,7 +1150,8 @@
 
   const cruces = m => m.ronda ? m.ronda.cruces : m.calendario[m.jornada];
   const enTurno = (m, id) => cruces(m).some(p => p.includes(id));
-  const todosListos = m => m.equipos.filter(e => e.humano).every(e => e.listo || !enTurno(m, e.id));
+  // Si el partido ya se jugó a mano (aunque lo jugara el rival), esa cuenta no tiene nada más que hacer.
+  const todosListos = m => m.equipos.filter(e => e.humano).every(e => e.listo || !enTurno(m, e.id) || !!partidoJugado(m, e.id));
   const rivalDe = (m, id) => {
     const p = cruces(m).find(x => x.includes(id));
     if (!p) return { rival: null, casa: false };

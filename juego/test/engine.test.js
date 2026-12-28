@@ -546,3 +546,15 @@ test('líneas de las formaciones: sin cruces y sin nadie suelto', () => {
     assert.ok(f.every(h => h.et === 'POR' ? h.junto.length >= 1 : h.junto.length >= 2), k);
   });
 });
+
+test('un partido a mano entre dos cuentas deja la jornada lista', () => {
+  const m = M.nuevoMundo(104), a = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const rival = M.rivalDe(m, a.id).rival;
+  m.equipos.find(e => !e.humano && !e.extranjero && e.id !== rival);
+  // La segunda cuenta ocupa justo el club con el que toca jugar.
+  Object.assign(m.equipos[rival], { humano: true, listo: false, correo: [], redes: [], libro: [], dinero: 3000, sobres: 0, nombre: 'Dos' });
+  assert.ok(!M.todosListos(m));
+  assert.ok(M.registrarPartido(m, a.id, [1, 0], []));
+  assert.ok(M.todosListos(m));
+  assert.ok(M.jugarJornada(m));
+});
