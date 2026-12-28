@@ -815,6 +815,7 @@
   }
 
   const NOTAS = [
+    ['63.0', 'Cartas al tamaño de antes en un campo más grande.'],
     ['62.0', 'Las cartas ya no tapan las líneas.'],
     ['61.0', 'Líneas de química ordenadas en todas las formaciones.'],
     ['60.0', 'Elige formación al crear la cuenta y cobra por cumplir el objetivo de la temporada.'],

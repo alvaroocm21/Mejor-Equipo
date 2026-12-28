@@ -43,7 +43,7 @@
   /* El resto de dibujos, línea a línea: [puesto, altura, etiquetas]. */
   const linea = (puesto, y, etiquetas) => etiquetas.map((et, i) => {
     const n = etiquetas.length;
-    const x = n === 1 ? 50 : n === 2 ? 33 + i * 34 : n === 3 ? 21 + i * 29 : n === 4 ? 11 + i * 26 : 9.5 + i * 20.25;
+    const x = n === 1 ? 50 : n === 2 ? 33 + i * 34 : n === 3 ? 21 + i * 29 : n === 4 ? 11 + i * 26 : 9 + i * 20.5;
     return hueco(puesto, et, Math.round(x * 10) / 10, y);
   });
   const D4 = ['LI', 'DFC', 'DFC', 'LD'], D5 = ['CI', 'DFC', 'DFC', 'DFC', 'CD'], D3 = ['DFC', 'DFC', 'DFC'];
@@ -54,7 +54,7 @@
     '4-5-1': [POR, ...linea('DEF', 73, D4), ...linea('MED', 44, ['MI', 'MC', 'MCD', 'MC', 'MD']), ...linea('DEL', 14, ['DC'])],
     '5-3-2': [POR, ...linea('DEF', 70, D5), ...linea('MED', 44, ['MC', 'MCD', 'MC']), ...linea('DEL', 16, ['DC', 'DC'])],
     '5-4-1': [POR, ...linea('DEF', 70, D5), ...linea('MED', 42, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 14, ['DC'])],
-    '3-2-5': [POR, ...linea('DEF', 72, D3), ...linea('MED', 50, ['MC', 'MC']), hueco('DEL', 'EI', 9.5, 23), hueco('DEL', 'DC', 29.75, 15), hueco('DEL', 'DC', 50, 15), hueco('DEL', 'DC', 70.25, 15), hueco('DEL', 'ED', 90.5, 23)],
+    '3-2-5': [POR, ...linea('DEF', 72, D3), ...linea('MED', 50, ['MC', 'MC']), hueco('DEL', 'EI', 9, 23), hueco('DEL', 'DC', 29.5, 15), hueco('DEL', 'DC', 50, 15), hueco('DEL', 'DC', 70.5, 15), hueco('DEL', 'ED', 91, 23)],
     '3-4-3': [POR, ...linea('DEF', 72, D3), ...linea('MED', 46, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
     '4-3-1-2': [POR, ...linea('DEF', 73, D4), ...linea('MED', 51, ['MC', 'MCD', 'MC']), ...linea('MED', 32, ['MCO']), ...linea('DEL', 10, ['DC', 'DC'])],
     '4-1-2-1-2': [POR, ...linea('DEF', 73, D4), ...linea('MED', 54, ['MCD']), hueco('MED', 'MC', 20, 41), hueco('MED', 'MC', 80, 41), ...linea('MED', 27, ['MCO']), ...linea('DEL', 9, ['DC', 'DC'])]
