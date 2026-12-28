@@ -61,7 +61,7 @@
   function carta(b, o) {
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || M.rolDe(b)}</small></div>` +
-      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div><span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo' : ''}">${esc(b.nombre)}</div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div><span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo muylargo' : ''}">${esc(b.nombre)}</div>` +
       `<div class="precio">${M.valor(b)} €</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
@@ -815,6 +815,7 @@
   }
 
   const NOTAS = [
+    ['62.0', 'Las cartas ya no tapan las líneas.'],
     ['61.0', 'Líneas de química ordenadas en todas las formaciones.'],
     ['60.0', 'Elige formación al crear la cuenta y cobra por cumplir el objetivo de la temporada.'],
     ['59.0', 'El gran rival del Clásico puede ser otra cuenta tuya.'],

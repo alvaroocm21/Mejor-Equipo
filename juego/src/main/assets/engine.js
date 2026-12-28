@@ -29,35 +29,35 @@
   const PUESTOS = { POR: 'Portero', DEF: 'Defensa', MED: 'Medio', DEL: 'Delantero' };
   // Cada hueco: puesto que cuenta, etiqueta y sitio en el campo (% del ancho y del alto; se ataca hacia arriba).
   const hueco = (puesto, et, x, y) => ({ puesto, et, x, y });
-  const POR = hueco('POR', 'POR', 50, 90);
-  const DEFENSA4 = [hueco('DEF', 'LI', 12, 68), hueco('DEF', 'DFC', 37, 72), hueco('DEF', 'DFC', 63, 72), hueco('DEF', 'LD', 88, 68)];
+  const POR = hueco('POR', 'POR', 50, 91);
+  const DEFENSA4 = [hueco('DEF', 'LI', 11, 69), hueco('DEF', 'DFC', 36, 73), hueco('DEF', 'DFC', 64, 73), hueco('DEF', 'LD', 89, 69)];
   const FORMACIONES = {
-    '4-3-3': [POR, ...DEFENSA4, hueco('MED', 'MC', 25, 46), hueco('MED', 'MCD', 50, 52), hueco('MED', 'MC', 75, 46),
+    '4-3-3': [POR, ...DEFENSA4, hueco('MED', 'MC', 25, 46), hueco('MED', 'MCD', 50, 53), hueco('MED', 'MC', 75, 46),
       hueco('DEL', 'EI', 16, 22), hueco('DEL', 'DC', 50, 12), hueco('DEL', 'ED', 84, 22)],
     '4-4-2': [POR, ...DEFENSA4, hueco('MED', 'MI', 12, 42), hueco('MED', 'MC', 37, 47), hueco('MED', 'MC', 63, 47), hueco('MED', 'MD', 88, 42),
       hueco('DEL', 'DC', 34, 16), hueco('DEL', 'DC', 66, 16)],
-    '3-5-2': [POR, hueco('DEF', 'DFC', 24, 72), hueco('DEF', 'DFC', 50, 70), hueco('DEF', 'DFC', 76, 72),
+    '3-5-2': [POR, hueco('DEF', 'DFC', 21, 72), hueco('DEF', 'DFC', 50, 72), hueco('DEF', 'DFC', 79, 72),
       hueco('MED', 'CI', 10, 44), hueco('MED', 'MC', 32, 48), hueco('MED', 'MCO', 50, 32), hueco('MED', 'MC', 68, 48), hueco('MED', 'CD', 90, 44),
       hueco('DEL', 'DC', 30, 14), hueco('DEL', 'DC', 70, 14)]
   };
   /* El resto de dibujos, línea a línea: [puesto, altura, etiquetas]. */
   const linea = (puesto, y, etiquetas) => etiquetas.map((et, i) => {
     const n = etiquetas.length;
-    const x = n === 1 ? 50 : n === 2 ? 34 + i * 32 : n === 3 ? 22 + i * 28 : 12 + i * (76 / (n - 1));
-    return hueco(puesto, et, Math.round(x), y);
+    const x = n === 1 ? 50 : n === 2 ? 33 + i * 34 : n === 3 ? 21 + i * 29 : n === 4 ? 11 + i * 26 : 9.5 + i * 20.25;
+    return hueco(puesto, et, Math.round(x * 10) / 10, y);
   });
   const D4 = ['LI', 'DFC', 'DFC', 'LD'], D5 = ['CI', 'DFC', 'DFC', 'DFC', 'CD'], D3 = ['DFC', 'DFC', 'DFC'];
   Object.assign(FORMACIONES, {
-    '4-3-3 ofensiva': [POR, ...linea('DEF', 72, D4), ...linea('MED', 48, ['MC', 'MCO', 'MC']), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
-    '4-2-3-1': [POR, ...linea('DEF', 72, D4), ...linea('MED', 56, ['MCD', 'MCD']), ...linea('MED', 34, ['MI', 'MCO', 'MD']), ...linea('DEL', 12, ['DC'])],
-    '4-1-4-1': [POR, ...linea('DEF', 72, D4), ...linea('MED', 58, ['MCD']), ...linea('MED', 36, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 12, ['DC'])],
-    '4-5-1': [POR, ...linea('DEF', 72, D4), ...linea('MED', 44, ['MI', 'MC', 'MCD', 'MC', 'MD']), ...linea('DEL', 14, ['DC'])],
+    '4-3-3 ofensiva': [POR, ...linea('DEF', 73, D4), ...linea('MED', 48, ['MC', 'MCO', 'MC']), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
+    '4-2-3-1': [POR, ...linea('DEF', 73, D4), ...linea('MED', 53, ['MCD', 'MCD']), ...linea('MED', 32, ['MI', 'MCO', 'MD']), ...linea('DEL', 12, ['DC'])],
+    '4-1-4-1': [POR, ...linea('DEF', 73, D4), ...linea('MED', 54, ['MCD']), ...linea('MED', 34, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 12, ['DC'])],
+    '4-5-1': [POR, ...linea('DEF', 73, D4), ...linea('MED', 44, ['MI', 'MC', 'MCD', 'MC', 'MD']), ...linea('DEL', 14, ['DC'])],
     '5-3-2': [POR, ...linea('DEF', 70, D5), ...linea('MED', 44, ['MC', 'MCD', 'MC']), ...linea('DEL', 16, ['DC', 'DC'])],
     '5-4-1': [POR, ...linea('DEF', 70, D5), ...linea('MED', 42, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 14, ['DC'])],
-    '3-2-5': [POR, ...linea('DEF', 72, D3), ...linea('MED', 50, ['MC', 'MC']), ...linea('DEL', 18, ['EI', 'DC', 'DC', 'DC', 'ED'])],
+    '3-2-5': [POR, ...linea('DEF', 72, D3), ...linea('MED', 50, ['MC', 'MC']), hueco('DEL', 'EI', 9.5, 23), hueco('DEL', 'DC', 29.75, 15), hueco('DEL', 'DC', 50, 15), hueco('DEL', 'DC', 70.25, 15), hueco('DEL', 'ED', 90.5, 23)],
     '3-4-3': [POR, ...linea('DEF', 72, D3), ...linea('MED', 46, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
-    '4-3-1-2': [POR, ...linea('DEF', 72, D4), ...linea('MED', 52, ['MC', 'MCD', 'MC']), ...linea('MED', 32, ['MCO']), ...linea('DEL', 12, ['DC', 'DC'])],
-    '4-1-2-1-2': [POR, ...linea('DEF', 72, D4), ...linea('MED', 57, ['MCD']), hueco('MED', 'MC', 22, 43), hueco('MED', 'MC', 78, 43), ...linea('MED', 29, ['MCO']), ...linea('DEL', 12, ['DC', 'DC'])]
+    '4-3-1-2': [POR, ...linea('DEF', 73, D4), ...linea('MED', 51, ['MC', 'MCD', 'MC']), ...linea('MED', 32, ['MCO']), ...linea('DEL', 10, ['DC', 'DC'])],
+    '4-1-2-1-2': [POR, ...linea('DEF', 73, D4), ...linea('MED', 54, ['MCD']), hueco('MED', 'MC', 20, 41), hueco('MED', 'MC', 80, 41), ...linea('MED', 27, ['MCO']), ...linea('DEL', 9, ['DC', 'DC'])]
   });
   /* Quién está unido con quién en cada dibujo: dos puestos son vecinos si no hay otro en medio (en el círculo
      que los tiene por extremos). Así las líneas no se cruzan, no pasan bajo otra carta y nadie queda suelto. */

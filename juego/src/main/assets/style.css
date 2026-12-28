@@ -33,9 +33,9 @@ nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; overflow-x: 
 nav button { flex: 1 1 0; min-width: 0; background: none; border: 3px solid transparent; box-shadow: none; color: #ece6ff; font-size: 12px; padding: 4px 0; line-height: 1.2; }
 nav button svg { display: block; margin: 0 auto 2px; }
 nav button.activo { background: var(--amarillo); color: var(--tinta); border-color: var(--tinta); }
-.campo { position: relative; aspect-ratio: 5 / 7; background: repeating-linear-gradient(#5cc157 0 10%, #52b350 10% 20%); border: 4px solid var(--tinta); margin: 10px 0; }
+.campo { position: relative; aspect-ratio: 5 / 8.2; background: repeating-linear-gradient(#5cc157 0 10%, #52b350 10% 20%); border: 4px solid var(--tinta); margin: 10px 0; }
 .campo > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.puesto { position: absolute; width: 17%; aspect-ratio: 3 / 4.1; transform: translate(-50%, -50%); background: rgba(255,255,255,.22); border: 2px solid #eaffea; box-shadow: none; padding: 0; color: #fff; }
+.puesto { position: absolute; width: 16%; aspect-ratio: 3 / 3.9; transform: translate(-50%, -50%); background: rgba(255,255,255,.22); border: 2px solid #eaffea; box-shadow: none; padding: 0; color: #fff; }
 .puesto:active { transform: translate(-50%, -50%); }
 .puesto > i { position: absolute; top: 1px; right: 3px; font: 700 10px Pixel; font-style: normal; }
 .puesto .carta { width: 100%; height: 100%; }
@@ -201,7 +201,8 @@ img.sombra[src^="tux/"] { filter: brightness(0) opacity(.6); }
 .carta .vario ~ .foto img[src^="tux/"] { filter: hue-rotate(140deg); }
 
 .campo-caja { position: relative; }
-select.esquina { position: absolute; z-index: 3; top: 6px; left: 6px; width: auto; max-width: 36%; margin: 0; padding: 3px 4px; font-size: 12px; }
+select.esquina { display: block; width: auto; max-width: 50%; margin: 0 0 -4px; padding: 3px 4px; font-size: 13px; }
+.puesto .carta .nom.muylargo { font-size: 6.8px; letter-spacing: -.35px; }
 .ico-tipo { display: inline-block; width: 16px; height: 16px; vertical-align: middle; object-fit: contain; }
 i.ico-tipo { border-radius: 50%; border: 1px solid var(--tinta); box-sizing: border-box; font: 800 6px/14px Texto; font-style: normal; text-align: center; text-transform: uppercase; color: #fff; text-shadow: 0 0 2px #000; }
 .carta .tipos { position: absolute; left: 1px; bottom: 1px; display: flex; gap: 1px; line-height: 0; } .carta .tipos i.ico-tipo { line-height: 12px; }
