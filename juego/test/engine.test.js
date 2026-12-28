@@ -451,6 +451,7 @@ test('el ánimo depende de la posición y los minutos, y hay lesiones', () => {
   M.ponerMedia(m, e, 80);
   const titular = M.once(e)[5].b, suplente = e.plantilla.find(b => !e.titulares.includes(b.id));
   const bien = M.animoDe(e, titular).delta;
+  M.darPapel(e, suplente, 'titular');
   assert.ok(bien > M.animoDe(e, suplente).delta);
   titular.puesto = titular.puesto === 'DEL' ? 'DEF' : 'DEL';
   assert.ok(M.animoDe(e, titular).delta < bien);
@@ -461,4 +462,20 @@ test('el ánimo depende de la posición y los minutos, y hay lesiones', () => {
   }
   assert.ok(lesiones > partidos * 0.05 && lesiones < partidos * 0.5, lesiones + '/' + partidos);
   console.log('# lesiones', lesiones, 'en', partidos);
+});
+
+test('el papel en la plantilla decide cuánto le molesta no jugar', () => {
+  const m = M.nuevoMundo(100), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ponerMedia(m, e, 80);
+  const suplente = e.plantilla.find(b => !e.titulares.includes(b.id) && !b.baja);
+  M.darPapel(e, suplente, 'suplente');
+  const tranquilo = M.animoDe(e, suplente).delta, moral = suplente.moral;
+  M.darPapel(e, suplente, 'estrella');
+  assert.ok(M.animoDe(e, suplente).delta < tranquilo);
+  assert.strictEqual(suplente.moral, moral);
+  M.darPapel(e, suplente, 'rotacion');
+  assert.strictEqual(suplente.moral, moral - 8);
+  M.darPapel(e, suplente, '');
+  assert.strictEqual(M.papelDe(e, suplente), M.papelNatural(e, suplente));
+  assert.strictEqual(e.plantilla.filter(b => M.papelNatural(e, b) === 'estrella').length, 3);
 });

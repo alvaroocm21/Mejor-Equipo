@@ -548,17 +548,41 @@
 
   /* Ataque, defensa y velocidad para enseñar en la carta. */
   /* «puesto» es el hueco en el que juega; fuera de un partido, el que trae. */
+  /* El papel de cada uno en la plantilla: decide cuánto espera jugar. Sale solo por la media y la edad,
+     salvo que se lo fijes tú. De más a menos exigente. */
+  const PAPELES = {
+    estrella: { nombre: 'Estrella', espera: 'jugar siempre', juega: 3, fuera: -8 },
+    titular: { nombre: 'Titular', espera: 'ser titular', juega: 3, fuera: -5 },
+    rotacion: { nombre: 'Rotación', espera: 'jugar de vez en cuando', juega: 4, fuera: -2 },
+    promesa: { nombre: 'Promesa', espera: 'aprender, sin prisa', juega: 5, fuera: 0 },
+    suplente: { nombre: 'Suplente', espera: 'esperar su oportunidad', juega: 5, fuera: 0 }
+  };
+  function papelNatural(e, b) {
+    const puesto = e.plantilla.slice().sort((x, y) => y.media - x.media || x.id - y.id).findIndex(x => x.id === b.id);
+    return puesto < 3 ? 'estrella' : puesto < 11 ? 'titular' : b.edad <= 21 ? 'promesa' : puesto < 15 ? 'rotacion' : 'suplente';
+  }
+  const papelDe = (e, b) => PAPELES[b.papel] ? b.papel : papelNatural(e, b);
+  /* Se lo comunicas: si le bajas de categoría, le duele en el momento. */
+  function darPapel(e, b, k) {
+    const orden = Object.keys(PAPELES), antes = orden.indexOf(papelDe(e, b));
+    if (k && !PAPELES[k]) return false;
+    if (k) b.papel = k; else delete b.papel;
+    if (orden.indexOf(papelDe(e, b)) > antes) b.moral = acotar(b.moral - 8, 0, 100);
+    return true;
+  }
+
   /* Cómo le sienta a un jugador su situación en el equipo: cuánto sube o baja su ánimo cada partido y por qué. */
   function animoDe(e, b) {
-    const x = once(e).find(y => y.b.id === b.id), razones = [];
+    const x = once(e).find(y => y.b.id === b.id), razones = [], papel = PAPELES[papelDe(e, b)];
     const suma = (texto, n) => razones.push([texto, n]);
     if (x) {
+      suma(`Juega, y es ${papel.nombre.toLowerCase()}`, papel.juega - 3);
       const k = castigo(b, x.puesto, x.et);
       if (!k) suma('Juega en su posición', 3); else if (k === 3) suma('No juega en su sitio exacto', -2); else suma('Juega fuera de su posición', -6);
       if (quimica(e).some(p => p.includes(x.hueco))) suma('Tiene química con sus vecinos', 3); else suma('No tiene química con sus vecinos', -3);
-    } else if (!b.baja) suma('No está jugando', -4);
+    } else if (!b.baja) suma(papel.fuera ? `Es ${papel.nombre.toLowerCase()} y no juega` : `No juega, pero como ${papel.nombre.toLowerCase()} lo entiende`, papel.fuera);
     if (b.baja && b.baja.motivo === 'lesión') suma('Está lesionado', -2);
-    return { razones, delta: razones.reduce((s, r) => s + r[1], 0) };
+    return { razones: razones.filter(r => r[1] || !x), delta: razones.reduce((s, r) => s + r[1], 0) };
   }
 
   function atributos(b, puesto, et) {
@@ -1292,7 +1316,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, animoDe, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

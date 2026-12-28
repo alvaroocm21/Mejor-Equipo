@@ -317,7 +317,7 @@
     const orden = ['POR', 'DEF', 'MED', 'DEL'];
     const lista = e.plantilla.slice().sort((a, b) => orden.indexOf(a.puesto) - orden.indexOf(b.puesto) || b.media - a.media);
     return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div><br>` +
-      `<div class="rejilla">${lista.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
+      `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${M.PAPELES[M.papelDe(e, b)].nombre}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
       `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla. También puedes guardar a alguien desde su ficha.</div><br>` +
       `<div class="rejilla">${(e.cofre || []).map(b => boton(carta(b), 'sacar', b.id, 'sinmarco')).join('')}</div></div>`;
   }
@@ -810,6 +810,7 @@
   }
 
   const NOTAS = [
+    ['56.0', 'Cada jugador tiene un papel (estrella, titular, rotación, promesa o suplente) que cuenta para su ánimo.'],
     ['55.0', 'El ánimo depende de la química, la posición y los minutos; las lesiones se notan más.'],
     ['54.0', 'Se quita la Copa de la Liga.'],
     ['53.0', 'Se quita la etiqueta roja de las cartas.'],
@@ -982,6 +983,8 @@
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
+      `<p>Su papel en el equipo: <b>${M.PAPELES[M.papelDe(e, b)].nombre}</b>. Espera ${M.PAPELES[M.papelDe(e, b)].espera}.</p>` +
+      `<select id="papel" data-b="${b.id}"><option value="">Automático (${M.PAPELES[M.papelNatural(e, b)].nombre})</option>${Object.entries(M.PAPELES).map(([k, p]) => `<option value="${k}" ${b.papel === k ? 'selected' : ''}>${p.nombre}</option>`).join('')}</select>` +
       `<div class="humor"><p>Ánimo: <b>${HUMOR[tono(b)]}</b> (${b.moral}/100)</p>${M.animoDe(e, b).razones.map(([t, n]) => `<div class="${n < 0 ? 'menos' : 'mas'}">${t} (${n > 0 ? '+' : ''}${n} por partido)</div>`).join('')}</div>` +
       (M.rango(b) ? `<p class="suave">Rango a su edad: ${M.rango(b).join('–')}</p>` : '') +
       `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))}${M.megaDe(b).valor ? ' · media ' + M.megaDe(b).valor : ''})</p>` : '') +
@@ -1287,6 +1290,7 @@
     else if (t.id === 'capitan') e.capitan = Number(t.value);
     else if (t.id === 'stat') entrenoStat = t.value;
     else if (t.id === 'granRival') e.rival = Number(t.value);
+    else if (t.id === 'papel') { const b2 = e.plantilla.find(x => x.id === Number(t.dataset.b)); M.darPapel(e, b2, t.value); fichaModal(e, b2); }
     else if (t.id === 'objeto') { const id = Number(t.dataset.b); M.equipar(e, id, t.value); fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else return;
     guardar();
