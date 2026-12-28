@@ -54,7 +54,7 @@ test('fichar y vender mueven el dinero', () => {
   const b = m.mercado[0];
   e.dinero = 100000;
   assert.strictEqual(M.fichar(m, e, b.id), '');
-  assert.strictEqual(e.dinero, 100000 - M.valor(b));
+  assert.strictEqual(e.dinero, 100000 - M.compra(b));
   assert.strictEqual(M.vender(m, e, b.id), '');
   assert.ok(e.dinero < 100000);
 });
@@ -307,7 +307,7 @@ test('objetos: efectos según puesto y tipo', () => {
   assert.strictEqual(M.objetoDe(b).fuerza, 1.25);
   b.objeto = 'gema_' + (b.tipo === 'fuego' ? 'agua' : 'fuego');
   assert.deepStrictEqual(M.objetoDe(b), {});
-  e.dinero = 5000;
+  e.dinero = 50000;
   assert.strictEqual(M.comprar(m, e, 'objeto', 'lente'), '');
   assert.strictEqual(e.objetos.lente, 1);
   e.plantilla.forEach(x => { x.objeto = 'talisman'; x.forma = 0; });
@@ -533,7 +533,7 @@ test('la cuenta nace con la formación elegida y cumplir el objetivo da dinero',
   let antes = 0;
   for (let i = 0; i < 60 && m.temporada === 1; i++) { e.listo = true; M.autoAlinear(e); antes = e.dinero; M.jugarJornada(m); }
   const premio = e.libro.find(x => x.concepto === 'Premios de fin de temporada');
-  assert.ok(premio && premio.cantidad === M.premioObjetivo(m, 1) + 1000, JSON.stringify(premio));
+  assert.ok(premio && premio.cantidad === M.premioObjetivo(m, 1), JSON.stringify(premio));
 });
 
 test('líneas de las formaciones: sin cruces y sin nadie suelto', () => {
@@ -582,4 +582,13 @@ test('comodín: química con todos, y la química suma a la media', () => {
   assert.ok(M.quimica(e).length >= M.huecos(e)[5].junto.length);
   assert.ok(M.fuerza(e).media >= antes);
   D.ajustes({});
+});
+
+test('dinero como en la referencia: empiezas con 25 millones y cada punto de media vale un 20 % más', () => {
+  const m = M.nuevoMundo(107), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  assert.strictEqual(e.dinero, 25000);
+  const b = Object.assign({}, e.plantilla[0], { especie: 'sin ficha', edad: 29, forma: 0, variocolor: false, media: 60, potencial: 60 });
+  assert.strictEqual(M.valor(b), 300);
+  assert.strictEqual(M.valor(Object.assign({}, b, { media: 75, potencial: 75 })), 4620);
+  assert.strictEqual(M.eur(4620), '€4,6M');
 });

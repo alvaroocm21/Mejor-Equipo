@@ -62,7 +62,7 @@
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || M.rolDe(b)}</small></div>` +
       `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div><span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo muylargo' : ''}">${esc(b.nombre)}</div>` +
-      `<div class="precio">${M.valor(b)} €</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
+      `<div class="precio">${eur(M.valor(b))}</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
 
@@ -194,7 +194,7 @@
 
   function cabecera(e) {
     return `<div class="barra"><div class="club" style="background:${esc(A.tono(e.color, -0.15))}"><b>${escudo(e, 18)} ${esc(e.nombre)}</b><span>Temporada ${mundo.temporada} · Jornada ${mundo.jornada + 1}</span></div>` +
-      `<div class="dato">${A.icono('moneda', 18)}${e.dinero} €</div>` +
+      `<div class="dato">${A.icono('moneda', 18)}${eur(e.dinero)}</div>` +
       boton(A.icono('sobre', 20) + sobresDe(e), 'sobre', '', 'amarillo') + boton('Salir', 'salir') + '</div>';
   }
 
@@ -262,7 +262,7 @@
     const posicion = M.clasificacion(mundo).findIndex(f => f.id === e.id) + 1;
     const meta = M.metaLikes(e);
     const objetivo = M.objetivoDe(mundo, e);
-    h += `<div class="panel"><h2>🎯 Objetivo de la temporada</h2><div>Quedar ${objetivo}º o mejor${mundo.resultados.length ? ` · vas ${posicion}º` : ''}. Si lo cumples: <b>${eur(M.premioObjetivo(mundo, objetivo))}</b>, y más por cada puesto por encima.</div></div>`;
+    h += `<div class="panel"><h2>🎯 Objetivo de la temporada</h2><div>Quedar ${objetivo}º o mejor${mundo.resultados.length ? ` · vas ${posicion}º` : ''}. Premio por acabar ahí: <b>${eur(M.premioObjetivo(mundo, objetivo))}</b>, y más por cada puesto por encima.</div></div>`;
     h += `<div class="panel"><h2>♥ Meta de me gusta</h2><div class="suave">${Math.min(meta.lleva, meta.total)} / ${meta.total} · premio: ${meta.premio}. Se consiguen jugando partidos.</div><div class="progreso"><u style="width:${Math.min(100, meta.lleva * 100 / meta.total)}%"></u></div>` +
       (meta.lleva >= meta.total ? boton('🎁 Recoger premio', 'meta', '', 'amarillo ancho') : '') + '</div>';
     h += `<div class="panel"><h2>El club</h2><div>${posicion}º en la liga · ${M.fase(e)} · afición ${e.aficion}/100<br>Álbum ${e.album.length}/${visibles()}</div></div>`;
@@ -273,7 +273,7 @@
   }
 
   const capitanDe = e => (e.plantilla.find(b => b.id === e.capitan) || mejorDe(e)).id;
-  const eur = n => n.toLocaleString('es-ES') + ' €';
+  const eur = n => M.eur(n);
   const foto = (b, lado, sombra) => `<img alt="" loading="lazy" class="${sombra ? 'sombra' : ''}" width="${lado}" height="${lado}" src="${A.criatura(b, sombra)}">`;
   const comoBicho = esp => ({ especie: esp.id });
   const pestanas = lista => `<div class="pestanas">${lista.map(([k, t]) => boton(t, 'sub', k, (sub || lista[0][0]) === k ? 'amarillo' : '')).join('')}</div>`;
@@ -351,7 +351,7 @@
     if (t === 'vender') {
       return h + `<div class="panel">${e.plantilla.slice().sort((a, b) => a.media - b.media).map(b =>
         `<div class="fila linea">${foto(b, 40)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media}</div></div>` +
-        boton(confirmando === 'vender' + b.id ? '¿Seguro?' : eur(Math.round(M.valor(b) * 0.8)), 'vender', b.id, 'rojo') + '</div>').join('')}</div>`;
+        boton(confirmando === 'vender' + b.id ? '¿Seguro?' : eur(M.venta(b)), 'vender', b.id, 'rojo') + '</div>').join('')}</div>`;
     }
     if (t === 'puja') h += '<p class="panel suave">Puja a ciegas: al jugarse la jornada se lo lleva la oferta más alta. Si pierdes, recuperas el dinero.</p>';
     return h + mundo.mercado.map(b => {
@@ -359,7 +359,7 @@
       const puja = mundo.pujas.find(p => p.equipo === e.id && p.id === b.id);
       return `<div class="panel oferta ${n ? 'necesita' : ''}">${n ? '<span class="cinta">Lo necesitas</span>' : ''}${carta(b)}<div><h2>${esc(b.nombre)}</h2>` +
         `<div class="suave">${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años<br>ATQ ${atq} · DEF ${def} · VEL ${vel} · sueldo ${M.sueldo(b)}</div>` +
-        (t === 'fichar' ? boton(`Fichar · ${eur(M.valor(b))}`, 'fichar', b.id, 'amarillo ancho', e.dinero < M.valor(b))
+        (t === 'fichar' ? boton(`Fichar · ${eur(M.compra(b))}`, 'fichar', b.id, 'amarillo ancho', e.dinero < M.compra(b))
           : `<input id="puja${b.id}" type="number" inputmode="numeric" value="${puja ? puja.cantidad : M.valor(b)}">` +
             boton(puja ? `Cambiar puja (${eur(puja.cantidad)})` : 'Pujar', 'pujar', b.id, 'amarillo ancho')) + '</div></div>';
     }).join('');
@@ -642,7 +642,7 @@
       `<label>Segundo tipo (si cambias el primero)</label><select id="ajTipo2">${opciones([['', 'Ninguno'], ...Object.entries(M.TIPOS).map(([k, t]) => [k, t.nombre])], a.tipo2 || '')}</select>` +
       `<div class="fila"><div class="crece"><label>Mínima (1-150)</label><input id="ajMin" type="number" inputmode="numeric" value="${a.min || ''}" placeholder="auto"></div>` +
       `<div class="crece"><label>Máxima (1-150)</label><input id="ajMax" type="number" inputmode="numeric" value="${a.max || ''}" placeholder="auto"></div></div>` +
-      `<label>Precio en € (vacío = según su media)</label><input id="ajPrecio" type="number" inputmode="numeric" value="${a.precio === undefined || a.precio === null ? '' : a.precio}" placeholder="auto">` +
+      `<label>Precio en miles de € (vacío = según su media)</label><input id="ajPrecio" type="number" inputmode="numeric" value="${a.precio === undefined || a.precio === null ? '' : a.precio}" placeholder="auto">` +
       [['ajDe', 'Preevolución (de qué criatura evoluciona)', a.de], ['ajA', 'Evolución (a qué criatura evoluciona)', a.a]].map(([campo, rotulo, actual]) =>
         `<label>${rotulo}</label><select id="${campo}"><option value="">Como venga de serie</option><option value="0" ${actual === 0 ? 'selected' : ''}>Ninguna</option>` +
         lista.filter(y => y.id !== x.id).map(y => `<option value="${y.id}" ${actual === y.id ? 'selected' : ''}>${esc(y.nombre)}</option>`).join('') + '</select>').join('') +
@@ -815,6 +815,7 @@
   }
 
   const NOTAS = [
+    ['68.0', 'El dinero va en millones, con precios, premios e ingresos como en los grandes mánager.'],
     ['67.0', 'Criaturas comodín y la química suma a la media del equipo.'],
     ['66.0', 'Química ajustada y clasificación completa, con goles a favor y en contra.'],
     ['65.0', 'Al jugar a mano contra otra cuenta tuya, la jornada ya no se queda atascada.'],
@@ -999,7 +1000,7 @@
       (e.piedras && sig ? boton(`Usar piedra lunar (${e.piedras})`, 'piedra', b.id, 'ancho') : '');
     const objetos = Object.keys(M.OBJETOS).filter(k => e.objetos[k] || b.objeto === k);
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
-      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${M.sueldo(b)} €` +
+      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))}` +
       (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
@@ -1012,7 +1013,7 @@
       (M.megasDe(b).length > 1 ? M.megasDe(b).map((f, k) => boton((f === M.megaDe(b) ? '✔ ' : '') + esc(f.nombre), 'elegirMega', b.id + ':' + k, 'ancho')).join('') : '') +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
-      usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(Math.round(M.valor(b) * 0.8))}`, 'vender', b.id, 'rojo ancho') +
+      usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(M.venta(b))}`, 'vender', b.id, 'rojo ancho') +
       boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
 

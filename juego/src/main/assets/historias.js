@@ -12,7 +12,7 @@
     debutCampeones: { de: 'cap', texto: () => '¡Estamos en la Copa de Campeones, míster! Los mejores de Europa. ¿Qué le decimos al vestuario?',
       opciones: [op('A disfrutar', 'Salimos sin miedo.', { moralTodos: 6 }), op('A ganarla', 'La afición ya sueña.', { moralTodos: 3, aficion: 6 })] },
     final: { de: 'cap', texto: c => `Mañana es la final de la ${c.rival}. Los chicos están nerviosos.`,
-      opciones: [op('Charla motivadora', '¡Han salido gritando del vestuario!', { moralTodos: 10 }), op('Día libre', 'Llegan frescos.', { energiaTodos: 20 }), op('Cena de equipo (300 €)', 'Nunca los vi tan unidos.', { dinero: -300, moralTodos: 8, energiaTodos: 8 })] },
+      opciones: [op('Charla motivadora', '¡Han salido gritando del vestuario!', { moralTodos: 10 }), op('Día libre', 'Llegan frescos.', { energiaTodos: 20 }), op('Cena de equipo (€300K)', 'Nunca los vi tan unidos.', { dinero: -300, moralTodos: 8, energiaTodos: 8 })] },
     campeon: { de: 'cap', texto: c => `¡CAMPEONES de la ${c.rival}! ¿Cómo lo celebramos?`,
       opciones: [op('Autobús por la ciudad', 'La ciudad entera en la calle.', { aficion: 12 }), op('Fiesta privada', 'El vestuario no olvidará esta noche.', { moralTodos: 15 }), op('Mañana hay que entrenar', 'Murmullos… pero obedecen.', { moralTodos: -5, energiaTodos: 15 })] },
     prensa: { de: 'Periodista', texto: () => '¿Cree que este equipo puede ganarlo todo, míster?',
@@ -20,22 +20,22 @@
     seleccion: { de: 'a', texto: () => '¡Míster, me ha llamado la selección! ¿Puedo ir?',
       opciones: [op('Ve y disfruta', 'Vuelve mejor, pero se pierde un partido.', { baja: 1, mejora: 1, moral: 15 }), op('Te necesitamos aquí', 'Se queda, algo dolido.', { moral: -18 })] },
     lluvia: { de: 'Encargado del césped', texto: () => 'La tormenta ha destrozado el campo. ¿Lo arreglamos ya?',
-      opciones: [op('Arreglarlo (400 €)', 'Como una alfombra.', { dinero: -400, aficion: 4 }), op('Que espere', 'La grada protesta por el barrizal.', { aficion: -6, energiaTodos: -6 })] },
+      opciones: [op('Arreglarlo (€400K)', 'Como una alfombra.', { dinero: -400, aficion: 4 }), op('Que espere', 'La grada protesta por el barrizal.', { aficion: -6, energiaTodos: -6 })] },
     viral: { de: 'a', texto: () => 'Míster… me he hecho viral bailando en el vestuario.',
       opciones: [op('¡Que lo vea todo el mundo!', 'Se disparan las camisetas.', { dinero: 250, aficion: 5 }), op('Menos vídeos', 'Borra la aplicación.', { moral: -8, energia: 10 })] },
     benefico: { de: 'Ayuntamiento', texto: () => '¿Jugarían un partido benéfico esta semana?',
-      opciones: [op('Por supuesto', 'El estadio se llena de aplausos.', { aficion: 10, energiaTodos: -12 }), op('Donamos 200 €', 'Muy agradecidos.', { dinero: -200, aficion: 4 }), op('Imposible', 'Otra vez será.')] },
+      opciones: [op('Por supuesto', 'El estadio se llena de aplausos.', { aficion: 10, energiaTodos: -12 }), op('Donamos €200K', 'Muy agradecidos.', { dinero: -200, aficion: 4 }), op('Imposible', 'Otra vez será.')] },
     gripe: { de: 'Servicio médico', texto: c => `${c.a} tiene fiebre. ¿Qué hacemos?`,
       opciones: [op('Reposo', 'Se pierde un partido y vuelve como nuevo.', { baja: 1, energia: 30 }), op('Que juegue', 'Aguanta, pero está fundido.', { energia: -40, moral: -5 })] },
-    fichaje: { de: 'Ojeador', texto: () => 'Es el último día de mercado y tengo un soplo. Cuesta 600 € averiguarlo.',
-      opciones: [op('Adelante (600 €)', 'Me ha conseguido dos sobres de cartas.', { dinero: -600, sobres: 2 }), op('No, gracias', 'Usted manda.')] },
+    fichaje: { de: 'Ojeador', texto: () => 'Es el último día de mercado y tengo un soplo. Cuesta €600K averiguarlo.',
+      opciones: [op('Adelante (€600K)', 'Me ha conseguido dos sobres de cartas.', { dinero: -600, sobres: 2 }), op('No, gracias', 'Usted manda.')] },
 
     pelea: { de: 'cap', texto: c => `${c.a} y ${c.b} casi llegan a las manos en el entrenamiento.`,
-      opciones: [op('Reunión a puerta cerrada', 'Se han dado la mano.', { moral: 8, moral2: 8 }), op('Que lo arreglen solos', 'Siguen sin hablarse.', { moral: -8, moral2: -8 }), op('Sancionar a los dos (+200 €)', 'Silencio incómodo.', { dinero: 200, moral: -12, moral2: -12 })] },
+      opciones: [op('Reunión a puerta cerrada', 'Se han dado la mano.', { moral: 8, moral2: 8 }), op('Que lo arreglen solos', 'Siguen sin hablarse.', { moral: -8, moral2: -8 }), op('Sancionar a los dos (+€200K)', 'Silencio incómodo.', { dinero: 200, moral: -12, moral2: -12 })] },
     mentor: { de: 'a', texto: c => `Veo a ${c.b} con mucho potencial. ¿Le ayudo con horas extra?`,
       opciones: [op('Adelante', '¡Se nota el progreso!', { mejora2: 1, energia: -20, energia2: -20 }), op('Mejor descansad', 'Como quiera.', { energia: 10, energia2: 10 })] },
-    dieta: { de: 'Nutricionista', texto: () => 'Propongo un menú nuevo para toda la plantilla. Cuesta 350 €.',
-      opciones: [op('Contratarlo (350 €)', 'Todos con las pilas cargadas.', { dinero: -350, energiaTodos: 18 }), op('Que coman como siempre', 'Pizza el viernes, entonces.', { moralTodos: 4, energiaTodos: -5 })] },
+    dieta: { de: 'Nutricionista', texto: () => 'Propongo un menú nuevo para toda la plantilla. Cuesta €350K.',
+      opciones: [op('Contratarlo (€350K)', 'Todos con las pilas cargadas.', { dinero: -350, energiaTodos: 18 }), op('Que coman como siempre', 'Pizza el viernes, entonces.', { moralTodos: 4, energiaTodos: -5 })] },
     mascota: { de: 'Utillero', texto: () => 'Se ha colado un cachorro en el campo y los chicos quieren adoptarlo como mascota.',
       opciones: [op('¡Bienvenido!', 'La grada ya canta su nombre.', { aficion: 6, moralTodos: 6, dinero: -80 }), op('Buscadle un hogar', 'Un socio se lo ha quedado.', { aficion: 2 })] },
     insomnio: { de: 'a', texto: () => 'Llevo tres noches sin dormir, míster. No paro de pensar en el partido.',
@@ -43,22 +43,22 @@
     reto: { de: 'a', texto: c => `He apostado con ${c.b} quién mete antes. ¿Nos deja?`,
       opciones: [op('Que gane el mejor', 'Los dos entrenan como fieras.', { moral: 10, moral2: 10, energia: -10, energia2: -10 }), op('Aquí se juega en equipo', 'Lo entienden.', { moralTodos: 3 })] },
     renovacion: { de: 'a', texto: () => 'Me gustaría hablar de mi contrato. Creo que merezco una mejora.',
-      opciones: [op('Subirle la prima (500 €)', 'Firmado y feliz.', { dinero: -500, moral: 25 }), op('Al final de temporada', 'Se lo apunta.', { moral: -5 }), op('Ni hablar', 'Sale dando un portazo.', { moral: -25 })] },
+      opciones: [op('Subirle la prima (€500K)', 'Firmado y feliz.', { dinero: -500, moral: 25 }), op('Al final de temporada', 'Se lo apunta.', { moral: -5 }), op('Ni hablar', 'Sale dando un portazo.', { moral: -25 })] },
     documental: { de: 'Productora', texto: () => 'Queremos grabar un documental del vestuario.',
-      opciones: [op('Adelante (+700 €)', 'Cámaras por todas partes.', { dinero: 700, aficion: 8, moralTodos: -6 }), op('No, aquí se trabaja', 'El vestuario lo agradece.', { moralTodos: 6 })] },
+      opciones: [op('Adelante (+€700K)', 'Cámaras por todas partes.', { dinero: 700, aficion: 8, moralTodos: -6 }), op('No, aquí se trabaja', 'El vestuario lo agradece.', { moralTodos: 6 })] },
     apagon: { de: 'Jefe de estadio', texto: () => 'Se han fundido dos focos del estadio.',
-      opciones: [op('Cambiarlos (250 €)', 'Luz para todos.', { dinero: -250 }), op('Entrenar a oscuras', 'Alguno ha chocado contra el poste.', { energiaTodos: -10 })] },
+      opciones: [op('Cambiarlos (€250K)', 'Luz para todos.', { dinero: -250 }), op('Entrenar a oscuras', 'Alguno ha chocado contra el poste.', { energiaTodos: -10 })] },
     abuela: { de: 'a', texto: () => 'Mi abuela viene a verme por primera vez. ¿Puedo regalarle una entrada de palco?',
-      opciones: [op('Dos, y con merienda (100 €)', 'Lloró de emoción. Y yo.', { dinero: -100, moral: 20, aficion: 2 }), op('Una normal', 'Le ha encantado igual.', { moral: 8 })] },
+      opciones: [op('Dos, y con merienda (€100K)', 'Lloró de emoción. Y yo.', { dinero: -100, moral: 20, aficion: 2 }), op('Una normal', 'Le ha encantado igual.', { moral: 8 })] },
     ojeadores: { de: 'Secretaría técnica', texto: c => `Hay ojeadores de Europa siguiendo a ${c.a}. ¿Lo hacemos público?`,
       opciones: [op('Que se sepa', 'Se crece… y la afición presume.', { moral: 10, aficion: 4 }), op('Ni una palabra', 'Sigue centrado.', { mejora: 1 })] },
     caravana: { de: 'Delegado', texto: () => 'El autobús se ha averiado camino del entrenamiento.',
-      opciones: [op('Pagar taxis (150 €)', 'Llegan a tiempo.', { dinero: -150 }), op('¡Trotando!', 'Calentamiento épico.', { energiaTodos: -12, moralTodos: 6 })] },
+      opciones: [op('Pagar taxis (€150K)', 'Llegan a tiempo.', { dinero: -150 }), op('¡Trotando!', 'Calentamiento épico.', { energiaTodos: -12, moralTodos: 6 })] },
     consejo: { de: 'La presidencia', texto: () => 'La junta quiere saber sus prioridades para lo que queda de temporada.',
       opciones: [op('Ganar títulos', 'Aprueban una partida extra.', { dinero: 600, aficion: 4 }), op('Formar jóvenes', 'Le envían material de scouting.', { sobres: 1 })] },
 
     clasico: { de: 'cap', texto: c => `Semana de Clásico, míster. El ${c.rival} viene a por nosotros. ¿Cómo lo preparamos?`,
-      opciones: [op('A morder desde el inicio', '¡El vestuario arde!', { moralTodos: 8, energiaTodos: -8 }), op('Descanso y cabeza fría', 'Llegaremos frescos.', { energiaTodos: 18 }), op('Concentración en un hotel (500 €)', 'Nadie piensa en otra cosa.', { dinero: -500, moralTodos: 8, energiaTodos: 10 })] },
+      opciones: [op('A morder desde el inicio', '¡El vestuario arde!', { moralTodos: 8, energiaTodos: -8 }), op('Descanso y cabeza fría', 'Llegaremos frescos.', { energiaTodos: 18 }), op('Concentración en un hotel (€500K)', 'Nadie piensa en otra cosa.', { dinero: -500, moralTodos: 8, energiaTodos: 10 })] },
     clasicoGanado: { de: 'cap', texto: c => `¡Hemos ganado el Clásico al ${c.rival}! La ciudad no duerme.`,
       opciones: [op('¡Celebradlo!', 'Fiesta hasta el amanecer.', { moralTodos: 12, aficion: 6, energiaTodos: -10 }), op('Vender camisetas conmemorativas', 'Se agotan en una hora.', { dinero: 1200 })] },
     clasicoPerdido: { de: 'cap', texto: c => `Duele perder contra el ${c.rival}. La afición está que trina.`,
@@ -76,9 +76,9 @@
     novios: { de: 'a', texto: c => `Míster… ¡${c.b} y yo ya somos pareja!`,
       opciones: [op('¡Felicidades a los dos!', 'Ahora jugamos con un entendimiento especial.', { pareja: true, moral: 10 })], luego: ['regalo', 3] },
     regalo: { de: 'a', texto: c => `Es el cumpleaños de ${c.b} y no sé qué regalarle.`,
-      opciones: [op('Una camiseta firmada por todos', '¡Se emocionó muchísimo!', { moral: 8 }), op('Una cesta de fruta (100 €)', 'Se la comió entera.', { dinero: -100, moral: 6 }), op('Cántale algo', 'Canto fatal, pero lloramos los dos.', { moral: 12 })], luego: ['boda', 4] },
+      opciones: [op('Una camiseta firmada por todos', '¡Se emocionó muchísimo!', { moral: 8 }), op('Una cesta de fruta (€100K)', 'Se la comió entera.', { dinero: -100, moral: 6 }), op('Cántale algo', 'Canto fatal, pero lloramos los dos.', { moral: 12 })], luego: ['boda', 4] },
     boda: { de: 'a', texto: c => `¡Nos casamos, míster! Queremos celebrarlo en el estadio. ¿Viene?`,
-      opciones: [op('Pago yo el banquete (500 €)', '¡Fue el día más bonito! La afición no habla de otra cosa.', { dinero: -500, moral: 15, aficion: 10 }), op('Voy como invitado', 'Gracias por venir.', { moral: 6 })] },
+      opciones: [op('Pago yo el banquete (€500K)', '¡Fue el día más bonito! La afición no habla de otra cosa.', { dinero: -500, moral: 15, aficion: 10 }), op('Voy como invitado', 'Gracias por venir.', { moral: 6 })] },
 
     visita: { de: 'El de la gabardina', texto: () => 'No me conoce. Paso mucho por aquí. Este vestuario era un desastre… pero le veo algo en los ojos.',
       opciones: [op('Ya verá de lo que somos capaces', 'Asiente y se va sin decir su nombre.'), op('¿Y usted quién es?', 'Sonríe y desaparece por el túnel.')], luego: ['vuelve', 7] },
@@ -90,14 +90,14 @@
     nota: { de: 'cap', texto: () => 'Problema serio, míster: he encontrado una nota con nuestras estrategias. Alguien se las pasa a un rival.',
       opciones: [op('Investígalo con discreción', 'Tendré los ojos abiertos.'), op('Encuéntralo como sea', 'No pararé. Aunque el vestuario se ha puesto tenso.', { moralTodos: -4 })], luego: ['chivato', 3] },
     chivato: { de: 'cap', texto: c => `Ya sé quién era: ${c.a}. Dice que necesitaba el dinero.`,
-      opciones: [op('Perdonarle', 'No volverá a fallarle, míster.', { moral: 10 }), op('Multarle (+300 €)', 'Lo ha aceptado de mala gana.', { dinero: 300, moral: -20 }), op('Sentarle en el banquillo', 'Se queda fuera para el próximo partido.', { baja: 1 })] },
+      opciones: [op('Perdonarle', 'No volverá a fallarle, míster.', { moral: 10 }), op('Multarle (+€300K)', 'Lo ha aceptado de mala gana.', { dinero: 300, moral: -20 }), op('Sentarle en el banquillo', 'Se queda fuera para el próximo partido.', { baja: 1 })] },
 
     adios: { de: 'a', texto: () => 'Llevo mucho tiempo sin jugar. Creo que me marcho del club, míster.',
-      opciones: [op('Quédate: te pago una prima (400 €)', 'Vale… me quedo.', { dinero: -400, moral: 35 }), op('Te prometo minutos', 'Le tomo la palabra.', { moral: 15 }), op('Suerte', 'Recoge sus cosas y se va.', { marcha: true })] },
-    oferta: { de: 'Secretaría técnica', texto: c => `${c.rival} ofrece ${c.cantidad} € por ${c.a}. ¿Qué respondemos?`,
+      opciones: [op('Quédate: te pago una prima (€400K)', 'Vale… me quedo.', { dinero: -400, moral: 35 }), op('Te prometo minutos', 'Le tomo la palabra.', { moral: 15 }), op('Suerte', 'Recoge sus cosas y se va.', { marcha: true })] },
+    oferta: { de: 'Secretaría técnica', texto: c => `${c.rival} ofrece €${c.cantidad}K por ${c.a}. ¿Qué respondemos?`,
       opciones: [op('Aceptar', 'Traspaso cerrado.', { vender: true }), op('Rechazar', `Le ha gustado que cuente con él.`, { moral: 8 })] },
     anuncio: { de: 'Patrocinador', texto: c => `Queremos a ${c.a} en nuestro anuncio de zumos. Pagamos bien.`,
-      opciones: [op('Aceptar (+400 €)', 'Rodaje largo, pero la caja lo agradece.', { dinero: 400, energia: -30 }), op('Mejor que descanse', 'Otra vez será.', { energia: 10 })] },
+      opciones: [op('Aceptar (+€400K)', 'Rodaje largo, pero la caja lo agradece.', { dinero: 400, energia: -30 }), op('Mejor que descanse', 'Otra vez será.', { energia: 10 })] },
     peque: { de: 'Peña infantil', texto: () => '¿Puede venir el equipo a un entrenamiento abierto con los peques?',
       opciones: [op('Claro que sí', 'Mil autógrafos y muchas sonrisas.', { aficion: 8, moralTodos: 3 }), op('No hay tiempo', 'Lo entienden… más o menos.', { aficion: -5 })] }
   };
@@ -159,7 +159,7 @@
   }
 
   /* Después de cada jornada: lo programado, algo al azar, lesiones y sanciones. */
-  function trasPartido(m, e, dif, azar) {
+  function trasPartido(m, e, dif, azar, valor) {
     e.agenda = e.agenda || []; e.escenas = e.escenas || []; e.partidos = (e.partidos || 0) + 1;
     const elige = l => l[Math.floor(azar() * l.length)];
     const poner = (id, ids, extra) => e.escenas.push(Object.assign({ id, ids: ids || [] }, extra));
@@ -183,7 +183,7 @@
       if (triste.length && e.plantilla.length > 11 && azar() < 0.4) poner('adios', [elige(triste).id]);
       else if (e.plantilla.length > 12 && azar() < 0.15) {
         const b = elige(e.plantilla), rival = elige(m.equipos.filter(x => !x.humano));
-        if (rival) poner('oferta', [b.id], { rival: rival.nombre, cantidad: Math.round(Math.pow(b.media / 10, 3) * (8 + azar() * 6)) });
+        if (rival) poner('oferta', [b.id], { rival: rival.nombre, cantidad: Math.round(valor(b) * (0.8 + azar() * 0.6)) });
       } else suelto();
       if (azar() < 0.35) suelto();
     }

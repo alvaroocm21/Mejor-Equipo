@@ -67,7 +67,7 @@
     }
     const gana = p.nominados[0], mio = gana.equipo === e.id;
     return { clave: `${p.temporada}-balon`, html: rotulo + `<h1>${esc(gana.nombre)}</h1><div class="trofeo balon">${dibujo(gana, 110)}</div>` +
-      `<p>${mio ? '¡El Balón de Oro es de tu equipo! El club se lleva 1000 €.' : 'Gana el Balón de Oro con ' + esc(m.equipos[gana.equipo].nombre) + '.'}</p>` +
+      `<p>${mio ? '¡El Balón de Oro es de tu equipo! El club se lleva €1,0M.' : 'Gana el Balón de Oro con ' + esc(m.equipos[gana.equipo].nombre) + '.'}</p>` +
       p.nominados.map((x, i) => ficha(x, i + 1)).join('') };
   }
 
