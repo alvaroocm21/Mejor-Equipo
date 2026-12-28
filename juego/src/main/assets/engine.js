@@ -731,7 +731,7 @@
       for (let i = 0; i < 2; i++) {
         const o = 1 - i;
         const ataque = f[i].ataque * vt[i] * (i === 0 ? 1.05 + (local.estadio ? local.estadio.cesped * 0.012 : 0) : 1);
-        const p = acotar(0.075 * Math.pow(ataque / Math.max(1, f[o].defensa), 2.5), 0.01, 0.3);
+        const p = acotar(0.075 * Math.pow(ataque / Math.max(1, f[o].defensa), 1.5), 0.01, 0.3);
         if (azar(m) >= p) continue;
         const rematadores = once(eq[i]).filter(x => x.puesto === 'DEL' || (x.puesto === 'MED' && azar(m) < 0.4));
         const autor = rematadores.length ? elegir(m, rematadores).b : null;

@@ -812,6 +812,7 @@
   }
 
   const NOTAS = [
+    ['58.0', 'Más sorpresas: el equipo débil tiene más opciones.'],
     ['57.0', 'La liga es de 20 equipos: 38 jornadas.'],
     ['56.0', 'Cada jugador tiene un papel (estrella, titular, rotación, promesa o suplente) que cuenta para su ánimo.'],
     ['55.0', 'El ánimo depende de la química, la posición y los minutos; las lesiones se notan más.'],
