@@ -585,7 +585,7 @@
   }
   /* Con algo menos de la mitad de las líneas basta para el máximo. En su puesto suman más. */
   function nivelQuimica(e) {
-    const h = huecos(e), titulares = once(e).reduce((s, x) => s + ({ 0: 1, 3: 0.85, 5: 0.7 }[castigo(x.b, x.puesto, x.et)] || 0), 0);
+    const h = huecos(e), titulares = once(e).reduce((s, x) => s + ({ 0: 1, 3: 0.7 }[castigo(x.b, x.puesto, x.et)] || 0), 0);
     let posibles = 0;
     for (let i = 0; i < h.length; i++) for (let j = i + 1; j < h.length; j++) if (vecinos(h[i], h[j])) posibles++;
     return Math.round(Math.min(1, quimica(e).length / posibles * 2.2) * 55 + titulares / h.length * 45);

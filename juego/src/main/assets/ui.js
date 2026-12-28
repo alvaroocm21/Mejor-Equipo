@@ -815,6 +815,7 @@
   }
 
   const NOTAS = [
+    ['66.0', 'Química ajustada y clasificación completa, con goles a favor y en contra.'],
     ['65.0', 'Al jugar a mano contra otra cuenta tuya, la jornada ya no se queda atascada.'],
     ['64.0', 'Cada jugador solo se une con los que tiene alrededor.'],
     ['63.0', 'Cartas al tamaño de antes en un campo más grande.'],
@@ -892,10 +893,14 @@
   }
 
   function tabla() {
-    let h = '<div class="panel"><table><tr><th>#</th><th class="nom-t">Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr>';
+    let h = '<div class="panel"><table class="clasi"><tr><th>#</th><th class="nom-t">Club</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr>';
     M.clasificacion(mundo).forEach((f, i) => {
-      const e = mundo.equipos[f.id];
-      h += `<tr class="${e.humano ? 'humano' : ''}"><td>${i + 1}</td><td class="nom-t">${escudo(e, 14)} ${esc(e.nombre)}</td><td>${f.pj}</td><td>${f.g}</td><td>${f.emp}</td><td>${f.p}</td><td>${f.gf - f.gc}</td><td><b>${f.pts}</b></td></tr>`;
+      const e = mundo.equipos[f.id], dg = f.gf - f.gc, mia = f.id === yo;
+      // Tu fila, con los colores de tu club; las otras cuentas tuyas, resaltadas; a un rival se le puede abrir la plantilla.
+      const nombre = `${escudo(e, 14)} <span>${esc(e.nombre)}</span>`;
+      h += `<tr class="${mia ? 'mia' : e.humano ? 'humano' : ''}"${mia ? ` style="--club:${esc(e.color)}"` : ''}><td><i class="pos">${i + 1}</i></td>` +
+        `<td class="nom-t">${!e.humano && yo !== null ? boton(nombre, 'rival', e.id, 'enlace') : nombre}</td>` +
+        `<td>${f.pj}</td><td>${f.g}</td><td>${f.emp}</td><td>${f.p}</td><td>${f.gf}</td><td>${f.gc}</td><td>${dg > 0 ? '+' : ''}${dg}</td><td><b>${f.pts}</b></td></tr>`;
     });
     return h + '</table></div>';
   }

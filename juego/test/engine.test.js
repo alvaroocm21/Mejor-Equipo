@@ -558,3 +558,12 @@ test('un partido a mano entre dos cuentas deja la jornada lista', () => {
   assert.ok(M.todosListos(m));
   assert.ok(M.jugarJornada(m));
 });
+
+test('química: en su sitio cuenta entero, en otro de su línea 0,7 y en otra línea nada', () => {
+  const m = M.nuevoMundo(105), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.empezarCon(e, "4-3-3");
+  M.once(e).forEach(x => { x.b.tipo = 'fuego'; x.b.tipo2 = ''; });
+  assert.strictEqual(M.nivelQuimica(e), 100);
+  M.once(e).forEach(x => { x.b.puesto = x.puesto === 'DEL' ? 'DEF' : 'DEL'; });
+  assert.strictEqual(M.nivelQuimica(e), 55);
+});

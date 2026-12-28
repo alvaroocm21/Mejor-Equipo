@@ -225,3 +225,13 @@ i.ico-tipo { border-radius: 50%; border: 1px solid var(--tinta); box-sizing: bor
 /* Ánimo: el color de la cara, también en el campo */
 .carta .cara.feliz { background: #3ec04d; } .carta .cara.bien { background: #b9e36a; } .carta .cara.serio { background: #ffb62e; } .carta .cara.enfadado { background: #e8473c; color: #fff; }
 .puesto .carta .cara { display: block; right: -4px; top: 45%; width: 11px; height: 11px; font-size: 7px; line-height: 8px; border-width: 1px; }
+
+/* Clasificación */
+table.clasi { font-size: 11px; font-variant-numeric: tabular-nums; }
+table.clasi td, table.clasi th { padding: 4px 3px; }
+table.clasi .nom-t { max-width: 0; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+table.clasi .pos { display: inline-block; min-width: 18px; line-height: 18px; font-style: normal; font-weight: 800; background: var(--borde); }
+table.clasi tr:nth-child(2) .pos { background: #ffd04a; } table.clasi tr:nth-child(3) .pos { background: #cfd6ea; } table.clasi tr:nth-child(4) .pos { background: #e0a878; }
+table.clasi tr.mia td { background: var(--club); color: #fff; font-weight: 800; text-shadow: 0 1px 1px #000; }
+table.clasi tr.mia .pos { background: #fff; color: var(--tinta); text-shadow: none; }
+table.clasi button.enlace { display: block; width: 100%; max-width: 100%; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
