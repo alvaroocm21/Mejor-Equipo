@@ -2,9 +2,9 @@
 (function (root) {
   'use strict';
   const COPAS = {
-    rey: { nombre: 'Copa del Rey', fechas: [3, 9, 12], ronda: 500, titulo: 3000 },
-    supercopa: { nombre: 'Supercopa', fechas: [5, 7], ronda: 800, titulo: 2500, desde: 1 },
-    champions: { nombre: 'Copa de Campeones', fechas: [4, 8, 14], ronda: 800, titulo: 5000 }
+    rey: { nombre: 'Copa del Rey', fechas: [3, 9, 12], largas: [6, 18, 26], ronda: 500, titulo: 3000 },
+    supercopa: { nombre: 'Supercopa', fechas: [5, 7], largas: [10, 14], ronda: 800, titulo: 2500, desde: 1 },
+    champions: { nombre: 'Copa de Campeones', fechas: [4, 8, 14], largas: [8, 16, 30], ronda: 800, titulo: 5000 }
   };
   const FASES = ['Cuartos de final', 'Semifinal', 'Final'];
   const EXTRANJEROS = ['Olympique Aurora', 'Inter Boreal', 'Bayern Alpino', 'Sporting Atlántico', 'Ajax Canal', 'Dinamo Estepa'];
@@ -28,7 +28,8 @@
   function programar(m, tabla, azar) {
     const turnos = [];
     m.copas.forEach(c => {
-      if (c.campeon !== null || COPAS[c.id].fechas[c.ronda] !== m.jornada) return;
+      const fechas = m.calendario.length > 18 ? COPAS[c.id].largas : COPAS[c.id].fechas;
+      if (c.campeon !== null || fechas[c.ronda] !== m.jornada) return;
       if (!c.vivos) c.vivos = inscritos(m, c.id, tabla, azar);
       const cruces = [];
       for (let i = 0; i + 1 < c.vivos.length; i += 2) cruces.push([c.vivos[i], c.vivos[i + 1]]);

@@ -18,7 +18,7 @@ test('la jornada espera a que todas las cuentas estén listas', () => {
   a.listo = true;
   assert.strictEqual(M.jugarJornada(m), null);
   b.listo = true;
-  assert.strictEqual(M.jugarJornada(m).length, 5);
+  assert.strictEqual(M.jugarJornada(m).length, 10);
   assert.strictEqual(m.jornada, 1);
   assert.strictEqual(a.listo, false);
 });
@@ -27,7 +27,7 @@ test('varias temporadas completas sin romper la partida', () => {
   const m = M.nuevoMundo(3);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   let goles = 0, partidos = 0;
-  for (let i = 0; i < 26 * 6; i++) {
+  for (let i = 0; i < 46 * 6; i++) {
     M.resolverEvento(m, e, 0);
     e.listo = true;
     M.autoAlinear(e);
@@ -43,8 +43,9 @@ test('varias temporadas completas sin romper la partida', () => {
 test('el calendario enfrenta a todos dos veces', () => {
   const m = M.nuevoMundo(4);
   const cruces = new Set(m.calendario.flat().map(p => p.join('-')));
-  assert.strictEqual(cruces.size, 90);
-  m.calendario.forEach(j => assert.strictEqual(new Set(j.flat()).size, 10));
+  assert.strictEqual(cruces.size, 380);
+  assert.strictEqual(m.calendario.length, 38);
+  m.calendario.forEach(j => assert.strictEqual(new Set(j.flat()).size, 20));
 });
 
 test('fichar y vender mueven el dinero', () => {
@@ -235,9 +236,9 @@ test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () =
       m.copas.forEach(c => { if (c.campeon !== null) campeones.add(c.id + m.temporada); });
     } else ligas++;
     for (let x; (x = H.actual(e)); ) H.resolver(m, e, 0);
-    assert.strictEqual(M.clasificacion(m).length, 10);
+    assert.strictEqual(M.clasificacion(m).length, 20);
   }
-  assert.strictEqual(ligas, 54);
+  assert.strictEqual(ligas, 114);
   assert.deepStrictEqual(vistos, { rey: 9, supercopa: 6, champions: 9 });
   assert.strictEqual(campeones.size, 9);
   assert.strictEqual(m.ultimaRey.length, 2);
@@ -283,9 +284,10 @@ test('estado de forma: sube y baja la media y se deshace', () => {
   b.media = 98;
   M.cambiarForma(b, 4);
   assert.deepStrictEqual([b.media, b.forma], [99, 1]);
+  b.media = 60; b.forma = 0; b.potencial = 70;
   const vistos = new Set();
   for (let i = 0; i < 40; i++) {
-    e.listo = true; M.jugarJornada(m);
+    e.listo = true; M.autoAlinear(e); M.jugarJornada(m);
     e.plantilla.forEach(x => { assert.ok(Math.abs(x.forma || 0) <= 5 && x.media >= 30 && x.media <= 99); if (x.forma) vistos.add(Math.sign(x.forma)); });
   }
   assert.strictEqual(vistos.size, 2);
@@ -478,4 +480,29 @@ test('el papel en la plantilla decide cuánto le molesta no jugar', () => {
   M.darPapel(e, suplente, '');
   assert.strictEqual(M.papelDe(e, suplente), M.papelNatural(e, suplente));
   assert.strictEqual(e.plantilla.filter(b => M.papelNatural(e, b) === 'estrella').length, 3);
+});
+
+test('una partida de 10 equipos pasa a 20 al acabar la temporada o al pedirlo', () => {
+  const vieja = () => {
+    const m = M.nuevoMundo(101), fuera = m.equipos.filter(e => e.extranjero);
+    m.equipos = m.equipos.slice(0, 10).concat(fuera);
+    m.equipos.forEach((e, i) => { e.id = i; });
+    const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+    const ids = [...Array(10).keys()];
+    let rot = ids.slice(); const ida = [];
+    for (let j = 0; j < 9; j++) { ida.push([0, 1, 2, 3, 4].map(i => [rot[i], rot[9 - i]])); rot = [rot[0], rot[9]].concat(rot.slice(1, 9)); }
+    m.calendario = ida.concat(ida.map(j => j.map(([a, b]) => [b, a])));
+    for (let i = 0; i < 4; i++) { e.listo = true; M.jugarJornada(m); }
+    return JSON.parse(JSON.stringify(m));
+  };
+  const a = M.migrar(vieja()), q = a.equipos.find(x => x.humano);
+  assert.strictEqual(M.nacionales(a).length, 10);
+  for (let i = 0; i < 60 && a.temporada === 1; i++) { q.listo = true; assert.ok(M.jugarJornada(a)); }
+  assert.strictEqual(M.nacionales(a).length, 20);
+  assert.strictEqual(a.calendario.length, 38);
+  assert.ok(a.equipos.every((x, i) => x.id === i));
+  q.listo = true; assert.strictEqual(M.jugarJornada(a).length, a.ronda ? 4 : 10);
+  const b = vieja(), dinero = b.equipos.find(x => x.humano).dinero;
+  M.empezarLiga20(b);
+  assert.deepStrictEqual([M.nacionales(b).length, b.jornada, b.resultados.length, b.equipos.find(x => x.humano).dinero], [20, 0, 0, dinero]);
 });

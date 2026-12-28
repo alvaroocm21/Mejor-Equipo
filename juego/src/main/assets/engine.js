@@ -69,7 +69,8 @@
   const INICIOS = ['Bra', 'Chis', 'Tor', 'Mo', 'Pin', 'Zar', 'Lu', 'Gor', 'Fle', 'Ru', 'Ni', 'Car', 'Ves', 'Ola', 'Tru', 'Pa', 'Quim', 'Sil'];
   const FINALES = ['zón', 'pín', 'gor', 'lin', 'bu', 'cuerno', 'fante', 'rix', 'melo', 'ka', 'duno', 'pache', 'vol', 'tuga', 'nejo'];
   const CLUBES = ['Atlético Ribera', 'Deportivo Cumbre', 'Real Marisma', 'Unión Pinar', 'CF Volcán', 'Racing Niebla',
-    'Sporting Dunas', 'CD Glaciar', 'Olímpico Sauce', 'Juventud Faro'];
+    'Sporting Dunas', 'CD Glaciar', 'Olímpico Sauce', 'Juventud Faro',
+    'Atlético Encinar', 'Real Cascada', 'CD Alameda', 'Unión Cantera', 'Sporting Brisa', 'Racing Cobre', 'Deportivo Trigal', 'CF Arrecife', 'Olímpico Cierzo', 'Juventud Lucero'];
   const MAX_PERFILES = CLUBES.length;
   const MAX_PLANTILLA = 22;
 
@@ -365,7 +366,7 @@
     const m = { version: 7, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], mercado: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
-    m.calendario = crearCalendario(m.equipos.length);
+    m.calendario = crearCalendario(m.equipos.map(q => q.id));
     crearExtranjeros(m);
     renovarMercado(m);
     m.roles = 1;
@@ -373,8 +374,9 @@
   }
 
   /* Liga a ida y vuelta por el método del círculo. */
-  function crearCalendario(n) {
-    let ids = [...Array(n).keys()];
+  function crearCalendario(equipos) {
+    const n = equipos.length;
+    let ids = equipos.slice();
     const ida = [];
     for (let j = 0; j < n - 1; j++) {
       const partidos = [];
@@ -386,6 +388,23 @@
       ids = [ids[0], ids[n - 1]].concat(ids.slice(1, n - 1));
     }
     return ida.concat(ida.map(j => j.map(([a, b]) => [b, a])));
+  }
+
+  /* Completa la liga hasta los 20 clubes y rehace el calendario. Solo al empezar una temporada. */
+  function ampliarLiga(m) {
+    const libres = CLUBES.filter(n => !m.equipos.some(q => q.nombre.toLowerCase() === n.toLowerCase()));
+    while (nacionales(m).length < CLUBES.length) {
+      const nuevo = crearEquipo(m, libres.shift() || 'Club ' + (m.equipos.length + 1), entero(m, 50, 60));
+      fijarRoles(nuevo);
+      m.equipos.push(nuevo);
+    }
+    m.calendario = crearCalendario(nacionales(m).map(q => q.id));
+  }
+  /* Para no esperar al final: la temporada en curso vuelve a empezar, ya con 20 equipos. */
+  function empezarLiga20(m) {
+    Object.assign(m, { jornada: 0, resultados: [], copas: C.nuevas(), turnos: [], ronda: null, jugados: [] });
+    m.equipos.forEach(q => { q.listo = false; });
+    ampliarLiga(m);
   }
 
   function renovarMercado(m) {
@@ -446,9 +465,9 @@
   function reparto(m, e) {
     const titulares = once(e).reduce((s, x) => s + sueldo(x.b), 0);
     const cubierto = Math.min(e.plantilla.reduce((s, b) => s + sueldo(b), 0), Math.round(titulares * 16 / 11));
-    const victorias = 0.65 - (esperado(m, e) - 1) * 0.045;
+    const victorias = 0.65 - (esperado(m, e) - 1) * 0.405 / (nacionales(m).length - 1);
     const fijo = (taquillaDe(e, 0, true) + taquillaDe(e, 0, false)) / 2 + PATROCINADORES[0][2] + victorias * 400 + 0.2 * 150;
-    return Math.round(cubierto - fijo + 85);
+    return Math.round(cubierto - fijo + 125);
   }
 
   function borrarPerfil(m, id) {
@@ -693,6 +712,7 @@
       m.version = 7;
     }
     if (!m.roles) { m.equipos.forEach(fijarRoles); m.roles = 1; }
+    if (nacionales(m).length < CLUBES.length && m.jornada === 0 && !m.ronda && !(m.jugados || []).length) ampliarLiga(m);
     return m;
   }
 
@@ -1287,7 +1307,7 @@
     const previsto = new Map(tabla.map(f => [f.id, esperado(m, m.equipos[f.id])]));
     tabla.forEach((fila, puesto) => {
       const e = m.equipos[fila.id];
-      const premio = Math.max(0, previsto.get(fila.id) - puesto - 1) * 500 + (puesto === 0 ? 1000 : 0);
+      const premio = Math.max(0, previsto.get(fila.id) - puesto - 1) * Math.round(4500 / (tabla.length - 1)) + (puesto === 0 ? 1000 : 0);
       if (e.humano) {
         e.dinero += premio;
         e.avisos.push(`Fin de temporada: ${puesto + 1}º puesto (se esperaba el ${previsto.get(fila.id)}º), ${premio} € de premio. Campeón: ${campeon.nombre}.`);
@@ -1312,9 +1332,10 @@
     m.temporada++;
     m.jornada = 0;
     m.resultados = [];
+    if (nacionales(m).length < CLUBES.length) ampliarLiga(m);
   }
 
-  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
+  const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,

@@ -21,6 +21,7 @@
   let yo = null;          // id del equipo con la sesión abierta
   let pantalla = 'cuentas';
   let entrando = null;    // cuenta que está pidiendo PIN
+  const fechasDe = c => mundo.calendario.length > 18 ? c.largas : c.fechas;
   let confirmando = '';   // acción peligrosa a la espera de un segundo toque
   let ultima = null;      // partidos de la última jornada
   let viendo = null;      // partido que se está viendo
@@ -214,6 +215,7 @@
       h += '</div>';
     });
     if (humanos.length) h += boton(M.todosListos(mundo) ? '▶ Jugar ' + (mundo.ronda ? `${mundo.ronda.nombre} · ${mundo.ronda.fase}` : 'jornada ' + (mundo.jornada + 1)) : 'Faltan cuentas por marcarse listas', 'jugar', '', 'verde ancho', !M.todosListos(mundo));
+    if (M.nacionales(mundo).length < 20) h += `<div class="panel"><p>Tu liga todavía es de ${M.nacionales(mundo).length} equipos. Pasará a 20 al acabar esta temporada, o ya si la empiezas de nuevo (conservas plantillas y dinero; se borra la clasificación actual).</p>${boton(confirmando === 'liga20' ? '¿Seguro? Toca otra vez' : 'Empezar ya la liga de 20', 'liga20', '', 'amarillo ancho')}</div>`;
     if (humanos.length < M.MAX_PERFILES) {
       h += `<div class="panel"><h2>Nueva cuenta</h2><p class="suave">Todas tus cuentas juegan en la misma liga.</p><input id="nombre" maxlength="24" placeholder="Nombre del equipo">` +
         `<input id="mediaIni" type="number" inputmode="numeric" min="1" max="150" placeholder="Media de la plantilla (opcional)">` +
@@ -401,7 +403,7 @@
     return titulo('liga', 'Copas') + mundo.copas.map(c => {
       const x = C.COPAS[c.id], empezada = c.partidos.length || (mundo.ronda && mundo.ronda.copa === c.id);
       return `<div class="gala-panel"><span class="rotulo">${x.nombre}</span>` +
-        `<p>Tras las jornadas ${x.fechas.join(', ')} · ${eur(x.ronda)} por ronda, ${eur(x.titulo)} al campeón</p>` +
+        `<p>Tras las jornadas ${fechasDe(x).join(', ')} · ${eur(x.ronda)} por ronda, ${eur(x.titulo)} al campeón</p>` +
         (empezada ? '' : `<p>${c.id === 'supercopa' ? 'Entran el 1º y el 2º de liga y los finalistas de la Copa del Rey (la primera temporada, los mejores de la liga).' : c.id === 'champions' ? `Entran los 4 primeros ${mundo.ultimaTabla ? 'de la temporada pasada' : 'de la liga en la jornada 4'} y 4 clubes extranjeros.` : 'Tus equipos entran siempre.'}</p>`) +
         window.Gala.cuadro(mundo, c, e.id) + '</div>';
     }).join('') +
@@ -790,7 +792,7 @@
       h = mundo.calendario.map((j, k) => {
         const [a, b] = j.find(x => x.includes(e.id));
         const r = k < mundo.jornada ? mundo.resultados.filter(r => r.local === a && r.visitante === b).pop() : null;
-        const copas = Object.values(C.COPAS).filter(c => c.fechas.includes(k + 1)).map(c => `<div class="suave">🏆 Después: ${c.nombre}</div>`).join('');
+        const copas = Object.values(C.COPAS).filter(c => fechasDe(c).includes(k + 1)).map(c => `<div class="suave">🏆 Después: ${c.nombre}</div>`).join('');
         return `<div class="panel ${k === mundo.jornada ? 'ahora' : ''}"><div class="fila"><span class="pf">J${k + 1}</span><span class="crece">${nombre(a)} - ${nombre(b)}</span><b>${r ? r.goles[0] + ' - ' + r.goles[1] : k === mundo.jornada ? 'Próximo' : ''}</b></div><div class="suave">${fecha(k)}</div>${copas}</div>`;
       }).join('');
     }
@@ -810,6 +812,7 @@
   }
 
   const NOTAS = [
+    ['57.0', 'La liga es de 20 equipos: 38 jornadas.'],
     ['56.0', 'Cada jugador tiene un papel (estrella, titular, rotación, promesa o suplente) que cuenta para su ánimo.'],
     ['55.0', 'El ánimo depende de la química, la posición y los minutos; las lesiones se notan más.'],
     ['54.0', 'Se quita la Copa de la Liga.'],
@@ -1069,7 +1072,7 @@
     const a = b.dataset.a, d = b.dataset.d, id = Number(d);
     const e = yo === null ? null : mundo.equipos[yo];
     const clave = a === 'vender' || a === 'clausula' || a === 'retirar' || (a === 'borrar' && d !== '') ? a + d : a;
-    if (['reiniciar', 'borrar', 'vender', 'clausula', 'retirar'].includes(a) && confirmando !== clave) {
+    if (['reiniciar', 'borrar', 'vender', 'clausula', 'retirar', 'liga20'].includes(a) && confirmando !== clave) {
       confirmando = clave;
       if (a === 'clausula') rivalModal(e, mundo.equipos[Number(d.split(':')[0])]);
       else if (a === 'vender' && modal.style.display === 'block') fichaModal(e, e.plantilla.find(x => x.id === id));
@@ -1246,6 +1249,7 @@
       case 'vender': error = M.vender(mundo, e, id); cerrarModal(); break;
       case 'borrar': M.borrarPerfil(mundo, d === '' ? yo : id); cerrarSesion(); arriba = true; break;
       case 'reiniciar': mundo = M.nuevoMundo(Date.now() | 0); cerrarSesion(); arriba = true; break;
+      case 'liga20': M.empezarLiga20(mundo); avisar('¡Liga de 20 equipos!'); arriba = true; break;
       case 'jugar': ultima = M.jugarJornada(mundo); if (ultima) { pantalla = 'resultados'; arriba = true; } break;
       case 'ver': viendo = id; pantalla = 'partido'; arriba = true; break;
       case 'volver': pantalla = 'resultados'; arriba = true; break;
