@@ -36,7 +36,7 @@
       hueco('DEL', 'EI', 16, 22), hueco('DEL', 'DC', 50, 12), hueco('DEL', 'ED', 84, 22)],
     '4-4-2': [POR, ...DEFENSA4, hueco('MED', 'MI', 12, 42), hueco('MED', 'MC', 37, 47), hueco('MED', 'MC', 63, 47), hueco('MED', 'MD', 88, 42),
       hueco('DEL', 'DC', 34, 16), hueco('DEL', 'DC', 66, 16)],
-    '3-5-2': [POR, hueco('DEF', 'DFC', 24, 72), hueco('DEF', 'DFC', 50, 74), hueco('DEF', 'DFC', 76, 72),
+    '3-5-2': [POR, hueco('DEF', 'DFC', 24, 72), hueco('DEF', 'DFC', 50, 70), hueco('DEF', 'DFC', 76, 72),
       hueco('MED', 'CI', 10, 44), hueco('MED', 'MC', 32, 48), hueco('MED', 'MCO', 50, 32), hueco('MED', 'MC', 68, 48), hueco('MED', 'CD', 90, 44),
       hueco('DEL', 'DC', 30, 14), hueco('DEL', 'DC', 70, 14)]
   };
@@ -57,7 +57,29 @@
     '3-2-5': [POR, ...linea('DEF', 72, D3), ...linea('MED', 50, ['MC', 'MC']), ...linea('DEL', 18, ['EI', 'DC', 'DC', 'DC', 'ED'])],
     '3-4-3': [POR, ...linea('DEF', 72, D3), ...linea('MED', 46, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
     '4-3-1-2': [POR, ...linea('DEF', 72, D4), ...linea('MED', 52, ['MC', 'MCD', 'MC']), ...linea('MED', 32, ['MCO']), ...linea('DEL', 12, ['DC', 'DC'])],
-    '4-1-2-1-2': [POR, ...linea('DEF', 72, D4), ...linea('MED', 58, ['MCD']), ...linea('MED', 42, ['MC', 'MC']), ...linea('MED', 28, ['MCO']), ...linea('DEL', 12, ['DC', 'DC'])]
+    '4-1-2-1-2': [POR, ...linea('DEF', 72, D4), ...linea('MED', 57, ['MCD']), hueco('MED', 'MC', 22, 43), hueco('MED', 'MC', 78, 43), ...linea('MED', 29, ['MCO']), ...linea('DEL', 12, ['DC', 'DC'])]
+  });
+  /* Quién está unido con quién en cada dibujo: dos puestos son vecinos si no hay otro en medio (en el círculo
+     que los tiene por extremos). Así las líneas no se cruzan, no pasan bajo otra carta y nadie queda suelto. */
+  Object.keys(FORMACIONES).forEach(k => {
+    const f = FORMACIONES[k] = FORMACIONES[k].map((h, n) => Object.assign({}, h, { n, junto: [] }));
+    const d2 = (ax, ay, b) => (ax - b.x) ** 2 + (ay - b.y * 1.4) ** 2;         // el campo mide 5 × 7
+    const cand = [];
+    f.forEach(a => f.forEach(b => {
+      if (b.n <= a.n) return;
+      const x = (a.x + b.x) / 2, y = (a.y + b.y) * 0.7, r2 = d2(x, y, a);
+      if (f.every(c => c === a || c === b || d2(x, y, c) > r2 * 0.9)) cand.push([a, b, r2]);
+    }));
+    // De las que se cruzan en aspa se queda una sola: la más corta y, a igualdad, la que va hacia fuera.
+    const giro = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+    const cruzan = (a, b, c, d) => giro(a, b, c) * giro(a, b, d) < 0 && giro(c, d, a) * giro(c, d, b) < 0;
+    const fuera = (a, b) => Math.abs((a.x + b.x) / 2 - 50);
+    const puestas = [];
+    cand.sort((p, q) => p[2] - q[2] || fuera(q[0], q[1]) - fuera(p[0], p[1]));
+    cand.forEach(([a, b]) => {
+      if (puestas.some(([c, d]) => cruzan(a, b, c, d))) return;
+      puestas.push([a, b]); a.junto.push(b.n); b.junto.push(a.n);
+    });
   });
   const huecos = e => FORMACIONES[e.formacion] || FORMACIONES['4-3-3'];
   const BANQUILLO = ['POR', 'DEF', 'DEF', 'MED', 'DEL'];
@@ -542,7 +564,7 @@
   }
 
   /* Química: líneas entre puestos vecinos cuyos jugadores comparten tipo o son pareja. Nivel de 0 a 100. */
-  const vecinos = (a, b) => Math.hypot((a.x - b.x) * 0.75, a.y - b.y) < 30;
+  const vecinos = (a, b) => a.junto.includes(b.n);
   const seEntienden = (e, a, b) => (e.parejas || []).some(p => p.includes(a.id) && p.includes(b.id)) || tiposDe(a).some(t => tiposDe(b).includes(t));
   function quimica(e) {
     const h = huecos(e), t = once(e), lineas = [];

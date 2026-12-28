@@ -815,6 +815,7 @@
   }
 
   const NOTAS = [
+    ['61.0', 'Líneas de química ordenadas en todas las formaciones.'],
     ['60.0', 'Elige formación al crear la cuenta y cobra por cumplir el objetivo de la temporada.'],
     ['59.0', 'El gran rival del Clásico puede ser otra cuenta tuya.'],
     ['58.0', 'Más sorpresas: el equipo débil tiene más opciones.'],

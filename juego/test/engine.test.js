@@ -533,3 +533,16 @@ test('la cuenta nace con la formación elegida y cumplir el objetivo da dinero',
   const premio = e.libro.find(x => x.concepto === 'Premios de fin de temporada');
   assert.ok(premio && premio.cantidad === M.premioObjetivo(m, 1) + 1000, JSON.stringify(premio));
 });
+
+test('líneas de las formaciones: sin cruces y sin nadie suelto', () => {
+  const giro = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  Object.entries(M.FORMACIONES).forEach(([k, f]) => {
+    const l = [];
+    f.forEach(a => a.junto.forEach(n => { assert.ok(f[n].junto.includes(a.n), k); if (n > a.n) l.push([a, f[n]]); }));
+    l.forEach(([a, b]) => l.forEach(([c, d]) => assert.ok(!(giro(a, b, c) * giro(a, b, d) < 0 && giro(c, d, a) * giro(c, d, b) < 0), k)));
+    const visto = new Set([0]);
+    visto.forEach(n => f[n].junto.forEach(x => visto.add(x)));
+    assert.strictEqual(visto.size, 11, k);
+    assert.ok(f.every(h => h.et === 'POR' ? h.junto.length >= 1 : h.junto.length >= 2), k);
+  });
+});
