@@ -248,6 +248,23 @@
     const ronda = mundo.ronda ? `${mundo.ronda.nombre} · ${mundo.ronda.fase}` : '';
     let h = titulo('inicio', 'Inicio') + mascota(e.avisos.length ? e.avisos.map(esc).join('<br>') : 'Revisa la formación, ficha lo que te falte y márcate como listo.',
       sobresDe(e) ? boton(`Abrir sobre (${sobresDe(e)})`, 'sobre', '', 'rosa') : '');
+    (mundo.traspasos || []).filter(t => t.de === e.id || t.a === e.id).forEach(t => {
+      const de = mundo.equipos[t.de], b = de.plantilla.find(x => x.id === t.id);
+      if (!b) return;
+      const cabeza = `<div class="fila">${foto(b, 56)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media} · vale ${eur(M.valor(b))}</div></div></div>`;
+      if (t.de === e.id) {
+        const destino = t.a === null ? null : mundo.equipos[t.a];
+        h += `<div class="panel"><h2>🚪 Pide el traspaso</h2>${cabeza}<p>${destino ? `Quiere irse al <b>${esc(destino.nombre)}</b>.` : 'Quiere salir, le da igual adónde.'}</p>` +
+          (t.liberado ? `<p class="suave">Le has dado permiso: falta que ${esc(destino.nombre)} lo fiche.</p>` :
+            boton(`Dejarle ir (+${eur(M.valor(b))})`, 'traspaso', b.id + ':salir', 'verde ancho') +
+            (t.hablado ? '' : boton('Convencerle (+20 % de sueldo)', 'traspaso', b.id + ':convencer', 'ancho')) +
+            boton('Negarse', 'traspaso', b.id + ':no', 'rojo ancho')) + '</div>';
+      } else {
+        h += `<div class="panel"><h2>✉ Quiere jugar en tu equipo</h2>${cabeza}<p>Ahora está en el <b>${esc(de.nombre)}</b>.</p>` +
+          (t.liberado ? boton(`Ficharle (${eur(M.valor(b))})`, 'llegada', b.id + ':si', 'verde ancho', e.dinero < M.valor(b)) : '<p class="suave">Su club todavía no ha contestado.</p>') +
+          boton('No, gracias', 'llegada', b.id + ':no', 'ancho') + '</div>';
+      }
+    });
     const pide = e.pide && e.plantilla.find(b => b.id === e.pide.id);
     if (pide) h += `<div class="panel"><h2>💶 ${esc(pide.nombre)} pide una subida</h2><p>Quiere un ${e.pide.pct} % más: de ${eur(M.sueldo(pide))} a ${eur(Math.round(M.sueldo(pide) * (1 + e.pide.pct / 100)))} por jornada. Si no contestas antes del próximo partido de liga, lo toma como un no.</p>` +
       boton('Aceptar', 'subida', 'si', 'verde ancho') + boton('Ofrecerle la mitad', 'subida', 'medio', 'ancho') + boton('Negarse', 'subida', 'no', 'rojo ancho') + '</div>';
@@ -822,6 +839,7 @@
   }
 
   const NOTAS = [
+    ['74.0', 'Los jugadores pueden pedir el traspaso y elegir equipo.'],
     ['73.0', 'Cesiones, y toca cualquier equipo para ver sus jugadores.'],
     ['72.0', 'Mira lo que cobra cada jugador, negocia su sueldo y contesta a quien pida una subida.'],
     ['71.0', 'En Liga, toca un goleador para ver su equipo y ficharlo.'],
@@ -1301,6 +1319,12 @@
       case 'subida': { const r = M.responderSubida(mundo, e, d); if (r.error) error = r.error; else avisar(r.texto); break; }
       case 'cesion': { const [de, quien] = d.split(':').map(Number); error = M.pedirCesion(mundo, e, de, quien); if (!error) { cerrarModal(); avisar('¡Cedido hasta final de temporada!'); } break; }
       case 'prestar': { const r = M.prestar(mundo, e, id); if (r.error) error = r.error; else { cerrarModal(); avisar(`Cedido al ${r.destino.nombre}. Cobras ${eur(r.cuota)}.`); } break; }
+      case 'traspaso': case 'llegada': {
+        const [quien, como] = d.split(':');
+        const r = a === 'traspaso' ? M.responderTraspaso(mundo, e, Number(quien), como) : M.ficharTraspaso(mundo, e, Number(quien), como === 'si');
+        if (r.error) error = r.error; else avisar(r.texto);
+        break;
+      }
       case 'goleador': {
         const [de, quien] = d.split(':').map(Number), equipo = mundo.equipos[de];
         if (equipo === e) fichaModal(e, e.plantilla.find(x => x.id === quien));

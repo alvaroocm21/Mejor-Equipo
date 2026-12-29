@@ -520,6 +520,7 @@
   function borrarPerfil(m, id) {
     const e = m.equipos[id];
     devolverCesiones(m, false, id);
+    m.traspasos = (m.traspasos || []).filter(t => t.de !== id && t.a !== id);
     delete e.escudo;
     delete e.mercado;
     e.plantilla = huecos(e).map(h => h.puesto).concat(BANQUILLO).map(p => crearBicho(m, p, entero(m, 50, 60)));
@@ -1112,6 +1113,111 @@
     });
   }
 
+  /* ---- peticiones de traspaso: el jugador pide salir y, si quiere, elige destino ---- */
+  const PLAZO_TRASPASO = 3;
+  const quiereIrse = (m, id) => (m.traspasos || []).find(t => t.id === id);
+  const nivelDe = e => e.plantilla.reduce((s, b) => s + b.media, 0) / e.plantilla.length;
+  const jugadorDe = (m, t) => m.equipos[t.de].plantilla.find(b => b.id === t.id);
+  /* Quita a un jugador de un club y lo pone en otro. */
+  function mover(m, b, de, a) {
+    de.plantilla.splice(de.plantilla.indexOf(b), 1);
+    if (!de.humano || de.titulares.includes(b.id)) autoAlinear(de);
+    delete b.pacto; delete b.hablado; delete b.papel;
+    a.plantilla.push(b);
+    if (a.humano) anotarAlbum(a, b); else autoAlinear(a);
+  }
+  /* Anota la petición y avisa al que le toca: a su club y al que quiere ir. */
+  function abrirTraspaso(m, b, de, a) {
+    m.traspasos = m.traspasos || [];
+    const t = { id: b.id, de: de.id, a: a ? a.id : null, desde: momento(m), liberado: !de.humano };
+    m.traspasos.push(t);
+    if (de.humano) carta(de, b.nombre, 'Quiero salir', a ? `Míster, quiero irme al ${a.nombre}. Le pido que me deje salir.` : 'Míster, necesito un cambio de aires. Pido el traspaso.');
+    if (a && a.humano) carta(a, b.nombre, 'Quiero jugar en tu equipo', `Juego en el ${de.nombre} y quiero irme con vosotros. Cuesto ${eur(valor(b))}.`);
+    return t;
+  }
+  const elegible = (m, b) => !b.cedido && !quiereIrse(m, b.id);
+  /* Tras cada jornada de liga: caducan las viejas y puede llegar alguna nueva. */
+  function pedirTraspasos(m) {
+    m.traspasos = (m.traspasos || []).filter(t => {
+      const b = jugadorDe(m, t);
+      if (!b || b.cedido) return false;
+      if (momento(m) - t.desde < PLAZO_TRASPASO) return true;
+      if (m.equipos[t.de].humano) b.moral = acotar(b.moral - 15, 0, 100);
+      return false;
+    });
+    const suerte = l => l[Math.floor(azar(m) * l.length)];
+    nacionales(m).filter(e => e.humano).forEach(e => {
+      // Uno de los tuyos pide salir: casi siempre porque está a disgusto, a veces porque se le queda pequeño el club.
+      if (!m.traspasos.some(t => t.de === e.id) && e.plantilla.length > 11) {
+        const mios = e.plantilla.filter(b => elegible(m, b));
+        const hartos = mios.filter(b => b.moral < 40), grandes = mios.filter(b => b.media >= nivelDe(e) + 6);
+        const b = hartos.length && azar(m) < 0.3 ? suerte(hartos) : grandes.length && azar(m) < 0.05 ? suerte(grandes) : null;
+        if (b) {
+          const otros = nacionales(m).filter(q => q !== e), mejores = otros.filter(q => nivelDe(q) > nivelDe(e));
+          abrirTraspaso(m, b, e, azar(m) < 0.7 ? suerte(mejores.length ? mejores : otros) : null);
+        }
+      }
+      // Alguien de fuera quiere venir a tu equipo.
+      if (!m.traspasos.some(t => t.a === e.id && !m.equipos[t.de].humano) && azar(m) < 0.1) {
+        const clubes = nacionales(m).filter(q => !q.humano && q.plantilla.length > 12 && nivelDe(q) < nivelDe(e) + 8);
+        if (!clubes.length) return;
+        const de = suerte(clubes), suyos = de.plantilla.filter(b => elegible(m, b) && b.media <= nivelDe(e) + 12);
+        if (suyos.length) abrirTraspaso(m, suerte(suyos), de, e);
+      }
+    });
+  }
+  /* Contesta el dueño: 'salir', 'convencer' o 'no'. */
+  function responderTraspaso(m, e, id, como) {
+    const t = quiereIrse(m, id), b = t && t.de === e.id && jugadorDe(m, t);
+    if (!b) return { error: 'Esa petición ya no está.' };
+    const quitar = () => { m.traspasos.splice(m.traspasos.indexOf(t), 1); };
+    if (como === 'convencer') {
+      if (t.hablado) return { error: 'Ya lo has intentado.' };
+      t.hablado = true;
+      if (azar(m) < 0.6) {
+        pactar(b, 1.2); b.moral = acotar(b.moral + 15, 0, 100); quitar();
+        return { texto: `${b.nombre} se queda. Ahora cobra ${eur(sueldo(b))}.` };
+      }
+      b.moral = acotar(b.moral - 5, 0, 100);
+      return { texto: `${b.nombre} no cambia de idea.` };
+    }
+    if (como === 'no') {
+      b.moral = acotar(b.moral - 25, 0, 100); quitar();
+      return { texto: `${b.nombre} se queda a la fuerza, y muy molesto.` };
+    }
+    if (e.plantilla.length <= 11) return { error: 'Necesitas al menos 11.' };
+    const destino = t.a === null ? null : m.equipos[t.a];
+    if (destino && destino.humano) {
+      t.liberado = true; t.desde = momento(m);
+      carta(destino, e.nombre, 'Puedes ficharlo', `Dejamos salir a ${b.nombre} por ${eur(valor(b))}. La decisión es vuestra.`);
+      return { texto: `Has avisado al ${destino.nombre}: se irá cuando lo fiche.` };
+    }
+    const libres = nacionales(m).filter(q => !q.humano && q.plantilla.length < MAX_PLANTILLA);
+    const nuevo = destino || libres[Math.floor(azar(m) * libres.length)];
+    if (!nuevo) return { error: 'Nadie lo quiere ahora.' };
+    const precio = valor(b);
+    quitar(); mover(m, b, e, nuevo);
+    e.dinero += precio; apunte(m, e, 'Traspaso: ' + b.nombre, precio);
+    return { texto: `${b.nombre} se va al ${nuevo.nombre} por ${eur(precio)}.` };
+  }
+  /* Contesta el club al que quiere ir: ficharlo o decir que no. */
+  function ficharTraspaso(m, e, id, fichar) {
+    const t = quiereIrse(m, id), b = t && t.a === e.id && jugadorDe(m, t);
+    if (!b) return { error: 'Ya no está disponible.' };
+    if (!fichar) { m.traspasos.splice(m.traspasos.indexOf(t), 1); return { texto: `Le has dicho que no a ${b.nombre}.` }; }
+    if (!t.liberado) return { error: 'Su club todavía no le deja salir.' };
+    if (e.plantilla.length >= MAX_PLANTILLA) return { error: 'Plantilla llena: vende a alguien.' };
+    const precio = valor(b), dueno = m.equipos[t.de];
+    if (e.dinero < precio) return { error: 'No te llega el dinero.' };
+    if (dueno.humano && dueno.plantilla.length <= 11) return { error: 'Su club se quedaría sin once.' };
+    m.traspasos.splice(m.traspasos.indexOf(t), 1);
+    mover(m, b, dueno, e);
+    e.dinero -= precio; apunte(m, e, 'Fichaje: ' + b.nombre, -precio);
+    if (dueno.humano) { dueno.dinero += precio; apunte(m, dueno, 'Traspaso: ' + b.nombre, precio); carta(dueno, e.nombre, 'Traspaso cerrado', `${b.nombre} ya es nuestro. Os ingresamos ${eur(precio)}.`); }
+    b.moral = 90;
+    return { texto: `¡${b.nombre} ya es tuyo!` };
+  }
+
   function alCofre(e, id) {
     const i = e.plantilla.findIndex(b => b.id === id);
     if (i < 0) return 'No está en tu plantilla.';
@@ -1437,6 +1543,7 @@
     } else {
       m.jornada++;
       renovarMercado(m);
+      pedirTraspasos(m);
       m.turnos = C.programar(m, clasificacion(m).map(f => f.id), dado);
     }
     m.ronda = m.turnos.shift() || null;
@@ -1568,7 +1675,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

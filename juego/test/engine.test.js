@@ -667,3 +667,35 @@ test('cesiones: se piden y se prestan, no se venden y vuelven al acabar la tempo
   assert.strictEqual(m.temporada, 2);
   assert.ok(m.equipos.every(q => q.plantilla.every(b => !b.cedido)) && e.plantilla.some(b => b.id === mio.id));
 });
+
+test('traspasos: piden salir, eligen equipo y ese equipo se entera', () => {
+  const m = M.nuevoMundo(112);
+  const a = M.crearPerfil(m, 'Uno', '#000000', '').equipo, b = M.crearPerfil(m, 'Dos', '#111111', '').equipo;
+  const j = a.plantilla[12];
+  M.abrirTraspaso(m, j, a, b);
+  assert.ok(b.correo.some(c => c.de === j.nombre));
+  b.dinero = 1e7;
+  assert.ok(M.ficharTraspaso(m, b, j.id, true).error);          // falta el permiso
+  assert.ok(M.responderTraspaso(m, a, j.id, 'salir').texto);
+  const caja = a.dinero, precio = M.valor(j);
+  assert.ok(M.ficharTraspaso(m, b, j.id, true).texto);
+  assert.ok(b.plantilla.includes(j) && !a.plantilla.includes(j) && !m.traspasos.length);
+  assert.strictEqual(a.dinero, caja + precio);
+  // A un club de la máquina se va en el acto, y uno suyo puede pedir venir.
+  const rival = m.equipos.find(q => !q.humano && !q.extranjero), k = a.plantilla[11];
+  M.abrirTraspaso(m, k, a, rival);
+  M.responderTraspaso(m, a, k.id, 'salir');
+  assert.ok(rival.plantilla.includes(k));
+  M.abrirTraspaso(m, k, rival, a);
+  a.dinero = 1e7;
+  assert.ok(M.ficharTraspaso(m, a, k.id, true).texto && a.plantilla.includes(k));
+  // Con las jornadas llegan peticiones solas y caducan.
+  let propias = 0, llegadas = 0;
+  for (let i = 0; i < 150; i++) {
+    a.plantilla.forEach(x => { x.moral = 20; });
+    m.jornada++; M.pedirTraspasos(m);
+    propias += m.traspasos.filter(t => t.de === a.id).length; llegadas += m.traspasos.filter(t => t.a === a.id && !m.equipos[t.de].humano).length;
+    assert.ok(m.traspasos.every(t => m.jornada + m.temporada * 100 - t.desde < 3));
+  }
+  assert.ok(propias && llegadas);
+});
