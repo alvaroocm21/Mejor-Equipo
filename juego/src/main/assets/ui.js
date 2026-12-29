@@ -388,10 +388,19 @@
     }).join('');
   }
 
+  /* Lo que puede salir en cada carta, ahora mismo. */
+  function tablaSobre(e) {
+    if (e.suerte !== undefined) return `<p>Ahora: <b>${e.suerte} %</b> de cartas buenas (puesto por ti).</p>`;
+    const p = M.probabilidadesSobre(mundo), pc = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' %';
+    return [['comun', 'Común', '60–70'], ['inicial', 'Buena', '70–80'], ['epico', 'Épica', '75–80'], ['leyenda', 'Leyenda', '90–99']]
+      .map(([k, n, medias]) => `<div class="fila linea"><span class="crece">${n} <span class="suave">media ${medias}</span></span><b>${pc(p[k])}</b></div>`).join('') +
+      '<div class="suave">Por carta; cada sobre trae 3. Mejora según avanzan las jornadas y las temporadas.</div>';
+  }
+
   function vistaTienda(e) {
     const producto = (nombre, efecto, precio, clase, k, tienes) => `<div class="panel fila"><div class="crece"><b>${nombre}</b><div class="suave">${efecto}${tienes ? ` · tienes ${tienes}` : ''}</div></div>` +
       boton(eur(precio), 'comprar', clase + ':' + k, 'amarillo', e.dinero < precio) + '</div>';
-    return titulo('tienda', 'Tienda') + `<div class="panel"><h2>Suerte en los sobres</h2><div class="suave">Porcentaje de cartas buenas (media alta). Lo normal es 10.</div><input id="porcentaje" type="number" min="0" max="100" inputmode="numeric" value="${e.suerte === undefined ? 10 : e.suerte}">${boton('Guardar', 'suerte', '', 'verde ancho')}</div><div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
+    return titulo('tienda', 'Tienda') + `<div class="panel"><h2>Probabilidades del sobre</h2>${tablaSobre(e)}<div class="suave">Si quieres otra cosa, pon tu porcentaje de cartas buenas. Déjalo vacío para que sea como arriba.</div><input id="porcentaje" type="number" min="0" max="100" inputmode="numeric" placeholder="Vacío: lo normal" value="${e.suerte === undefined ? '' : e.suerte}">${boton('Guardar', 'suerte', '', 'verde ancho')}</div><div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
       '<h2 class="suelto">Medicinas</h2>' + Object.entries(M.MEDICINAS).map(([k, x]) => producto(x[0], x[1], x[2], 'medicina', k, e.medicinas[k])).join('') +
       '<h2 class="suelto">Objetos</h2>' + Object.entries(M.OBJETOS).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k])).join('') +
       '<h2 class="suelto">Especiales</h2>' + producto('Piedra lunar', 'Hace evolucionar a un jugador', M.PRECIO_PIEDRA, 'piedra', '', e.piedras) +
@@ -839,6 +848,7 @@
   }
 
   const NOTAS = [
+    ['75.0', 'Los sobres reparten como en los grandes mánager, y la Tienda enseña las probabilidades.'],
     ['74.0', 'Los jugadores pueden pedir el traspaso y elegir equipo.'],
     ['73.0', 'Cesiones, y toca cualquier equipo para ver sus jugadores.'],
     ['72.0', 'Mira lo que cobra cada jugador, negocia su sueldo y contesta a quien pida una subida.'],
@@ -1173,8 +1183,9 @@
       case 'nombreRival': error = M.renombrarClub(mundo, E.elegirRival(mundo, e).id, valorDe('nombreClub')); if (!error) avisar('Nombre cambiado.'); break;
       case 'granRival': error = M.hacerGrande(mundo, E.elegirRival(mundo, e).id); if (!error) avisar('¡Ha fichado a las estrellas!'); break;
       case 'suerte': {
+        if (valorDe('porcentaje').trim() === '') { delete e.suerte; avisar('Sobres con las probabilidades normales.'); break; }
         const v = Math.round(Number(valorDe('porcentaje')));
-        if (valorDe('porcentaje').trim() === '' || !(v >= 0 && v <= 100)) { error = 'Pon un número entre 0 y 100.'; break; }
+        if (!(v >= 0 && v <= 100)) { error = 'Pon un número entre 0 y 100.'; break; }
         e.suerte = v; avisar(`Ahora el ${v} % de las cartas serán buenas.`); break;
       }
       case 'solo': usarSolo(id === 1); avisar(id ? 'Ahora solo salen tus criaturas.' : 'Vuelven las criaturas del juego.'); break;

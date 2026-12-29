@@ -699,3 +699,16 @@ test('traspasos: piden salir, eligen equipo y ese equipo se entera', () => {
   }
   assert.ok(propias && llegadas);
 });
+
+test('sobres: las probabilidades dependen de la temporada y la jornada', () => {
+  const m = M.nuevoMundo(113), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const tirar = n => { const l = []; for (let i = 0; i < n; i++) { e.sobres = 1; e.porVer = []; l.push(...M.abrirSobre(m, e).cartas); } return l; };
+  assert.ok(tirar(100).every(b => b.media >= 60 && b.media <= 70));
+  m.temporada = 4; m.jornada = 10;
+  const cartas = tirar(2000), parte = f => cartas.filter(f).length / cartas.length;
+  assert.ok(Math.abs(parte(b => b.media <= 70) - 0.6) < 0.05, 'comunes ' + parte(b => b.media <= 70));
+  const estrellas = parte(b => b.media >= 90);
+  assert.ok(estrellas > 0.002 && estrellas < 0.025, 'estrellas ' + estrellas);
+  e.suerte = 100;
+  assert.ok(tirar(50).filter(b => b.media >= 75).length > 100);
+});

@@ -264,8 +264,9 @@
     return elegir(m, visibles.filter(e => Math.abs(centro(e) - objetivo) <= cerca + 5));
   }
 
-  function crearBicho(m, puesto, base, suerte) {
-    const objetivo = acotar(base + entero(m, -7, 7), 44, 96);
+  /* Con «exacta», la media es esa (dentro del rango que hayas puesto a la criatura), sin azar ni edad. */
+  function crearBicho(m, puesto, base, suerte, exacta) {
+    const objetivo = exacta || acotar(base + entero(m, -7, 7), 44, 96);
     const esp = especiePara(m, objetivo, puesto);
     const b = poner({ id: ++m.ultimoId, puesto, media: acotar(esp.base + entero(m, -3, 3), 1, 150), edad: entero(m, 17, 32),
       energia: 100, moral: 70, goles: 0, mas: { atq: 0, def: 0, vel: 0, est: 0 }, objeto: '', entrenado: '',
@@ -274,8 +275,9 @@
     const a = D.ajuste(esp.id);
     if (a && a.min) {
       const [de, hasta] = tramoEdad(b.edad);
-      b.media = a.min + Math.round((de + azar(m) * (hasta - de)) * (a.max - a.min));
-    } else b.media = acotar(b.media + porEdad(b.edad), 1, 150);
+      b.media = exacta ? acotar(exacta, a.min, a.max) : a.min + Math.round((de + azar(m) * (hasta - de)) * (a.max - a.min));
+    } else b.media = exacta || acotar(b.media + porEdad(b.edad), 1, 150);
+    if (exacta) b.potencial = Math.max(b.potencial, b.media);
     ceñir(b);
     return b;
   }
@@ -401,7 +403,7 @@
   }
 
   function nuevoMundo(semilla) {
-    const m = { version: 7, enMiles: true, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 7, enMiles: true, sobresRef: true, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.map(q => q.id));
@@ -463,7 +465,7 @@
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
     const e = m.equipos.find(x => !x.humano && !x.extranjero);
     if (!e) return { error: 'No quedan plazas en la liga.' };
-    Object.assign(e, { objetivo: null, likes: 0, metas: 0, suerte: 10, eventos: {}, rival: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 25000, avisos: [], titulos: 0, sobres: 3 });
+    Object.assign(e, { objetivo: null, likes: 0, metas: 0, eventos: {}, rival: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 25000, avisos: [], titulos: 0, sobres: 3 });
     prepararClub(m, e);
     e.mercado = mercadoNuevo(m);
     carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
@@ -679,15 +681,38 @@
     });
   }
 
+  /* Como en la referencia: cuatro niveles de carta, y las buenas van apareciendo según avanza la partida. */
+  const NIVELES_SOBRE = { comun: [60, 70], inicial: [70, 80], epico: [75, 80], leyenda: [90, 99] };
+  function probabilidadesSobre(m) {
+    if (m.temporada <= 1) {
+      if (m.jornada < 5) return { comun: 100, inicial: 0, epico: 0, leyenda: 0 };
+      if (m.jornada < 26) return { comun: 70, inicial: 30, epico: 0, leyenda: 0 };
+      return { comun: 60, inicial: 30, epico: 10, leyenda: 0 };
+    }
+    const leyenda = m.temporada === 2 ? 0.3 : m.temporada === 3 ? 0.6 : 0.9;
+    return { comun: 60 - leyenda, inicial: 30, epico: 10, leyenda };
+  }
+  function sortearNivel(m) {
+    const p = probabilidadesSobre(m);
+    let tirada = azar(m) * 100;
+    return Object.keys(p).find(k => (tirada -= p[k]) < 0) || 'comun';
+  }
+
   /* El sobre deja sus cartas por decidir: cada una se ficha o se tritura. */
   function abrirSobre(m, e) {
     if (!e.sobres) return { error: 'No te quedan sobres.' };
     e.sobres--;
     const cartas = [];
     for (let i = 0; i < 3; i++) {
-      // «suerte» es el porcentaje de cartas buenas; una de cada cinco buenas es una estrella.
-      const buena = azar(m) * 100 < (e.suerte === undefined ? 10 : e.suerte), tirada = azar(m);
-      cartas.push(crearBicho(m, elegir(m, Object.keys(PUESTOS)), buena ? (tirada < 0.2 ? 93 : 84) : (tirada < 0.28 ? 66 : 54), 0.04));
+      const puesto = elegir(m, Object.keys(PUESTOS));
+      if (e.suerte === undefined) {
+        const nivel = sortearNivel(m), [de, hasta] = NIVELES_SOBRE[nivel];
+        cartas.push(crearBicho(m, puesto, de, 0.0001, entero(m, de, hasta)));
+      } else {
+        // Si pones tu porcentaje: esas cartas salen buenas, y una de cada cinco buenas es una estrella.
+        const buena = azar(m) * 100 < e.suerte, tirada = azar(m);
+        cartas.push(crearBicho(m, puesto, buena ? (tirada < 0.2 ? 93 : 84) : (tirada < 0.28 ? 66 : 54), 0.04));
+      }
     }
     e.porVer = (e.porVer || []).concat(cartas);
     return { cartas, bicho: cartas[0] };
@@ -716,6 +741,7 @@
   /* Partidas de la primera versión (equipos de 7). */
   function migrar(m) {
     if (!m || ![1, 2, 3, 4, 5, 6, 7].includes(m.version)) return null;
+    if (!m.sobresRef) { m.equipos.forEach(e => { if (e.suerte === 10) delete e.suerte; }); m.sobresRef = true; }
     if (!m.enMiles) {
       m.equipos.forEach(e => { e.dinero = Math.round((e.dinero || 0) * 25 / 3); });
       (m.pujas || []).forEach(p => { p.cantidad = Math.round(p.cantidad * 25 / 3); });
@@ -1675,7 +1701,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
