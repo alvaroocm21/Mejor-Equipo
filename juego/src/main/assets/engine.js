@@ -37,7 +37,7 @@
     '4-4-2': [POR, ...DEFENSA4, hueco('MED', 'MI', 12, 42), hueco('MED', 'MC', 37, 47), hueco('MED', 'MC', 63, 47), hueco('MED', 'MD', 88, 42),
       hueco('DEL', 'DC', 34, 16), hueco('DEL', 'DC', 66, 16)],
     '3-5-2': [POR, hueco('DEF', 'DFC', 21, 72), hueco('DEF', 'DFC', 50, 72), hueco('DEF', 'DFC', 79, 72),
-      hueco('MED', 'CI', 10, 44), hueco('MED', 'MC', 32, 48), hueco('MED', 'MCO', 50, 32), hueco('MED', 'MC', 68, 48), hueco('MED', 'CD', 90, 44),
+      hueco('MED', 'LI', 10, 44), hueco('MED', 'MC', 32, 48), hueco('MED', 'MCO', 50, 32), hueco('MED', 'MC', 68, 48), hueco('MED', 'LD', 90, 44),
       hueco('DEL', 'DC', 30, 14), hueco('DEL', 'DC', 70, 14)]
   };
   /* El resto de dibujos, línea a línea: [puesto, altura, etiquetas]. */
@@ -46,7 +46,7 @@
     const x = n === 1 ? 50 : n === 2 ? 33 + i * 34 : n === 3 ? 21 + i * 29 : n === 4 ? 11 + i * 26 : 9 + i * 20.5;
     return hueco(puesto, et, Math.round(x * 10) / 10, y);
   });
-  const D4 = ['LI', 'DFC', 'DFC', 'LD'], D5 = ['CI', 'DFC', 'DFC', 'DFC', 'CD'], D3 = ['DFC', 'DFC', 'DFC'];
+  const D4 = ['LI', 'DFC', 'DFC', 'LD'], D5 = ['LI', 'DFC', 'DFC', 'DFC', 'LD'], D3 = ['DFC', 'DFC', 'DFC'];
   Object.assign(FORMACIONES, {
     '4-3-3 ofensiva': [POR, ...linea('DEF', 73, D4), hueco('MED', 'MC', 21, 49), hueco('MED', 'MCO', 50, 33), hueco('MED', 'MC', 79, 49), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
     '4-2-3-1': [POR, ...linea('DEF', 73, D4), ...linea('MED', 53, ['MCD', 'MCD']), ...linea('MED', 32, ['MI', 'MCO', 'MD']), ...linea('DEL', 12, ['DC'])],
@@ -565,7 +565,7 @@
      3 en otro sitio de su línea, 5 en la línea de al lado, 10 a dos líneas y 20 si entra en juego la portería. */
   const LINEA = { POR: 0, DEF: 1, MED: 2, DEL: 3 };
   const ROLES = { POR: ['POR'], DEF: ['DFC', 'LI', 'DFC', 'LD'], MED: ['MC', 'MCD', 'MC', 'MCO', 'MI', 'MD'], DEL: ['DC', 'EI', 'DC', 'ED'] };
-  const comoRol = et => et === 'CI' ? 'LI' : et === 'CD' ? 'LD' : et;          // el carrilero es el lateral
+  const comoRol = et => et;
   // En algunas formaciones el carrilero juega de medio.
   const rolDe = b => b.rol && (ROLES[b.puesto].includes(b.rol) || b.puesto === 'MED' && (b.rol === 'LI' || b.rol === 'LD')) ? b.rol : ROLES[b.puesto][b.id % ROLES[b.puesto].length];
   const castigo = (b, puesto, et) => !puesto ? 0 : puesto === b.puesto ? (et && comoRol(et) !== rolDe(b) ? 3 : 0) :

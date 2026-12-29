@@ -859,6 +859,7 @@
   }
 
   const NOTAS = [
+    ['87.0', 'Las posiciones CI y CD ahora son LI y LD.'],
     ['86.0', 'Al cambiar un jugador salen primero los de ese puesto, y el banquillo se ordena por media.'],
     ['85.0', 'Tu once ya no se cambia solo: si falta alguien, solo se rellena su puesto.'],
     ['84.0', 'Puedes echar a los de la cantera.'],
