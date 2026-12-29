@@ -72,7 +72,7 @@
     lista.forEach(x => {
       const previa = lista.find(y => y.a === x.id);
       const esp = { id: x.id, propia: true, oculta: !!x.oculta, img: imagenValida(x.img), tipo: x.tipo, tipo2: x.tipo2 || '', megaSerie: x.mega || null, nombre: x.nombre, puesto: x.puesto, base: x.base,
-        forma: x.id % 6, rasgos: (x.id * 7919) % 100000, etapa: previa ? 1 : 0, etapas: previa || x.a ? 2 : 1, rareza: x.base >= 88 ? 3 : 1,
+        forma: x.id % 6, rasgos: (x.id * 7919) % 100000, etapa: previa ? 1 : 0, etapas: previa || x.a ? 2 : 1, rareza: x.base >= 105 ? 3 : 1,
         de: previa ? previa.id : 0, a: x.a || 0 };
       especies.push(esp);
       porId.set(esp.id, esp);

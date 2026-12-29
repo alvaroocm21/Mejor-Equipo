@@ -129,7 +129,7 @@
     const a = D.ajuste(b.especie);
     return a && a.min ? [acotar(a.min + (b.anos || 0), 1, 150), acotar(a.max + (b.anos || 0), 1, 150)] : null;
   };
-  const tope = b => { const r = rango(b); return r && r[1] > 99 ? r[1] : 99; };
+  const tope = b => { const r = rango(b); return r && r[1] > 125 ? r[1] : 125; };
   /* Al nacer: los muy jóvenes aún no han llegado a su nivel y los veteranos ya lo van perdiendo. */
   const porEdad = edad => edad <= 20 ? -4 : edad <= 22 ? -2 : edad >= 35 ? -4 : edad >= 33 ? -2 : 0;
   const tramoEdad = edad => edad <= 21 ? [0, 0.5] : edad <= 29 ? [0.35, 1] : edad <= 31 ? [0.25, 0.85] : [0, 0.6];
@@ -245,14 +245,14 @@
 
   /* Una especie cuya media ronde la pedida (las leyendas solo si se pide muy alto). */
   function especiePara(m, objetivo, puesto) {
-    const vale = e => !e.oculta && (e.rareza === 3) === (objetivo >= 88) && Math.abs(centro(e) - objetivo) <= 6;
+    const vale = e => !e.oculta && (e.rareza === 3) === (objetivo >= 105) && Math.abs(centro(e) - objetivo) <= 6;
     // Las creadas por el usuario salen la mitad de las veces que encajan.
     const mias = D.especies.filter(e => e.propia && !e.oculta && Math.abs(centro(e) - objetivo) <= 12);
     if (mias.length && azar(m) < 0.5) return elegir(m, mias);
     let lista = D.especies.filter(e => vale(e) && e.puesto === puesto);
     if (lista.length < 3 || azar(m) < 0.25) lista = D.especies.filter(vale);
     // Nueve de cada diez veces, una de Tuxemon (aunque su media se aleje algo más).
-    if (objetivo < 88 && azar(m) < 0.9) {
+    if (objetivo < 105 && azar(m) < 0.9) {
       const tux = D.especies.filter(e => e.tux && !e.oculta && Math.abs(centro(e) - objetivo) <= 9);
       const suyas = tux.filter(e => e.puesto === puesto);
       if (tux.length) return elegir(m, suyas.length >= 3 ? suyas : tux);
@@ -266,12 +266,12 @@
 
   /* Con «exacta», la media es esa (dentro del rango que hayas puesto a la criatura), sin azar ni edad. */
   function crearBicho(m, puesto, base, suerte, exacta) {
-    const objetivo = exacta || acotar(base + entero(m, -7, 7), 44, 96);
+    const objetivo = exacta || acotar(base + entero(m, -7, 7), 44, 125);
     const esp = especiePara(m, objetivo, puesto);
     const b = poner({ id: ++m.ultimoId, puesto, media: acotar(esp.base + entero(m, -3, 3), 1, 150), edad: entero(m, 17, 32),
       energia: 100, moral: 70, goles: 0, mas: { atq: 0, def: 0, vel: 0, est: 0 }, objeto: '', entrenado: '',
       variocolor: azar(m) < (suerte || 0.015), aspecto: esp.rasgos }, esp);
-    b.potencial = acotar(b.media + Math.max(4, entero(m, 6, 30) - (b.edad - 17)), b.media, 99);
+    b.potencial = acotar(b.media + Math.max(4, entero(m, 6, 30) - (b.edad - 17)), b.media, 125);
     const a = D.ajuste(esp.id);
     if (a && a.min) {
       const [de, hasta] = tramoEdad(b.edad);
@@ -289,7 +289,7 @@
     if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
     const b = poner(crearBicho(m, elegir(m, Object.keys(PUESTOS)), esp.base), esp);
     const suya = acotar(centro(esp) + porEdad(b.edad), 1, 150);
-    Object.assign(b, { media: suya, potencial: acotar(suya + 10, suya, 99), aspecto: esp.rasgos, variocolor: false });
+    Object.assign(b, { media: suya, potencial: acotar(suya + 10, suya, 125), aspecto: esp.rasgos, variocolor: false });
     ceñir(b);
     e.plantilla.push(b);
     anotarAlbum(e, b);
@@ -329,13 +329,21 @@
     return a && a.precio >= 0 && a.precio !== null && a.precio !== undefined ? a.precio : valorNormal(b);
   };
   /* Precio: la media es la base; suben la juventud, el margen de mejora, poder evolucionar, tener mega, la buena forma y ser variocolor. */
+  /* Aquí las medias van de 0 a 125; estos puntos las pasan a la escala de la referencia (hasta 99) para poner precios. */
+  const ESCALA = [[0, 40], [40, 60], [70, 70], [90, 80], [105, 90], [125, 99]];
+  function enReferencia(media) {
+    let i = 1;
+    while (i < ESCALA.length - 1 && media > ESCALA[i][0]) i++;
+    const [a, x] = ESCALA[i - 1], [b, y] = ESCALA[i];
+    return x + (media - a) * (y - x) / (b - a);
+  }
   const valorNormal = b => {
     const esp = D.especie(b.especie) || {};
     const edad = b.edad <= 20 ? 1.45 : b.edad <= 23 ? 1.3 : b.edad <= 27 ? 1.1 : b.edad <= 30 ? 1 : b.edad <= 32 ? 0.7 : b.edad <= 34 ? 0.5 : 0.35;
     const potencial = 1 + acotar((b.potencial || b.media) - b.media, 0, 40) / 100;
     const extras = (esp.a ? 1.15 : 1) * (esp.mega ? 1.2 : 1) * (1 + (b.forma || 0) * 0.04) * (b.variocolor ? 2 : 1);
-    // Cada punto de media vale un 20 % más: 0,3 M con 60 de media. Los comodines valen el triple.
-    return Math.max(100, Math.round(Math.pow(1.2, b.media - 60) * 30 * edad * potencial * extras * (esComodin(b) ? 3 : 1)) * 10);
+    // El precio crece con la media: 0,3 M con 40, 1,9 M con 70, 71 M con 105. Los comodines valen el triple.
+    return Math.max(100, Math.round(Math.pow(1.2, enReferencia(b.media) - 60) * 30 * edad * potencial * extras * (esComodin(b) ? 3 : 1)) * 10);
   };
   /* Lo que cobra cada jornada, según lo bueno que es. */
   const sueldoNormal = b => Math.max(5, Math.round(valorNormal(b) / 20));
@@ -682,7 +690,7 @@
   }
 
   /* Como en la referencia: cuatro niveles de carta, y las buenas van apareciendo según avanza la partida. */
-  const NIVELES_SOBRE = { comun: [60, 70], inicial: [70, 80], epico: [75, 80], leyenda: [90, 99] };
+  const NIVELES_SOBRE = { comun: [40, 70], inicial: [70, 90], epico: [80, 90], leyenda: [105, 125] };
   function probabilidadesSobre(m) {
     if (m.temporada <= 1) {
       if (m.jornada < 5) return { comun: 100, inicial: 0, epico: 0, leyenda: 0 };
@@ -711,7 +719,9 @@
       } else {
         // Si pones tu porcentaje: esas cartas salen buenas, y una de cada cinco buenas es una estrella.
         const buena = azar(m) * 100 < e.suerte, tirada = azar(m);
-        cartas.push(crearBicho(m, puesto, buena ? (tirada < 0.2 ? 93 : 84) : (tirada < 0.28 ? 66 : 54), 0.04));
+        const [de, hasta] = buena ? NIVELES_SOBRE[tirada < 0.2 ? 'leyenda' : 'inicial'] : NIVELES_SOBRE.comun;
+        // Las buenas, por la parte alta de su tramo.
+        cartas.push(crearBicho(m, puesto, de, 0.04, entero(m, buena ? de + 12 : de, hasta)));
       }
     }
     e.porVer = (e.porVer || []).concat(cartas);
@@ -948,7 +958,7 @@
   function juvenil(m) {
     const b = crearBicho(m, elegir(m, Object.keys(PUESTOS)), 48);
     b.edad = entero(m, 15, 17);
-    b.potencial = acotar(b.media + entero(m, 18, 38), b.media, 99);
+    b.potencial = acotar(b.media + entero(m, 18, 38), b.media, 125);
     return b;
   }
   function subirJuvenil(m, e, id) {

@@ -54,7 +54,7 @@
 
   const boton = (texto, accion, dato, clase, apagado) =>
     `<button class="${clase || ''}" data-a="${accion}" data-d="${dato === undefined ? '' : dato}" ${apagado ? 'disabled' : ''}>${texto}</button>`;
-  const rareza = b => b.media >= 88 ? 'leyenda' : b.media >= 75 ? 'oro' : b.media >= 65 ? 'plata' : 'bronce';
+  const rareza = b => b.media >= 105 ? 'leyenda' : b.media >= 85 ? 'oro' : b.media >= 65 ? 'plata' : 'bronce';
   const animo = b => b.moral >= 60 ? '◡' : b.moral >= 35 ? '–' : '︵';
   const tono = b => b.moral >= 75 ? 'feliz' : b.moral >= 55 ? 'bien' : b.moral >= 35 ? 'serio' : 'enfadado';
   const HUMOR = { feliz: 'Muy feliz', bien: 'Contento', serio: 'Molesto', enfadado: 'Enfadado' };
@@ -392,7 +392,7 @@
   function tablaSobre(e) {
     if (e.suerte !== undefined) return `<p>Ahora: <b>${e.suerte} %</b> de cartas buenas (puesto por ti).</p>`;
     const p = M.probabilidadesSobre(mundo), pc = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' %';
-    return [['comun', 'Común', '60–70'], ['inicial', 'Buena', '70–80'], ['epico', 'Épica', '75–80'], ['leyenda', 'Leyenda', '90–99']]
+    return [['comun', 'Común', '40–70'], ['inicial', 'Buena', '70–90'], ['epico', 'Épica', '80–90'], ['leyenda', 'Leyenda', '105–125']]
       .map(([k, n, medias]) => `<div class="fila linea"><span class="crece">${n} <span class="suave">media ${medias}</span></span><b>${pc(p[k])}</b></div>`).join('') +
       '<div class="suave">Por carta; cada sobre trae 3. Mejora según avanzan las jornadas y las temporadas.</div>';
   }
@@ -848,6 +848,7 @@
   }
 
   const NOTAS = [
+    ['76.0', 'Precios, sobres y colores de las cartas ajustados a medias de 0 a 125.'],
     ['75.0', 'Los sobres reparten como en los grandes mánager, y la Tienda enseña las probabilidades.'],
     ['74.0', 'Los jugadores pueden pedir el traspaso y elegir equipo.'],
     ['73.0', 'Cesiones, y toca cualquier equipo para ver sus jugadores.'],

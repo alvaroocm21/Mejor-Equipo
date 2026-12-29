@@ -37,7 +37,7 @@ test('varias temporadas completas sin romper la partida', () => {
   assert.strictEqual(m.historial.length, 6);
   assert.ok(goles / partidos > 1.2 && goles / partidos < 5, 'goles por partido: ' + goles / partidos);
   assert.ok(m.equipos.every(x => M.once(x).length === 11));
-  assert.ok(e.plantilla.every(b => b.media >= 30 && b.media <= 99));
+  assert.ok(e.plantilla.every(b => b.media >= 30 && b.media <= 125));
 });
 
 test('el calendario enfrenta a todos dos veces', () => {
@@ -281,14 +281,14 @@ test('estado de forma: sube y baja la media y se deshace', () => {
   assert.deepStrictEqual([b.media, b.forma], [75, 5]);
   M.cambiarForma(b, -5);
   assert.deepStrictEqual([b.media, b.forma], [70, 0]);
-  b.media = 98;
+  b.media = 123;
   M.cambiarForma(b, 4);
-  assert.deepStrictEqual([b.media, b.forma], [99, 1]);
+  assert.deepStrictEqual([b.media, b.forma], [125, 2]);
   b.media = 60; b.forma = 0; b.potencial = 70;
   const vistos = new Set();
   for (let i = 0; i < 40; i++) {
     e.listo = true; M.autoAlinear(e); M.jugarJornada(m);
-    e.plantilla.forEach(x => { assert.ok(Math.abs(x.forma || 0) <= 5 && x.media >= 30 && x.media <= 99); if (x.forma) vistos.add(Math.sign(x.forma)); });
+    e.plantilla.forEach(x => { assert.ok(Math.abs(x.forma || 0) <= 5 && x.media >= 30 && x.media <= 125); if (x.forma) vistos.add(Math.sign(x.forma)); });
   }
   assert.strictEqual(vistos.size, 2);
 });
@@ -587,10 +587,12 @@ test('comodín: química con todos, y la química suma a la media', () => {
 test('dinero como en la referencia: empiezas con 25 millones y cada punto de media vale un 20 % más', () => {
   const m = M.nuevoMundo(107), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   assert.strictEqual(e.dinero, 25000);
-  const b = Object.assign({}, e.plantilla[0], { especie: 'sin ficha', edad: 29, forma: 0, variocolor: false, media: 60, potencial: 60 });
+  const b = Object.assign({}, e.plantilla[0], { especie: 'sin ficha', edad: 29, forma: 0, variocolor: false, media: 40, potencial: 40 });
   assert.strictEqual(M.valor(b), 300);
-  assert.strictEqual(M.valor(Object.assign({}, b, { media: 75, potencial: 75 })), 4620);
-  assert.strictEqual(M.eur(4620), '€4,6M');
+  assert.strictEqual(M.valor(Object.assign({}, b, { media: 90, potencial: 90 })), 11500);
+  assert.strictEqual(M.eur(11500), '€11,5M');
+  const tope = M.valor(Object.assign({}, b, { media: 125, potencial: 125 }));
+  assert.ok(tope > 300000 && tope < 450000, 'tope ' + tope);
 });
 
 test('simular los entrenos: todo una vez por jornada', () => {
@@ -703,12 +705,12 @@ test('traspasos: piden salir, eligen equipo y ese equipo se entera', () => {
 test('sobres: las probabilidades dependen de la temporada y la jornada', () => {
   const m = M.nuevoMundo(113), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   const tirar = n => { const l = []; for (let i = 0; i < n; i++) { e.sobres = 1; e.porVer = []; l.push(...M.abrirSobre(m, e).cartas); } return l; };
-  assert.ok(tirar(100).every(b => b.media >= 60 && b.media <= 70));
+  assert.ok(tirar(100).every(b => b.media >= 40 && b.media <= 70));
   m.temporada = 4; m.jornada = 10;
   const cartas = tirar(2000), parte = f => cartas.filter(f).length / cartas.length;
   assert.ok(Math.abs(parte(b => b.media <= 70) - 0.6) < 0.05, 'comunes ' + parte(b => b.media <= 70));
-  const estrellas = parte(b => b.media >= 90);
+  const estrellas = parte(b => b.media >= 105);
   assert.ok(estrellas > 0.002 && estrellas < 0.025, 'estrellas ' + estrellas);
   e.suerte = 100;
-  assert.ok(tirar(50).filter(b => b.media >= 75).length > 100);
+  assert.ok(tirar(50).filter(b => b.media >= 82).length === 150);
 });

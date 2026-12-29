@@ -139,13 +139,13 @@
     if (a) {
       if (fx.moral) a.moral = acotar(a.moral + fx.moral);
       if (fx.energia) a.energia = acotar(a.energia + fx.energia);
-      if (fx.mejora) a.media = Math.min(99, a.media + fx.mejora);
+      if (fx.mejora) a.media = Math.min(125, a.media + fx.mejora);
       if (fx.baja && !a.baja && disponibles(e) > 11) a.baja = { motivo: 'castigo', n: fx.baja };
       const b2 = vivo(e, x.ids[1]);
       if (b2) {
         if (fx.moral2) b2.moral = acotar(b2.moral + fx.moral2);
         if (fx.energia2) b2.energia = acotar(b2.energia + fx.energia2);
-        if (fx.mejora2) b2.media = Math.min(99, b2.media + fx.mejora2);
+        if (fx.mejora2) b2.media = Math.min(125, b2.media + fx.mejora2);
       }
       if (fx.pareja) (e.parejas = e.parejas || []).push(x.ids.slice(0, 2));
       if ((fx.marcha || fx.vender) && !a.cedido && (disponibles(e) > 11 || a.baja && e.plantilla.length > 11)) {
