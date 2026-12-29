@@ -806,3 +806,19 @@ test('echar de la cantera', () => {
   assert.ok(e.cantera.length === 2 && !e.cantera.some(b => b.id === id) && e.plantilla.length === plantilla);
   assert.ok(M.echarDeCantera(e, id));
 });
+
+test('tu once no se cambia solo: vender, guardar o ceder solo toca el puesto que queda libre', () => {
+  const m = M.nuevoMundo(121), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  e.titulares.reverse();                                  // un once puesto a tu manera
+  const igualMenos = (antes, i) => { assert.deepStrictEqual(e.titulares.filter((_, k) => k !== i), antes.filter((_, k) => k !== i)); assert.strictEqual(new Set(e.titulares).size, 11); };
+  let antes = e.titulares.slice();
+  M.vender(m, e, e.plantilla.find(b => !antes.includes(b.id)).id);
+  assert.deepStrictEqual(e.titulares, antes);
+  M.vender(m, e, antes[2]); igualMenos(antes, 2); assert.notStrictEqual(e.titulares[2], antes[2]);
+  antes = e.titulares.slice(); M.alCofre(e, antes[5]); igualMenos(antes, 5);
+  antes = e.titulares.slice(); assert.ok(!M.prestar(m, e, antes[7]).error); igualMenos(antes, 7);
+  antes = e.titulares.slice();
+  while (m.temporada === 1) { e.listo = true; M.jugarJornada(m); }
+  const siguen = antes.map((id, i) => e.plantilla.some(b => b.id === id) ? i : -1).filter(i => i >= 0);
+  siguen.forEach(i => assert.strictEqual(e.titulares[i], antes[i], 'puesto ' + i));
+});

@@ -859,6 +859,7 @@
   }
 
   const NOTAS = [
+    ['85.0', 'Tu once ya no se cambia solo: si falta alguien, solo se rellena su puesto.'],
     ['84.0', 'Puedes echar a los de la cantera.'],
     ['83.0', 'Del cofre se puede pasar a la cantera.'],
     ['82.0', 'La cantera entrena y juega cada jornada, y puedes bajar jugadores a ella.'],

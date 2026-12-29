@@ -584,6 +584,20 @@
     e.titulares = sitios.map(b => (b || {}).id || null);
   }
 
+  /* Tras una baja en la plantilla. A tus cuentas no se les toca el once: solo se rellena lo que quede libre. */
+  function recomponer(e) {
+    const h = huecos(e);
+    if (!e.humano || !e.titulares || e.titulares.length !== h.length) return autoAlinear(e);
+    const vale = id => e.plantilla.some(b => b.id === id), puestos = new Set();
+    e.titulares = e.titulares.map(id => vale(id) && !puestos.has(id) ? (puestos.add(id), id) : null);
+    e.titulares.forEach((id, i) => {
+      if (id) return;
+      const b = e.plantilla.filter(x => !puestos.has(x.id))
+        .sort((x, y) => !!x.baja - !!y.baja || rendimiento(enMega(y), h[i].puesto, h[i].et) - rendimiento(enMega(x), h[i].puesto, h[i].et))[0];
+      if (b) { e.titulares[i] = b.id; puestos.add(b.id); }
+    });
+  }
+
   function once(e) {
     const h = huecos(e), usados = new Set(e.titulares);
     return e.titulares.map((id, i) => {
@@ -945,7 +959,7 @@
     delete b.pacto; delete b.hablado;
     e.dinero += venta(b);
     apunte(m, e, 'Venta de ' + b.nombre, venta(b));
-    autoAlinear(e);
+    recomponer(e);
     return '';
   }
 
@@ -994,14 +1008,10 @@
     if (e.plantilla[i].cedido) return 'Está cedido: no es tuyo.';
     if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
     if (e.cantera.length >= MAX_CANTERA) return 'La cantera está llena.';
-    const [b] = e.plantilla.splice(i, 1), hueco = e.titulares.indexOf(id);
+    const [b] = e.plantilla.splice(i, 1);
     e.cantera.push(b);
     b.bajado = true;                              // no se va al cambiar de temporada
-    if (hueco >= 0) {                             // solo se cambia su puesto: el resto del once no se toca
-      const h = huecos(e)[hueco], libre = e.plantilla.filter(x => !e.titulares.includes(x.id))
-        .sort((x, y) => !!x.baja - !!y.baja || rendimiento(y, h.puesto, h.et) - rendimiento(x, h.puesto, h.et))[0];
-      e.titulares[hueco] = libre ? libre.id : null;
-    }
+    recomponer(e);
     m.traspasos = (m.traspasos || []).filter(t => t.id !== id);
     return '';
   }
@@ -1217,7 +1227,7 @@
     if (!destinos.length) return { error: 'Nadie lo quiere ahora.' };
     const destino = destinos[Math.floor(azar(m) * destinos.length)], cuota = cuotaPrestamo(b);
     e.plantilla.splice(e.plantilla.indexOf(b), 1);
-    if (e.titulares.includes(b.id)) autoAlinear(e);
+    if (e.titulares.includes(b.id)) recomponer(e);
     delete b.pacto; delete b.hablado;
     b.cedido = { de: e.id };
     destino.plantilla.push(b);
@@ -1233,7 +1243,7 @@
     vuelven.forEach(({ b, q }) => {
       const dueno = m.equipos[b.cedido.de];
       q.plantilla.splice(q.plantilla.indexOf(b), 1);
-      if (q.titulares.includes(b.id)) autoAlinear(q);
+      if (q.titulares.includes(b.id)) recomponer(q);
       delete b.cedido; delete b.pacto; delete b.hablado;
       dueno.plantilla.push(b);
       if (!dueno.humano) { autoAlinear(dueno); return; }
@@ -1254,7 +1264,7 @@
   /* Quita a un jugador de un club y lo pone en otro. */
   function mover(m, b, de, a) {
     de.plantilla.splice(de.plantilla.indexOf(b), 1);
-    if (!de.humano || de.titulares.includes(b.id)) autoAlinear(de);
+    if (!de.humano || de.titulares.includes(b.id)) recomponer(de);
     delete b.pacto; delete b.hablado; delete b.papel;
     a.plantilla.push(b);
     if (a.humano) anotarAlbum(a, b); else autoAlinear(a);
@@ -1424,7 +1434,7 @@
     if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
     if ((e.cofre || []).length >= MAX_COFRE) return 'El cofre está lleno.';
     (e.cofre = e.cofre || []).push(e.plantilla.splice(i, 1)[0]);
-    autoAlinear(e);
+    recomponer(e);
     return '';
   }
   function delCofre(e, id) {
@@ -1681,6 +1691,7 @@
         const formas = formaTrasPartido(m, e, dif, r.cronica.filter(g => g.equipo === e.id).map(g => g.id));
         if (!e.humano) return;
         H.trasPartido(m, e, dif, dado, valor);
+        recomponer(e);                        // alguien puede haberse ido del club
         if (!copa) pedirSubida(m, e);
         const rival = m.equipos[i ? r.local : r.visitante];
         e.aficion = acotar(e.aficion + (dif > 0 ? 5 : dif < 0 ? -4 : 1), 0, 100);
@@ -1860,7 +1871,7 @@
         if (b.edad > 36) e.plantilla[i] = crearBicho(m, b.puesto, 50);
         else evolucionar(b);
       });
-      autoAlinear(e);
+      recomponer(e);
       if (e.humano) renovarCantera(m, e); else e.cantera = [];
     });
     m.equipos.filter(e => e.extranjero).forEach(e => { e.plantilla.forEach(b => { b.energia = 100; b.goles = 0; }); });
