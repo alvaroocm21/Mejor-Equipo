@@ -472,9 +472,11 @@
   }
 
   function vistaCantera(e) {
-    return titulo('cantera', 'Cantera') + mascota('Jóvenes baratos con mucho margen. Cada temporada llega una hornada nueva.') +
-      (e.cantera.map(b => `<div class="panel oferta">${carta(b)}<div><h2>${esc(b.nombre)}</h2><div class="suave">${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · puede llegar a ${b.potencial}</div>${boton('Subir al primer equipo', 'subir', b.id, 'verde ancho')}</div></div>`).join('') ||
-        '<div class="panel suave">Has subido a todos. Vuelve la temporada que viene.</div>');
+    const f = e.filial;
+    return titulo('cantera', 'Cantera') + mascota('Entrenan y juegan su partido cada jornada de liga. No cobran. Para bajar a alguien, abre su ficha.') +
+      `<div class="panel"><h2>Último partido</h2>${f ? `<p><b>${f.goles.join(' - ')}</b> contra ${esc(f.rival)}</p>${f.autores.length ? `<div class="suave">Goles: ${esc(f.autores.join(', '))}</div>` : ''}` : '<div class="suave">Juegan al terminar la próxima jornada de liga.</div>'}<div class="suave">${e.cantera.length}/${M.MAX_CANTERA} en la cantera</div></div>` +
+      (e.cantera.map(b => `<div class="panel oferta">${carta(b)}<div><h2>${esc(b.nombre)}</h2><div class="suave">${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · puede llegar a ${b.potencial}<br>${b.partidos || 0} partido${b.partidos === 1 ? '' : 's'} · ${b.golesFilial || 0} gol${b.golesFilial === 1 ? '' : 'es'}${b.baja ? ` · de baja ${b.baja.n} jornada(s)` : ''}</div>${boton('Subir al primer equipo', 'subir', b.id, 'verde ancho')}</div></div>`).join('') ||
+        '<div class="panel suave">No queda nadie. Baja a alguien o espera a la temporada que viene.</div>');
   }
 
   function vistaAlbum(e) {
@@ -857,6 +859,7 @@
   }
 
   const NOTAS = [
+    ['82.0', 'La cantera entrena y juega cada jornada, y puedes bajar jugadores a ella.'],
     ['81.0', 'Los clubes de la máquina pelean por el título, el 4.º, el 8.º y la permanencia.'],
     ['80.0', 'Ordena el banquillo arrastrando las reservas. El archivo ya lee las evoluciones; si hay varias, toca una al azar.'],
     ['79.0', 'Al reiniciar, cada cuenta conserva la media que le pusiste.'],
@@ -1059,7 +1062,7 @@
       `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))} por jornada${b.pacto && b.pacto !== 1 ? ` (${b.pacto > 1 ? '+' : ''}${Math.round((b.pacto - 1) * 100)} %)` : ''}` +
       (sig ? `<br>Evoluciona ${esp.ramas ? 'al azar a ' : 'a '}${(esp.ramas || [sig.id]).map(id => e.album.includes(id) ? D.especie(id).nombre : '???').join(', ')} al llegar a ${[...new Set(M.umbrales(b.especie))].join('–')}` : '') + '</div>' +
       boton(M.puedeHablar(mundo, b) ? 'Negociar sueldo' : 'Sueldo: ya habéis hablado hace poco', 'negociar', b.id, 'amarillo ancho', !M.puedeHablar(mundo, b)) +
-      `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
+      `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') + (b.cedido ? '' : boton('Bajar a la cantera', 'bajar', b.id, 'ancho')) +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
       `<p>Su papel en el equipo: <b>${M.PAPELES[M.papelDe(e, b)].nombre}</b>. Espera ${M.PAPELES[M.papelDe(e, b)].espera}.</p>` +
       `<select id="papel" data-b="${b.id}"><option value="">Automático (${M.PAPELES[M.papelNatural(e, b)].nombre})</option>${Object.entries(M.PAPELES).map(([k, p]) => `<option value="${k}" ${b.papel === k ? 'selected' : ''}>${p.nombre}</option>`).join('')}</select>` +
@@ -1241,6 +1244,7 @@
       case 'pestana': pestana = d; break;
       case 'sacar': error = M.delCofre(e, id); break;
       case 'alCofre': error = M.alCofre(e, id); if (!error) cerrarModal(); break;
+      case 'bajar': error = M.bajarACantera(mundo, e, id); if (!error) { cerrarModal(); avisar('A la cantera.'); } break;
       case 'canjear': {
         const r = M.canjear(e, valorDe('codigo'));
         if (r.error) error = r.error; else avisar('¡' + r.premio + '!');

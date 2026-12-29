@@ -987,11 +987,65 @@
     b.potencial = acotar(b.media + entero(m, 18, 38), b.media, 125);
     return b;
   }
+  const MAX_CANTERA = 12;
+  function bajarACantera(m, e, id) {
+    const i = e.plantilla.findIndex(b => b.id === id);
+    if (i < 0) return 'No está en tu plantilla.';
+    if (e.plantilla[i].cedido) return 'Está cedido: no es tuyo.';
+    if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
+    if (e.cantera.length >= MAX_CANTERA) return 'La cantera está llena.';
+    const [b] = e.plantilla.splice(i, 1), hueco = e.titulares.indexOf(id);
+    e.cantera.push(b);
+    b.bajado = true;                              // no se va al cambiar de temporada
+    if (hueco >= 0) {                             // solo se cambia su puesto: el resto del once no se toca
+      const h = huecos(e)[hueco], libre = e.plantilla.filter(x => !e.titulares.includes(x.id))
+        .sort((x, y) => !!x.baja - !!y.baja || rendimiento(y, h.puesto, h.et) - rendimiento(x, h.puesto, h.et))[0];
+      e.titulares[hueco] = libre ? libre.id : null;
+    }
+    m.traspasos = (m.traspasos || []).filter(t => t.id !== id);
+    return '';
+  }
+
+  /* Cada jornada de liga la cantera entrena y juega su partido. Si no llegan a once, completan chavales sin ficha. */
+  const RIVALES_FILIAL = ['Juvenil Marisma', 'Filial del Puerto', 'Cadetes del Valle', 'Atlético Promesas', 'Escuela Sierra', 'Juvenil Faro'];
+  function jornadaFilial(m, e) {
+    if (!e.cantera.length) return;
+    e.cantera.forEach(b => { if (b.baja && --b.baja.n <= 0) delete b.baja; });
+    const juegan = e.cantera.filter(b => !b.baja).sort((a, b) => b.media - a.media).slice(0, 11);
+    const nivel = (juegan.reduce((s, b) => s + b.media, 0) + 48 * (11 - juegan.length)) / 11, rival = entero(m, 45, 60);
+    const marcar = fuerza => { let n = 0; for (let i = 0; i < 6; i++) if (azar(m) < acotar(0.22 + fuerza / 100, 0.05, 0.6)) n++; return n; };
+    const goles = [marcar(nivel - rival), marcar(rival - nivel)], dif = goles[0] - goles[1], autores = [];
+    const rematan = juegan.filter(b => b.puesto === 'DEL' || b.puesto === 'MED');
+    for (let i = 0; i < goles[0]; i++) if (rematan.length && azar(m) < 0.75) { const b = elegir(m, rematan); b.golesFilial = (b.golesFilial || 0) + 1; autores.push(b.nombre); }
+    e.cantera.forEach(b => {
+      const jugo = juegan.includes(b);
+      if (jugo) { b.partidos = (b.partidos || 0) + 1; if (dif && azar(m) < 0.25) cambiarForma(b, Math.sign(dif)); }
+      b.energia = 100;
+      b.mas[elegir(m, ['atq', 'def', 'vel'])] += 1;                        // el entreno de la semana
+      // Los jóvenes que juegan son los que más suben; los veteranos apenas.
+      const sube = (b.edad < 22 ? 0.3 : b.edad < 26 ? 0.15 : 0.03) * (jugo ? 1 : 0.4);
+      if (b.media - (b.forma || 0) < b.potencial && azar(m) < sube) b.media++;
+      ceñir(b);
+      if (evolucionar(b)) anotarAlbum(e, b);
+    });
+    e.filial = { rival: elegir(m, RIVALES_FILIAL), goles, autores };
+  }
+
+  /* Al acabar la temporada siguen los que bajaste y los jóvenes de 21 o menos; llega una hornada nueva. */
+  function renovarCantera(m, e) {
+    e.cantera.forEach(b => { b.edad++; cambiarForma(b, -(b.forma || 0)); b.golesFilial = b.partidos = 0; cumplirAnos(m, b, true); evolucionar(b); });
+    const siguen = e.cantera.filter(b => b.bajado ? b.edad <= 36 : b.edad <= 21);
+    const orden = siguen.sort((a, b) => !!b.bajado - !!a.bajado || b.potencial - a.potencial);
+    e.cantera = orden.slice(0, MAX_CANTERA);
+    for (let i = 0; i < 3 && e.cantera.length < MAX_CANTERA; i++) e.cantera.push(juvenil(m));
+  }
+
   function subirJuvenil(m, e, id) {
     const i = e.cantera.findIndex(b => b.id === id);
     if (i < 0) return 'Ya no está en la cantera.';
     if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
     const [b] = e.cantera.splice(i, 1);
+    delete b.bajado;
     e.plantilla.push(b);
     anotarAlbum(e, b);
     return '';
@@ -1669,6 +1723,7 @@
     if (copa) {
       if (campeonCopa !== null) m.noticias.unshift(`¡${m.equipos[campeonCopa].nombre} gana la ${copa.nombre}!`);
     } else {
+      m.equipos.filter(q => q.humano).forEach(q => jornadaFilial(m, q));
       m.jornada++;
       renovarMercado(m);
       pedirTraspasos(m);
@@ -1789,7 +1844,7 @@
         else evolucionar(b);
       });
       autoAlinear(e);
-      e.cantera = [juvenil(m), juvenil(m), juvenil(m)];
+      if (e.humano) renovarCantera(m, e); else e.cantera = [];
     });
     m.equipos.filter(e => e.extranjero).forEach(e => { e.plantilla.forEach(b => { b.energia = 100; b.goles = 0; }); });
     const final = m.copas.find(c => c.id === 'rey').partidos.find(p => p.fase === C.FASES[2]);
@@ -1804,7 +1859,7 @@
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
     aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
-    comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
+    comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
 })(this);

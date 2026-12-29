@@ -770,3 +770,24 @@ test('los clubes de la máquina: uno para el título, el 4.º, el 8.º y dos par
   m.temporada++;
   assert.strictEqual(M.ajustarRivales(m), true);
 });
+
+test('cantera: se puede bajar a alguien, juegan y entrenan cada jornada y no se pierden al cambiar de temporada', () => {
+  const m = M.nuevoMundo(118), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const titular = e.plantilla.find(b => b.id === e.titulares[3]), resto = e.titulares.filter(id => id !== titular.id);
+  titular.edad = 24;
+  assert.strictEqual(M.bajarACantera(m, e, titular.id), '');
+  assert.ok(!e.plantilla.includes(titular) && e.cantera.includes(titular));
+  assert.deepStrictEqual(e.titulares.filter((_, i) => i !== 3), resto);
+  assert.strictEqual(M.once(e).length, 11);
+  const joven = e.cantera[0], antes = joven.media;
+  e.listo = true; M.jugarJornada(m);
+  while (m.ronda) { e.listo = true; M.jugarJornada(m); }
+  assert.strictEqual(titular.partidos, 1);
+  assert.strictEqual(e.filial.goles.length, 2);
+  while (m.temporada === 1) { e.listo = true; M.jugarJornada(m); }
+  assert.ok(joven.media > antes, joven.media + ' ' + antes);
+  assert.ok(e.cantera.includes(titular) && titular.edad === 25);
+  assert.ok(e.cantera.length <= M.MAX_CANTERA);
+  assert.strictEqual(M.subirJuvenil(m, e, titular.id), '');
+  assert.ok(e.plantilla.includes(titular) && !titular.bajado);
+});
