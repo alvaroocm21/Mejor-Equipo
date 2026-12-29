@@ -1254,6 +1254,57 @@
     return { texto: `¡${b.nombre} ya es tuyo!` };
   }
 
+  /* ---- quitar lo conseguido después de empezar y volver al dinero inicial ---- */
+  const SOBRES_REINICIO = 4;
+  const suyos = (m, e) => e.plantilla.filter(b => !b.cedido).concat(e.cofre || [], prestadosDe(m, e).map(x => x.b));
+  /* No se guarda de dónde salió cada uno: los de salida nacieron seguidos, así que son el tramo de 16 números con más jugadores. */
+  function inicialesDe(m, e) {
+    const ids = suyos(m, e).map(b => b.id).sort((a, b) => a - b);
+    let mejor = [];
+    ids.forEach(de => { const tramo = ids.filter(id => id >= de && id < de + 16); if (tramo.length > mejor.length) mejor = tramo; });
+    return new Set(mejor);
+  }
+  /* Lo gastado en mejoras del estadio y en objetos que sigue teniendo. */
+  function gastoEnClub(e) {
+    let gasto = 0;
+    Object.keys(e.estadio).forEach(k => { for (let n = 0; n < e.estadio[k]; n++) gasto += costeArea({ estadio: { [k]: n } }, k); });
+    Object.entries(e.objetos || {}).forEach(([k, n]) => { if (OBJETOS[k]) gasto += OBJETOS[k].precio * n; });
+    Object.entries(e.medicinas || {}).forEach(([k, n]) => { if (MEDICINAS[k]) gasto += MEDICINAS[k][2] * n; });
+    e.plantilla.concat(e.cofre || []).forEach(b => { if (b.objeto && OBJETOS[b.objeto]) gasto += OBJETOS[b.objeto].precio; });
+    return gasto + (e.piedras || 0) * PRECIO_PIEDRA;
+  }
+  const planReinicio = m => nacionales(m).filter(e => e.humano).map(e => {
+    const salida = inicialesDe(m, e);
+    return { equipo: e, gasto: gastoEnClub(e), dinero: Math.max(0, 25000 - gastoEnClub(e)), jugadores: suyos(m, e).map(b => ({ b, quitar: !salida.has(b.id) })) };
+  });
+  /* «quitar» son los números de los jugadores que se van. Los huecos se rellenan con jugadores normales. */
+  function reiniciarFichajes(m, quitar) {
+    devolverCesiones(m, false);
+    nacionales(m).filter(e => e.humano).forEach(e => {
+      const gasto = gastoEnClub(e);
+      const fuera = b => quitar.has(b.id);
+      e.plantilla.concat(e.cofre || []).filter(fuera).forEach(b => {
+        if (b.objeto) { e.objetos[b.objeto] = (e.objetos[b.objeto] || 0) + 1; b.objeto = ''; }
+      });
+      const quedan = e.plantilla.filter(b => !fuera(b));
+      const base = quedan.length ? quedan : e.plantilla;
+      const media = Math.round(base.reduce((s, b) => s + b.media, 0) / base.length) || 55;
+      e.plantilla = quedan;
+      e.cofre = (e.cofre || []).filter(b => !fuera(b));
+      const faltan = huecos(e).map(h => h.puesto).concat(BANQUILLO);
+      quedan.forEach(b => { const i = faltan.indexOf(b.puesto); if (i >= 0) faltan.splice(i, 1); });
+      while (e.plantilla.length < 16) {
+        const b = crearBicho(m, faltan.shift() || 'MED', media);
+        e.plantilla.push(b); anotarAlbum(e, b);
+      }
+      autoAlinear(e); fijarRoles(e);
+      Object.assign(e, { porVer: [], sobres: SOBRES_REINICIO, dinero: Math.max(0, 25000 - gasto), pide: null });
+      apunte(m, e, 'Reinicio de fichajes y dinero', 0);
+    });
+    m.traspasos = [];
+    m.pujas = [];
+  }
+
   function alCofre(e, id) {
     const i = e.plantilla.findIndex(b => b.id === id);
     if (i < 0) return 'No está en tu plantilla.';
@@ -1711,7 +1762,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, planReinicio, reiniciarFichajes, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

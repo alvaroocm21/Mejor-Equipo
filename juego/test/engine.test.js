@@ -714,3 +714,25 @@ test('sobres: las probabilidades dependen de la temporada y la jornada', () => {
   e.suerte = 100;
   assert.ok(tirar(50).filter(b => b.media >= 82).length === 150);
 });
+
+test('reinicio: fuera lo conseguido después, dinero inicial menos lo gastado en el club y cuatro sobres', () => {
+  [false, true].forEach(conMedia => {
+    const m = M.nuevoMundo(114), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+    if (conMedia) M.ponerMedia(m, e, 80);
+    const salida = e.plantilla.map(b => b.id);
+    for (let i = 0; i < 3; i++) { M.abrirSobre(m, e); while (e.porVer.length) M.decidirCarta(m, e, i < 2); }
+    M.fichar(m, e, e.mercado[0].id);
+    e.dinero = 900000;
+    assert.strictEqual(M.comprar(m, e, 'objeto', 'lente'), '');
+    const plan = M.planReinicio(m)[0];
+    const quitar = new Set(plan.jugadores.filter(x => x.quitar).map(x => x.b.id));
+    assert.ok(salida.every(id => !quitar.has(id)), 'se quitaría un inicial');
+    assert.ok(quitar.size >= 6);
+    M.reiniciarFichajes(m, quitar);
+    assert.deepStrictEqual(e.plantilla.map(b => b.id).sort(), salida.slice().sort());
+    assert.strictEqual(e.sobres, 4);
+    assert.strictEqual(e.dinero, 25000 - M.OBJETOS.lente.precio);
+    assert.strictEqual(e.objetos.lente, 1);
+    assert.strictEqual(M.once(e).length, 11);
+  });
+});
