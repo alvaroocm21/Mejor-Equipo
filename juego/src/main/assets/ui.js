@@ -349,8 +349,8 @@
     return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div><br>` +
       `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${M.PAPELES[M.papelDe(e, b)].nombre}<br>cobra ${eur(M.sueldo(b))}${b.cedido ? '<br>cedido' : ''}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
       (M.prestadosDe(mundo, e).length ? `<div class="panel"><h2>Cedidos fuera</h2><div class="suave">Vuelven al acabar la temporada.</div>${M.prestadosDe(mundo, e).map(x => `<div class="fila linea">${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.en.nombre)}</span></span><b>${x.b.media}</b></div>`).join('')}</div>` : '') +
-      `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla. También puedes guardar a alguien desde su ficha.</div><br>` +
-      `<div class="rejilla">${(e.cofre || []).map(b => boton(carta(b), 'sacar', b.id, 'sinmarco')).join('')}</div></div>`;
+      `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla a la plantilla, o mándala a la cantera para que entrene y juegue. También puedes guardar a alguien desde su ficha.</div><br>` +
+      `<div class="rejilla">${(e.cofre || []).map(b => `<div>${boton(carta(b), 'sacar', b.id, 'sinmarco')}${boton('A la cantera', 'aCantera', b.id, 'ancho')}</div>`).join('')}</div></div>`;
   }
 
   function vistaEntreno(e) {
@@ -859,6 +859,7 @@
   }
 
   const NOTAS = [
+    ['83.0', 'Del cofre se puede pasar a la cantera.'],
     ['82.0', 'La cantera entrena y juega cada jornada, y puedes bajar jugadores a ella.'],
     ['81.0', 'Los clubes de la máquina pelean por el título, el 4.º, el 8.º y la permanencia.'],
     ['80.0', 'Ordena el banquillo arrastrando las reservas. El archivo ya lee las evoluciones; si hay varias, toca una al azar.'],
@@ -1244,6 +1245,7 @@
       case 'pestana': pestana = d; break;
       case 'sacar': error = M.delCofre(e, id); break;
       case 'alCofre': error = M.alCofre(e, id); if (!error) cerrarModal(); break;
+      case 'aCantera': error = M.cofreACantera(e, id); if (!error) avisar('A la cantera.'); break;
       case 'bajar': error = M.bajarACantera(mundo, e, id); if (!error) { cerrarModal(); avisar('A la cantera.'); } break;
       case 'canjear': {
         const r = M.canjear(e, valorDe('codigo'));

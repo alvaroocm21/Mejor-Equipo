@@ -791,3 +791,11 @@ test('cantera: se puede bajar a alguien, juegan y entrenan cada jornada y no se 
   assert.strictEqual(M.subirJuvenil(m, e, titular.id), '');
   assert.ok(e.plantilla.includes(titular) && !titular.bajado);
 });
+
+test('del cofre a la cantera', () => {
+  const m = M.nuevoMundo(119), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo, id = e.plantilla[12].id;
+  M.alCofre(e, id);
+  assert.strictEqual(M.cofreACantera(e, id), '');
+  assert.ok(!e.cofre.some(b => b.id === id) && e.cantera.some(b => b.id === id && b.bajado));
+  assert.ok(M.cofreACantera(e, id));
+});
