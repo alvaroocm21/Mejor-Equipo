@@ -116,7 +116,8 @@
       const e = equipos[0];
       const campo = s.jugadores.filter(p => !p.lado), dentro = new Set(campo.map(p => p.bicho.id));
       if (sel === undefined) return '<h2>¿Quién sale?</h2><div class="lista">' + campo.map(p => `<button data-sale="${p.n}">${esc(p.bicho.nombre)} <small>${p.puesto} ${p.bicho.media} · Fís ${Math.round(p.fis)}</small></button>`).join('') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
-      return '<h2>¿Quién entra?</h2><div class="lista">' + e.plantilla.filter(b => !dentro.has(b.id)).map(b => `<button data-entra="${sel}:${b.id}">${esc(b.nombre)} <small>${b.puesto} ${b.media}</small></button>`).join('') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
+      const sale = s.jugadores.find(p => p.n === Number(sel));
+      return '<h2>¿Quién entra?</h2><div class="lista">' + M.paraPuesto(e.plantilla.filter(b => !dentro.has(b.id)), sale.puesto, sale.et).map(b => `<button data-entra="${sel}:${b.id}">${esc(b.nombre)} <small>${b.puesto} ${b.media}</small></button>`).join('') + '</div><button class="ancho" data-op2="menu">Atrás</button>';
     }
 
     const nombrePoder = k => J.PODERES[k].nombre;

@@ -616,8 +616,17 @@
     e.titulares[hueco] = id;
   }
 
-  /* El orden del banquillo es el de la plantilla: el que se arrastra ocupa el sitio de aquel sobre el que se suelta. */
+  /* El banquillo sale de mayor a menor media, salvo que lo hayas ordenado a mano. */
+  const porMedia = (a, b) => b.media - a.media;
+  const banquillo = e => { const l = e.plantilla.filter(b => !e.titulares.includes(b.id)); return e.ordenManual ? l : l.sort(porMedia); };
+  /* Para ponerlos en un puesto: primero los de ese puesto exacto, luego los de la línea y luego el resto. */
+  function paraPuesto(lista, puesto, et) {
+    const grupo = b => b.puesto !== puesto ? 2 : castigo(b, puesto, et) ? 1 : 0;
+    return lista.slice().sort((a, b) => !!a.baja - !!b.baja || grupo(a) - grupo(b) || mediaEn(b, puesto, et) - mediaEn(a, puesto, et));
+  }
+  /* A mano: el que se arrastra ocupa el sitio de aquel sobre el que se suelta. */
   function moverReserva(e, id, sobre) {
+    if (!e.ordenManual) { e.plantilla.sort(porMedia); e.ordenManual = true; }
     const de = e.plantilla.findIndex(b => b.id === id), a = e.plantilla.findIndex(b => b.id === sobre);
     if (de < 0 || a < 0 || de === a) return false;
     e.plantilla.splice(a, 0, e.plantilla.splice(de, 1)[0]);
@@ -1886,7 +1895,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

@@ -334,13 +334,13 @@
 
   function vistaFormacion(e) {
     const f = M.fuerza(e);
-    const reservas = e.plantilla.filter(b => !e.titulares.includes(b.id));
+    const reservas = M.banquillo(e);
     return titulo('formacion', 'Formación') +
       `<div class="panel">${boton('Mejor once', 'auto', '', 'verde ancho')}` +
       `<div class="fila pf"><span class="crece">Media ${f.media}</span><span class="crece">Ataque ${Math.round(f.ataque)}</span><span class="crece">Defensa ${Math.round(f.defensa)}</span><span>Química ${M.nivelQuimica(e)}/100</span></div>` +
       `<select id="capitan">${M.once(e).map(x => `<option value="${x.b.id}" ${x.b.id === capitanDe(e) ? 'selected' : ''}>Capitán: ${esc(x.b.nombre)}</option>`).join('')}</select></div>` +
       `<div class="campo-caja"><select id="formacion" class="esquina" aria-label="Formación">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${campo(e)}</div>` +
-      `<div class="panel reservas"><h2>Reservas</h2><div class="suave">Mantén pulsado y arrastra para ordenarlas.</div><br><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
+      `<div class="panel reservas"><h2>Reservas</h2><div class="suave">${e.ordenManual ? 'En tu orden.' : 'De mayor a menor media.'} Mantén pulsado y arrastra para ordenarlas a tu gusto.</div>${e.ordenManual ? boton('Ordenar de mayor a menor', 'porMedia', '', 'ancho') : ''}<br><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
   }
 
   function vistaPlantilla(e) {
@@ -859,6 +859,7 @@
   }
 
   const NOTAS = [
+    ['86.0', 'Al cambiar un jugador salen primero los de ese puesto, y el banquillo se ordena por media.'],
     ['85.0', 'Tu once ya no se cambia solo: si falta alguien, solo se rellena su puesto.'],
     ['84.0', 'Puedes echar a los de la cantera.'],
     ['83.0', 'Del cofre se puede pasar a la cantera.'],
@@ -1159,7 +1160,7 @@
 
   function elegirModal(e, i) {
     const x = M.huecos(e)[i];
-    const lista = e.plantilla.slice().sort((a, b) => (b.puesto === x.puesto) - (a.puesto === x.puesto) || b.media - a.media);
+    const lista = M.paraPuesto(e.plantilla, x.puesto, x.et);
     abrirModal(`<div class="panel"><h2>Elige ${x.et}</h2><div class="rejilla">` +
       lista.map(b => boton(carta(b, { media: M.mediaEn(b, M.huecos(e)[i].puesto, M.huecos(e)[i].et) }) + (e.titulares.includes(b.id) ? '<div class="suave">titular</div>' : ''), 'poner', i + ':' + b.id, 'sinmarco')).join('') +
       '</div>' + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
@@ -1222,6 +1223,7 @@
       case 'saltar': control.saltar(); return;
       case 'ficha': fichaModal(e, e.plantilla.find(x => x.id === id)); return;
       case 'hueco': elegirModal(e, id); return;
+      case 'porMedia': delete e.ordenManual; break;
       case 'poner': { const [i, quien] = d.split(':').map(Number); M.ponerTitular(e, i, quien); cerrarModal(); break; }
       case 'sobre': {
         const pendientes = (e.porVer || []).length;

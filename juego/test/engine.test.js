@@ -749,7 +749,9 @@ test('al reiniciar se sabe la media que tenía cada cuenta', () => {
 
 test('el banquillo se puede ordenar', () => {
   const m = M.nuevoMundo(116), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
-  const banco = () => e.plantilla.filter(b => !e.titulares.includes(b.id)).map(b => b.id);
+  const banco = () => M.banquillo(e).map(b => b.id);
+  const medias = () => M.banquillo(e).map(b => b.media);
+  assert.deepStrictEqual(medias(), medias().sort((a, b) => b - a));
   const antes = banco(), once = e.titulares.slice();
   assert.ok(M.moverReserva(e, antes[3], antes[0]));
   assert.deepStrictEqual(banco(), [antes[3], antes[0], antes[1], antes[2], ...antes.slice(4)]);
@@ -821,4 +823,13 @@ test('tu once no se cambia solo: vender, guardar o ceder solo toca el puesto que
   while (m.temporada === 1) { e.listo = true; M.jugarJornada(m); }
   const siguen = antes.map((id, i) => e.plantilla.some(b => b.id === id) ? i : -1).filter(i => i >= 0);
   siguen.forEach(i => assert.strictEqual(e.titulares[i], antes[i], 'puesto ' + i));
+});
+
+test('al cambiar a alguien salen primero los de ese puesto', () => {
+  const m = M.nuevoMundo(122), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.huecos(e).forEach(h => {
+    const l = M.paraPuesto(e.plantilla, h.puesto, h.et), grupos = l.map(b => b.puesto === h.puesto ? 0 : 1);
+    l.forEach((b, i) => { if (!i) assert.strictEqual(b.puesto, h.puesto, h.et); });
+    assert.deepStrictEqual(grupos, grupos.slice().sort(), h.et);
+  });
 });
