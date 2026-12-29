@@ -799,3 +799,10 @@ test('del cofre a la cantera', () => {
   assert.ok(!e.cofre.some(b => b.id === id) && e.cantera.some(b => b.id === id && b.bajado));
   assert.ok(M.cofreACantera(e, id));
 });
+
+test('echar de la cantera', () => {
+  const m = M.nuevoMundo(120), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo, id = e.cantera[1].id, plantilla = e.plantilla.length;
+  assert.strictEqual(M.echarDeCantera(e, id), '');
+  assert.ok(e.cantera.length === 2 && !e.cantera.some(b => b.id === id) && e.plantilla.length === plantilla);
+  assert.ok(M.echarDeCantera(e, id));
+});

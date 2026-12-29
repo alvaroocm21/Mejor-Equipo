@@ -475,7 +475,7 @@
     const f = e.filial;
     return titulo('cantera', 'Cantera') + mascota('Entrenan y juegan su partido cada jornada de liga. No cobran. Para bajar a alguien, abre su ficha.') +
       `<div class="panel"><h2>Último partido</h2>${f ? `<p><b>${f.goles.join(' - ')}</b> contra ${esc(f.rival)}</p>${f.autores.length ? `<div class="suave">Goles: ${esc(f.autores.join(', '))}</div>` : ''}` : '<div class="suave">Juegan al terminar la próxima jornada de liga.</div>'}<div class="suave">${e.cantera.length}/${M.MAX_CANTERA} en la cantera</div></div>` +
-      (e.cantera.map(b => `<div class="panel oferta">${carta(b)}<div><h2>${esc(b.nombre)}</h2><div class="suave">${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · puede llegar a ${b.potencial}<br>${b.partidos || 0} partido${b.partidos === 1 ? '' : 's'} · ${b.golesFilial || 0} gol${b.golesFilial === 1 ? '' : 'es'}${b.baja ? ` · de baja ${b.baja.n} jornada(s)` : ''}</div>${boton('Subir al primer equipo', 'subir', b.id, 'verde ancho')}</div></div>`).join('') ||
+      (e.cantera.map(b => `<div class="panel oferta">${carta(b)}<div><h2>${esc(b.nombre)}</h2><div class="suave">${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · puede llegar a ${b.potencial}<br>${b.partidos || 0} partido${b.partidos === 1 ? '' : 's'} · ${b.golesFilial || 0} gol${b.golesFilial === 1 ? '' : 'es'}${b.baja ? ` · de baja ${b.baja.n} jornada(s)` : ''}</div>${boton('Subir al primer equipo', 'subir', b.id, 'verde ancho')}${boton(confirmando === 'echar' + b.id ? '¿Seguro? Toca otra vez' : 'Echar', 'echar', b.id, 'rojo ancho')}</div></div>`).join('') ||
         '<div class="panel suave">No queda nadie. Baja a alguien o espera a la temporada que viene.</div>');
   }
 
@@ -859,6 +859,7 @@
   }
 
   const NOTAS = [
+    ['84.0', 'Puedes echar a los de la cantera.'],
     ['83.0', 'Del cofre se puede pasar a la cantera.'],
     ['82.0', 'La cantera entrena y juega cada jornada, y puedes bajar jugadores a ella.'],
     ['81.0', 'Los clubes de la máquina pelean por el título, el 4.º, el 8.º y la permanencia.'],
@@ -1173,7 +1174,7 @@
     const a = b.dataset.a, d = b.dataset.d, id = Number(d);
     const e = yo === null ? null : mundo.equipos[yo];
     const clave = a === 'vender' || a === 'clausula' || a === 'cesion' || a === 'prestar' || a === 'retirar' || (a === 'borrar' && d !== '') ? a + d : a;
-    if (['reiniciar', 'borrar', 'vender', 'clausula', 'cesion', 'prestar', 'retirar', 'liga20', 'deshacerReinicio'].includes(a) && confirmando !== clave) {
+    if (['reiniciar', 'borrar', 'vender', 'clausula', 'cesion', 'prestar', 'retirar', 'liga20', 'deshacerReinicio', 'echar'].includes(a) && confirmando !== clave) {
       confirmando = clave;
       if (a === 'clausula' || a === 'cesion') rivalModal(e, mundo.equipos[Number(d.split(':')[0])]);
       else if ((a === 'vender' || a === 'prestar') && modal.style.display === 'block') fichaModal(e, e.plantilla.find(x => x.id === id));
@@ -1246,6 +1247,7 @@
       case 'sacar': error = M.delCofre(e, id); break;
       case 'alCofre': error = M.alCofre(e, id); if (!error) cerrarModal(); break;
       case 'aCantera': error = M.cofreACantera(e, id); if (!error) avisar('A la cantera.'); break;
+      case 'echar': error = M.echarDeCantera(e, id); if (!error) avisar('Ya no está en el club.'); break;
       case 'bajar': error = M.bajarACantera(mundo, e, id); if (!error) { cerrarModal(); avisar('A la cantera.'); } break;
       case 'canjear': {
         const r = M.canjear(e, valorDe('codigo'));
