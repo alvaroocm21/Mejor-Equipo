@@ -144,3 +144,23 @@ test('medias hasta 150 y media propia de la mega', () => {
   assert.ok(f.media <= 121);
   D.propias([]); D.ajustes({});
 });
+
+test('evoluciones del archivo: con varias, a cada jugador le toca una al azar', () => {
+  const { filas } = I.leer('nombre;tipo;minima;maxima;evoluciona_a\nZorro;Normal;50;60;Aqua,Rayo,Pyro\nAqua;Agua;70;80;\nRayo;Eléctrico;70;80;\nPyro;Fuego;70;80;', M.TIPOS);
+  const r = I.aplicar(filas, [], {}, D.especies, {});
+  D.propias(r.propias);
+  D.ajustes(r.ajustes);
+  const [zorro, ...hijas] = r.propias.map(p => D.especie(p.id));
+  assert.deepStrictEqual(zorro.ramas, hijas.map(h => h.id));
+  hijas.forEach(h => assert.strictEqual(h.de, zorro.id, h.nombre));
+  const m = M.nuevoMundo(51), salen = new Set();
+  for (let i = 0; i < 80; i++) {
+    const b = M.crearBicho(m, 'DEL', 55);
+    Object.assign(b, { especie: zorro.id, media: 68, potencial: 90, forma: 0 });
+    assert.ok(M.evolucionar(b));
+    salen.add(b.especie);
+  }
+  assert.deepStrictEqual([...salen].sort(), hijas.map(h => h.id).sort());
+  D.propias([]);
+  D.ajustes({});
+});

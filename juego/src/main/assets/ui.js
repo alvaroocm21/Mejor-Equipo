@@ -185,7 +185,7 @@
       [t[de], t[a]] = [t[a], t[de]];
     } else if (a !== null) M.ponerTitular(e, a, Number(m.origen.dataset.d));
     else if (de !== null) M.ponerTitular(e, de, Number(d.dataset.d));
-    else return;
+    else if (!M.moverReserva(e, Number(m.origen.dataset.d), Number(d.dataset.d))) return;
     guardar();
     pintar();
   });
@@ -340,7 +340,7 @@
       `<div class="fila pf"><span class="crece">Media ${f.media}</span><span class="crece">Ataque ${Math.round(f.ataque)}</span><span class="crece">Defensa ${Math.round(f.defensa)}</span><span>Química ${M.nivelQuimica(e)}/100</span></div>` +
       `<select id="capitan">${M.once(e).map(x => `<option value="${x.b.id}" ${x.b.id === capitanDe(e) ? 'selected' : ''}>Capitán: ${esc(x.b.nombre)}</option>`).join('')}</select></div>` +
       `<div class="campo-caja"><select id="formacion" class="esquina" aria-label="Formación">${Object.keys(M.FORMACIONES).map(k => `<option ${k === e.formacion ? 'selected' : ''}>${k}</option>`).join('')}</select>${campo(e)}</div>` +
-      `<div class="panel reservas"><h2>Reservas</h2><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
+      `<div class="panel reservas"><h2>Reservas</h2><div class="suave">Mantén pulsado y arrastra para ordenarlas.</div><br><div class="rejilla">${reservas.map(b => boton(carta(b), 'ficha', b.id, 'sinmarco')).join('')}</div></div>`;
   }
 
   function vistaPlantilla(e) {
@@ -689,10 +689,15 @@
       boton('Guardar', 'guardarAjuste', x.id, 'verde ancho') + (ajustes[x.id] ? boton('Volver a lo automático', 'quitarAjuste', x.id, 'ancho') : '') + '</div>';
   }
 
-  function cadenaDe(x) {
+  /* La cadena evolutiva por etapas; en una etapa puede haber varias a elegir. */
+  function etapasDe(x) {
     while (x.de) x = D.especie(x.de);
-    const nombres = [];
-    for (; x; x = D.especie(x.a)) nombres.push(esc(x.nombre));
+    const etapas = [];
+    for (let l = [x]; l.length && etapas.length < 10; l = l.flatMap(y => (y.ramas || [y.a]).map(id => D.especie(id)).filter(Boolean))) etapas.push(l);
+    return etapas;
+  }
+  function cadenaDe(x) {
+    const nombres = etapasDe(x).map(l => l.map(y => esc(y.nombre)).join(' / '));
     return nombres.length > 1 ? 'Cadena: ' + nombres.join(' ▶ ') : 'No evoluciona.';
   }
 
@@ -720,7 +725,7 @@
       if (otra === a && f.de !== id) f.de = null;
       if (otra === de && f.a !== id) f.a = null;
     });
-    nuevos[id] = { min, max, precio, de, a, tipo: valorDe('ajTipo') || null, tipo2: valorDe('ajTipo') && valorDe('ajTipo2') || null, img: (ajustes[id] || {}).img || null, mega: (ajustes[id] || {}).mega || null, comodin: (ajustes[id] || {}).comodin || false };
+    nuevos[id] = { min, max, precio, de, a, tipo: valorDe('ajTipo') || null, tipo2: valorDe('ajTipo') && valorDe('ajTipo2') || null, img: (ajustes[id] || {}).img || null, mega: (ajustes[id] || {}).mega || null, comodin: (ajustes[id] || {}).comodin || false, ramas: a && a === (ajustes[id] || {}).a ? ajustes[id].ramas || null : null };
     const tipoAntes = D.especie(id).tipo;
     Object.keys(nuevos).forEach(k => { if (Object.values(nuevos[k]).every(v => v === null || v === undefined)) delete nuevos[k]; });
     D.ajustes(nuevos);
@@ -852,6 +857,7 @@
   }
 
   const NOTAS = [
+    ['80.0', 'Ordena el banquillo arrastrando las reservas. El archivo ya lee las evoluciones; si hay varias, toca una al azar.'],
     ['79.0', 'Al reiniciar, cada cuenta conserva la media que le pusiste.'],
     ['78.0', 'Reiniciar todo manteniendo tus cuentas, y el MCO ya no va en línea con los MC.'],
     ['77.0', 'Botón para quitar fichajes, volver al dinero inicial y dar 4 sobres a todas las cuentas.'],
@@ -1049,7 +1055,7 @@
     const objetos = Object.keys(M.OBJETOS).filter(k => e.objetos[k] || b.objeto === k);
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
       `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))} por jornada${b.pacto && b.pacto !== 1 ? ` (${b.pacto > 1 ? '+' : ''}${Math.round((b.pacto - 1) * 100)} %)` : ''}` +
-      (sig ? `<br>Evoluciona a ${e.album.includes(sig.id) ? sig.nombre : '???'} al llegar a ${sig.base - 2}` : '') + '</div>' +
+      (sig ? `<br>Evoluciona ${esp.ramas ? 'al azar a ' : 'a '}${(esp.ramas || [sig.id]).map(id => e.album.includes(id) ? D.especie(id).nombre : '???').join(', ')} al llegar a ${[...new Set(M.umbrales(b.especie))].join('–')}` : '') + '</div>' +
       boton(M.puedeHablar(mundo, b) ? 'Negociar sueldo' : 'Sueldo: ya habéis hablado hace poco', 'negociar', b.id, 'amarillo ancho', !M.puedeHablar(mundo, b)) +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
@@ -1072,12 +1078,10 @@
     let x = D.especie(id);
     if (!e.album.includes(id)) { avisar('Aún no la has conseguido.'); return; }
     const elegida = x;
-    while (x.de) x = D.especie(x.de);
-    const cadena = [];
-    for (; x; x = D.especie(x.a)) cadena.push(x);
+    const cadena = etapasDe(x);
     abrirModal(`<div class="panel" style="text-align:center"><div class="revelar">${foto(comoBicho(elegida), 160)}</div><h2>${elegida.id}. ${elegida.nombre}</h2>` + (elegida.tux ? `<div class="suave">Dibujo de ${esc(elegida.autor)} (Tuxemon)</div>` : '') +
       `<div>${nombreTipo(elegida)} · ${D.RAREZAS[elegida.rareza]} · media ${elegida.base}</div>` +
-      (cadena.length > 1 ? `<div class="cadena">${cadena.map(c => `<div>${foto(comoBicho(c), 56, !e.album.includes(c.id))}<small>${e.album.includes(c.id) ? c.nombre : '???'}</small></div>`).join('<b>▶</b>')}</div>` : '') +
+      (cadena.length > 1 ? `<div class="cadena">${cadena.map(l => l.map(c => `<div>${foto(comoBicho(c), 56, !e.album.includes(c.id))}<small>${e.album.includes(c.id) ? c.nombre : '???'}</small></div>`).join('')).join('<b>▶</b>')}</div>` : '') +
       boton('Valoración y precio', 'ajustar', elegida.id, 'ancho') + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
 

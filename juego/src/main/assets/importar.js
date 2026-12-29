@@ -130,8 +130,21 @@
       if (Object.keys(a).length) ajustes[n] = a;
       tocadas.add(n);
     });
-    // Las evoluciones se definirán más adelante: se quitan las que se pusieran desde un archivo anterior.
-    filas.filter(x => x.a).forEach(x => { const n = id(x.nombre); if (ajustes[n]) delete ajustes[n].a; });
+    // Evoluciones, cuando ya existen todas. «Vaporeon,Jolteon»: evoluciona a una de ellas al azar.
+    filas.filter(x => x.a).forEach(x => {
+      const n = id(x.nombre);
+      if (!n) return;
+      const destinos = [...new Set(String(x.a).split(/[,|]/).map(v => id(v.trim().slice(0, 16))).filter(v => v && v !== n))];
+      const a = Object.assign({}, ajustes[n]);
+      delete a.a; delete a.ramas;
+      if (destinos.length) {
+        a.a = destinos[0];
+        if (destinos.length > 1) a.ramas = destinos;
+        destinos.forEach(v => { if (ajustes[v]) delete ajustes[v].de; });
+        tocadas.add(n);
+      }
+      if (Object.keys(a).length) ajustes[n] = a; else delete ajustes[n];
+    });
     // Imágenes sueltas cuyo nombre coincide con una criatura tuya.
     Object.keys(imagenes).filter(k => !usadas.has(k)).forEach(k => {
       const p = propias.find(q => !q.oculta && llano(q.nombre) === k);

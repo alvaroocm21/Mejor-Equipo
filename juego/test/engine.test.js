@@ -746,3 +746,14 @@ test('al reiniciar se sabe la media que tenía cada cuenta', () => {
   for (let i = 0; i < 3; i++) { M.abrirSobre(m, e); while (e.porVer.length) M.decidirCarta(m, e, true); }
   assert.ok(Math.abs(M.mediaPedida(e) - 90) <= 1, 'media ' + M.mediaPedida(e));
 });
+
+test('el banquillo se puede ordenar', () => {
+  const m = M.nuevoMundo(116), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const banco = () => e.plantilla.filter(b => !e.titulares.includes(b.id)).map(b => b.id);
+  const antes = banco(), once = e.titulares.slice();
+  assert.ok(M.moverReserva(e, antes[3], antes[0]));
+  assert.deepStrictEqual(banco(), [antes[3], antes[0], antes[1], antes[2], ...antes.slice(4)]);
+  M.moverReserva(e, antes[3], antes[2]);
+  assert.deepStrictEqual(banco(), antes);
+  assert.deepStrictEqual(e.titulares, once);
+});

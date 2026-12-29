@@ -99,6 +99,15 @@
     // Primero se cortan los «Ninguna» y después se unen las parejas elegidas.
     lista.forEach(([x, f]) => { if (f.de === 0) cortarDe(x); if (f.a === 0) cortarA(x); });
     lista.forEach(([x, f]) => { if (puesto(f.de) && f.de) unir(porId.get(f.de), x); if (puesto(f.a) && f.a) unir(x, porId.get(f.a)); });
+    // Varias evoluciones posibles: todas cuelgan de la misma criatura.
+    especies.forEach(e => { delete e.ramas; });
+    lista.forEach(([x, f]) => {
+      if (!f.ramas || x.a !== f.ramas[0]) return;
+      const vuelve = y => { for (let k = 0; y && k < 20; k++, y = porId.get(y.a)) if (y === x) return true; return false; };
+      const otras = f.ramas.slice(1).map(id => porId.get(id)).filter(y => y && !vuelve(y));
+      otras.forEach(y => { cortarDe(y); y.de = x.id; });
+      if (otras.length) x.ramas = [x.a, ...otras.map(y => y.id)];
+    });
     // Ninguna cadena puede dar la vuelta.
     especies.forEach(e => {
       const vistas = new Set([e.id]);
@@ -107,7 +116,7 @@
         vistas.add(y.a);
       }
     });
-    especies.forEach(e => { if (e.de && (!porId.get(e.de) || porId.get(e.de).a !== e.id)) e.de = 0; });
+    especies.forEach(e => { if (e.de && (!porId.get(e.de) || porId.get(e.de).a !== e.id && !(porId.get(e.de).ramas || []).includes(e.id))) e.de = 0; });
   }
   const ajuste = id => fijados[id];
   const api = { imagenValida, especies, RAREZAS, propias, ajustes, ajuste, especie: id => porId.get(id) };

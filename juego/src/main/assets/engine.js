@@ -312,14 +312,25 @@
 
   /* Cambia de forma cuando su media alcanza la de la siguiente etapa. */
   function evolucionar(b, forzar) {
-    const esp = D.especie(b.especie), sig = esp && D.especie(esp.a);
+    const esp = D.especie(b.especie);
+    // Con varias evoluciones, a cada jugador le toca una al azar y se le queda apuntada.
+    if (esp && esp.ramas && !esp.ramas.includes(b.rama)) b.rama = esp.ramas[Math.floor(Math.random() * esp.ramas.length)];
+    const sig = esp && D.especie(esp.ramas ? b.rama : esp.a);
     if (!sig || (!forzar && b.media - (b.forma || 0) < minimo(sig) - 2)) return null;
     const antes = b.nombre;
     poner(b, sig);
+    delete b.rama;
     if (forzar) b.media = acotar(Math.max(b.media + 3, sig.base - 2), 1, tope(b));
     b.potencial = Math.max(b.potencial, b.media);
     ceñir(b);
     return `¡${antes} ha evolucionado a ${b.nombre}!`;
+  }
+
+  /* La media a la que evoluciona en cada caso; con varias posibles, de la más temprana a la más tardía. */
+  function umbrales(especie) {
+    const esp = D.especie(especie);
+    const v = (esp && (esp.ramas || [esp.a]) || []).map(id => D.especie(id)).filter(Boolean).map(s => minimo(s) - 2);
+    return v.length ? [Math.min(...v), Math.max(...v)] : null;
   }
 
   /* El dinero se guarda en miles de euros: 25000 son 25 millones. */
@@ -589,6 +600,14 @@
     const otro = e.titulares.indexOf(id);
     if (otro >= 0) e.titulares[otro] = e.titulares[hueco];
     e.titulares[hueco] = id;
+  }
+
+  /* El orden del banquillo es el de la plantilla: el que se arrastra ocupa el sitio de aquel sobre el que se suelta. */
+  function moverReserva(e, id, sobre) {
+    const de = e.plantilla.findIndex(b => b.id === id), a = e.plantilla.findIndex(b => b.id === sobre);
+    if (de < 0 || a < 0 || de === a) return false;
+    e.plantilla.splice(a, 0, e.plantilla.splice(de, 1)[0]);
+    return true;
   }
 
   function fuerza(e) {
@@ -1754,7 +1773,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
