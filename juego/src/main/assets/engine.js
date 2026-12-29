@@ -48,7 +48,7 @@
   });
   const D4 = ['LI', 'DFC', 'DFC', 'LD'], D5 = ['CI', 'DFC', 'DFC', 'DFC', 'CD'], D3 = ['DFC', 'DFC', 'DFC'];
   Object.assign(FORMACIONES, {
-    '4-3-3 ofensiva': [POR, ...linea('DEF', 73, D4), ...linea('MED', 48, ['MC', 'MCO', 'MC']), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
+    '4-3-3 ofensiva': [POR, ...linea('DEF', 73, D4), hueco('MED', 'MC', 21, 49), hueco('MED', 'MCO', 50, 33), hueco('MED', 'MC', 79, 49), ...linea('DEL', 16, ['EI', 'DC', 'ED'])],
     '4-2-3-1': [POR, ...linea('DEF', 73, D4), ...linea('MED', 53, ['MCD', 'MCD']), ...linea('MED', 32, ['MI', 'MCO', 'MD']), ...linea('DEL', 12, ['DC'])],
     '4-1-4-1': [POR, ...linea('DEF', 73, D4), ...linea('MED', 54, ['MCD']), ...linea('MED', 34, ['MI', 'MC', 'MC', 'MD']), ...linea('DEL', 12, ['DC'])],
     '4-5-1': [POR, ...linea('DEF', 73, D4), ...linea('MED', 44, ['MI', 'MC', 'MCD', 'MC', 'MD']), ...linea('DEL', 14, ['DC'])],
@@ -465,6 +465,14 @@
   const renovarMercado = m => { delete m.mercado; m.equipos.forEach(e => { if (e.humano) e.mercado = mercadoNuevo(m); }); };
   const enVenta = m => m.equipos.reduce((l, e) => l.concat(e.mercado || []), []);
 
+  /* Pone un club de la máquina a nombre de una cuenta, como recién empezada. */
+  function estrenar(m, e, nombre, color, pin) {
+    Object.assign(e, { objetivo: null, likes: 0, metas: 0, eventos: {}, rival: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 25000, avisos: [], titulos: 0, sobres: 3 });
+    prepararClub(m, e);
+    e.mercado = mercadoNuevo(m);
+    carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
+  }
+
   /* Crear una cuenta = quedarse con uno de los equipos de la máquina. */
   function crearPerfil(m, nombre, color, pin) {
     nombre = String(nombre || '').trim().slice(0, 24);
@@ -473,10 +481,7 @@
     if (pin && !/^\d{4}$/.test(pin)) return { error: 'El PIN son 4 cifras (o nada).' };
     const e = m.equipos.find(x => !x.humano && !x.extranjero);
     if (!e) return { error: 'No quedan plazas en la liga.' };
-    Object.assign(e, { objetivo: null, likes: 0, metas: 0, eventos: {}, rival: null, guia: 0, cofre: [], codigos: [], lineas: {}, gratis: 0, porVer: [], nombre, color, pin: pin || '', humano: true, listo: false, dinero: 25000, avisos: [], titulos: 0, sobres: 3 });
-    prepararClub(m, e);
-    e.mercado = mercadoNuevo(m);
-    carta(e, 'La directiva', 'Bienvenido', `El ${nombre} es tuyo. Coloca tu once, ficha y mejora el estadio. ¡Suerte!`);
+    estrenar(m, e, nombre, color, pin);
     return { equipo: e };
   }
 
@@ -1254,55 +1259,30 @@
     return { texto: `¡${b.nombre} ya es tuyo!` };
   }
 
-  /* ---- quitar lo conseguido después de empezar y volver al dinero inicial ---- */
+  /* ---- reiniciar todo: liga nueva con las mismas cuentas ---- */
   const SOBRES_REINICIO = 4;
-  const suyos = (m, e) => e.plantilla.filter(b => !b.cedido).concat(e.cofre || [], prestadosDe(m, e).map(x => x.b));
-  /* No se guarda de dónde salió cada uno: los de salida nacieron seguidos, así que son el tramo de 16 números con más jugadores. */
-  function inicialesDe(m, e) {
-    const ids = suyos(m, e).map(b => b.id).sort((a, b) => a - b);
-    let mejor = [];
-    ids.forEach(de => { const tramo = ids.filter(id => id >= de && id < de + 16); if (tramo.length > mejor.length) mejor = tramo; });
-    return new Set(mejor);
-  }
-  /* Lo gastado en mejoras del estadio y en objetos que sigue teniendo. */
-  function gastoEnClub(e) {
-    let gasto = 0;
-    Object.keys(e.estadio).forEach(k => { for (let n = 0; n < e.estadio[k]; n++) gasto += costeArea({ estadio: { [k]: n } }, k); });
-    Object.entries(e.objetos || {}).forEach(([k, n]) => { if (OBJETOS[k]) gasto += OBJETOS[k].precio * n; });
-    Object.entries(e.medicinas || {}).forEach(([k, n]) => { if (MEDICINAS[k]) gasto += MEDICINAS[k][2] * n; });
-    e.plantilla.concat(e.cofre || []).forEach(b => { if (b.objeto && OBJETOS[b.objeto]) gasto += OBJETOS[b.objeto].precio; });
-    return gasto + (e.piedras || 0) * PRECIO_PIEDRA;
-  }
-  const planReinicio = m => nacionales(m).filter(e => e.humano).map(e => {
-    const salida = inicialesDe(m, e);
-    return { equipo: e, gasto: gastoEnClub(e), dinero: Math.max(0, 25000 - gastoEnClub(e)), jugadores: suyos(m, e).map(b => ({ b, quitar: !salida.has(b.id) })) };
-  });
-  /* «quitar» son los números de los jugadores que se van. Los huecos se rellenan con jugadores normales. */
-  function reiniciarFichajes(m, quitar) {
-    devolverCesiones(m, false);
-    nacionales(m).filter(e => e.humano).forEach(e => {
-      const gasto = gastoEnClub(e);
-      const fuera = b => quitar.has(b.id);
-      e.plantilla.concat(e.cofre || []).filter(fuera).forEach(b => {
-        if (b.objeto) { e.objetos[b.objeto] = (e.objetos[b.objeto] || 0) + 1; b.objeto = ''; }
-      });
-      const quedan = e.plantilla.filter(b => !fuera(b));
-      const base = quedan.length ? quedan : e.plantilla;
-      const media = Math.round(base.reduce((s, b) => s + b.media, 0) / base.length) || 55;
-      e.plantilla = quedan;
-      e.cofre = (e.cofre || []).filter(b => !fuera(b));
-      const faltan = huecos(e).map(h => h.puesto).concat(BANQUILLO);
-      quedan.forEach(b => { const i = faltan.indexOf(b.puesto); if (i >= 0) faltan.splice(i, 1); });
-      while (e.plantilla.length < 16) {
-        const b = crearBicho(m, faltan.shift() || 'MED', media);
-        e.plantilla.push(b); anotarAlbum(e, b);
-      }
-      autoAlinear(e); fijarRoles(e);
-      Object.assign(e, { porVer: [], sobres: SOBRES_REINICIO, dinero: Math.max(0, 25000 - gasto), pide: null });
-      apunte(m, e, 'Reinicio de fichajes y dinero', 0);
+  function reiniciarTodo(m, semilla) {
+    const n = nuevoMundo(semilla);
+    // Los clubes de la máquina conservan el nombre y el escudo que les hayas puesto.
+    m.equipos.forEach(q => {
+      const d = n.equipos[q.id];
+      if (d && !q.humano && !q.extranjero) Object.assign(d, { nombre: q.nombre, color: q.color }, q.escudo ? { escudo: q.escudo } : {});
     });
-    m.traspasos = [];
-    m.pujas = [];
+    const cuentas = m.equipos.filter(q => q.humano);
+    cuentas.forEach(q => {
+      const d = n.equipos[q.id];
+      estrenar(n, d, q.nombre, q.color, q.pin);
+      if (q.escudo) d.escudo = q.escudo;
+      if (q.suerte !== undefined) d.suerte = q.suerte;
+      empezarCon(d, q.formacion);
+      d.sobres = SOBRES_REINICIO;
+    });
+    cuentas.forEach(q => {
+      const gran = q.rival === null || q.rival === undefined ? null : m.equipos[q.rival];
+      const nuevo = gran && n.equipos.find(x => x.nombre === gran.nombre);
+      if (nuevo) n.equipos[q.id].rival = nuevo.id;
+    });
+    return n;
   }
 
   function alCofre(e, id) {
@@ -1762,7 +1742,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, planReinicio, reiniciarFichajes, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, reiniciarTodo, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

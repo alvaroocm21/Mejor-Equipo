@@ -715,24 +715,24 @@ test('sobres: las probabilidades dependen de la temporada y la jornada', () => {
   assert.ok(tirar(50).filter(b => b.media >= 82).length === 150);
 });
 
-test('reinicio: fuera lo conseguido después, dinero inicial menos lo gastado en el club y cuatro sobres', () => {
-  [false, true].forEach(conMedia => {
-    const m = M.nuevoMundo(114), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
-    if (conMedia) M.ponerMedia(m, e, 80);
-    const salida = e.plantilla.map(b => b.id);
-    for (let i = 0; i < 3; i++) { M.abrirSobre(m, e); while (e.porVer.length) M.decidirCarta(m, e, i < 2); }
-    M.fichar(m, e, e.mercado[0].id);
-    e.dinero = 900000;
-    assert.strictEqual(M.comprar(m, e, 'objeto', 'lente'), '');
-    const plan = M.planReinicio(m)[0];
-    const quitar = new Set(plan.jugadores.filter(x => x.quitar).map(x => x.b.id));
-    assert.ok(salida.every(id => !quitar.has(id)), 'se quitaría un inicial');
-    assert.ok(quitar.size >= 6);
-    M.reiniciarFichajes(m, quitar);
-    assert.deepStrictEqual(e.plantilla.map(b => b.id).sort(), salida.slice().sort());
-    assert.strictEqual(e.sobres, 4);
-    assert.strictEqual(e.dinero, 25000 - M.OBJETOS.lente.precio);
-    assert.strictEqual(e.objetos.lente, 1);
-    assert.strictEqual(M.once(e).length, 11);
-  });
+test('reiniciar todo: mismas cuentas, liga y plantillas nuevas, 25M y cuatro sobres', () => {
+  const m = M.nuevoMundo(114), a = M.crearPerfil(m, 'Uno', '#123456', '1234').equipo;
+  const b = M.crearPerfil(m, 'Real Marisma 2', '#000000', '').equipo;
+  M.empezarCon(a, '3-5-2');
+  M.renombrarClub(m, 5, 'Mi Clásico');
+  a.rival = 5; a.dinero = 900000; a.estadio.gradas = 3; a.objetos.lente = 2;
+  for (let i = 0; i < 3; i++) { a.listo = b.listo = true; M.jugarJornada(m); }
+  const n = M.reiniciarTodo(m, 7);
+  const x = n.equipos[a.id], y = n.equipos[b.id];
+  assert.deepStrictEqual([x.nombre, x.color, x.pin, x.formacion, x.dinero, x.sobres, x.estadio.gradas, x.objetos.lente, y.nombre],
+    ['Uno', '#123456', '1234', '3-5-2', 25000, 4, 0, undefined, 'Real Marisma 2']);
+  assert.strictEqual(n.jornada, 0);
+  assert.strictEqual(n.equipos[x.rival].nombre, 'Mi Clásico');
+  assert.strictEqual(n.equipos.filter(q => q.humano).length, 2);
+  assert.strictEqual(M.once(x).length, 11);
+});
+
+test('con MCO, los MC van por detrás', () => {
+  Object.entries(M.FORMACIONES).forEach(([k, f]) => f.filter(h => h.et === 'MCO').forEach(o =>
+    f.filter(h => h.et === 'MC').forEach(c => assert.ok(c.y - o.y >= 10, k))));
 });

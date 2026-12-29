@@ -237,8 +237,8 @@
         : '<label>Restaurar una copia</label><input id="copia" type="file">') + '</div>';
     h += `<div class="panel suave">${D.especies.filter(x => x.tux).length} criaturas son del proyecto <b>Tuxemon</b> (tuxemon.org), con licencias Creative Commons (creativecommons.org/licenses), recortadas.` +
       `<details><summary>Ver autores</summary>${window.Tux.map(x => `<div>${esc(x.n)}: ${esc(x.autor)} (${x.lic})</div>`).join('')}</details></div>`;
-    if (mundo.equipos.some(e => e.humano)) h += `<div class="panel"><h2>Volver a empezar los fichajes</h2><div class="suave">Quita lo conseguido después de crear cada cuenta, devuelve el dinero inicial (menos lo gastado en objetos y estadio) y da 4 sobres a todas. La liga sigue igual. Antes verás la lista.</div>` +
-      boton('Ver qué se quita', 'verReinicio', '', 'amarillo ancho') +
+    if (mundo.equipos.some(e => e.humano)) h += `<div class="panel"><h2>Reiniciar todo</h2><div class="suave">Liga nueva desde la jornada 1 con tus mismas cuentas: plantillas nuevas, dinero inicial, 4 sobres y sin objetos ni mejoras.</div>` +
+      boton('Reiniciar todo', 'verReinicio', '', 'rojo ancho') +
       (localStorage.getItem(ANTES) ? boton(confirmando === 'deshacerReinicio' ? 'Toca otra vez: vuelve todo a como estaba antes' : 'Deshacer el último reinicio', 'deshacerReinicio', '', 'ancho') : '') + '</div>';
     h += boton(confirmando === 'reiniciar' ? 'Toca otra vez para borrarlo TODO' : 'Empezar de cero', 'reiniciar', '', 'rojo ancho');
     return h;
@@ -852,6 +852,7 @@
   }
 
   const NOTAS = [
+    ['78.0', 'Reiniciar todo manteniendo tus cuentas, y el MCO ya no va en línea con los MC.'],
     ['77.0', 'Botón para quitar fichajes, volver al dinero inicial y dar 4 sobres a todas las cuentas.'],
     ['76.0', 'Precios, sobres y colores de las cartas ajustados a medias de 0 a 125.'],
     ['75.0', 'Los sobres reparten como en los grandes mánager, y la Tienda enseña las probabilidades.'],
@@ -1110,13 +1111,10 @@
       '<p class="suave">Si dice que no, se molesta, y puede que pida más.</p>' + boton('Cancelar', 'ficha', b.id, 'ancho') + '</div>');
   }
 
-  /* Se enseña lo que se va a quitar; desmarcando se salva a quien haga falta. */
   function reinicioModal() {
-    abrirModal(`<div class="panel"><h2>Se quitarán los marcados</h2><p class="suave">No queda apuntado de dónde salió cada uno, así que repásalo: desmarca a quien quieras conservar.</p>` +
-      M.planReinicio(mundo).map(x => `<h2>${esc(x.equipo.nombre)}</h2><div class="suave">Dinero: ${eur(x.dinero)}${x.gasto ? ` (25M menos ${eur(x.gasto)} en objetos y estadio)` : ''} · 4 sobres</div>` +
-        x.jugadores.slice().sort((a, b) => b.quitar - a.quitar || b.b.media - a.b.media).map(({ b, quitar }) =>
-          `<label class="casilla fila linea">${foto(b, 32)}<span class="crece">${esc(b.nombre)} <span class="suave">${b.puesto} · ${b.media}</span></span><input type="checkbox" class="quitar" value="${b.id}" ${quitar ? 'checked' : ''}></label>`).join('')).join('') +
-      boton('Quitar los marcados', 'aplicarReinicio', '', 'rojo ancho') + boton('Cancelar', 'cerrar', '', 'ancho') + '</div>');
+    abrirModal(`<div class="panel"><h2>¿Reiniciar todo?</h2><p>${mundo.equipos.filter(e => e.humano).map(e => esc(e.nombre)).join(', ')}: empezáis de cero con 25M y 4 sobres. Se pierden jugadores, dinero, estadio, objetos y clasificación.</p>` +
+      '<label>Media de las plantillas nuevas (vacío: la normal)</label><input id="mediaReinicio" type="number" inputmode="numeric" min="1" max="150">' +
+      boton('Sí, reiniciar todo', 'aplicarReinicio', '', 'rojo ancho') + boton('Cancelar', 'cerrar', '', 'ancho') + '</div>');
   }
 
   function escenaModal(e) {
@@ -1353,9 +1351,12 @@
       }
       case 'verReinicio': reinicioModal(); return;
       case 'aplicarReinicio': {
-        const quitar = new Set([...document.querySelectorAll('#modal input.quitar:checked')].map(x => Number(x.value)));
+        const media = valorDe('mediaReinicio').trim();
+        if (media && !(Number(media) >= 1 && Number(media) <= 150)) { avisar('La media va de 1 a 150.'); return; }
         try { localStorage.setItem(ANTES, JSON.stringify(mundo)); } catch (x) { error = 'No hay sitio para guardar la copia de antes: no he tocado nada.'; break; }
-        M.reiniciarFichajes(mundo, quitar); cerrarModal(); avisar('Hecho. Todas las cuentas tienen 4 sobres.'); arriba = true; break;
+        mundo = M.reiniciarTodo(mundo, Date.now() | 0);
+        if (media) mundo.equipos.filter(q => q.humano).forEach(q => { M.ponerMedia(mundo, q, media, true); M.empezarCon(q, q.formacion); });
+        cerrarModal(); cerrarSesion(); avisar('Todo reiniciado. Cada cuenta tiene 4 sobres.'); arriba = true; break;
       }
       case 'deshacerReinicio': {
         const antes = M.migrar(JSON.parse(localStorage.getItem(ANTES)));
