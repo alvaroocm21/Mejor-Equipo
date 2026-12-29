@@ -736,3 +736,13 @@ test('con MCO, los MC van por detrás', () => {
   Object.entries(M.FORMACIONES).forEach(([k, f]) => f.filter(h => h.et === 'MCO').forEach(o =>
     f.filter(h => h.et === 'MC').forEach(c => assert.ok(c.y - o.y >= 10, k))));
 });
+
+test('al reiniciar se sabe la media que tenía cada cuenta', () => {
+  const m = M.nuevoMundo(115), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ponerMedia(m, e, 90);
+  assert.strictEqual(M.mediaPedida(e), 90);
+  // Partidas de antes: se deduce de los de salida, sin contar lo que saliera en sobres.
+  delete e.mediaPuesta;
+  for (let i = 0; i < 3; i++) { M.abrirSobre(m, e); while (e.porVer.length) M.decidirCarta(m, e, true); }
+  assert.ok(Math.abs(M.mediaPedida(e) - 90) <= 1, 'media ' + M.mediaPedida(e));
+});

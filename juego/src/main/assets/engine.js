@@ -510,6 +510,7 @@
       return b;
     });
     huecos(e).forEach((h, i) => { e.plantilla[i].rol = comoRol(h.et); });
+    e.mediaPuesta = media;
     autoAlinear(e);
     return '';
   }
@@ -537,6 +538,7 @@
     devolverCesiones(m, false, id);
     m.traspasos = (m.traspasos || []).filter(t => t.de !== id && t.a !== id);
     delete e.escudo;
+    delete e.mediaPuesta;
     delete e.mercado;
     e.plantilla = huecos(e).map(h => h.puesto).concat(BANQUILLO).map(p => crearBicho(m, p, entero(m, 50, 60)));
     huecos(e).forEach((h, i) => { e.plantilla[i].rol = comoRol(h.et); });
@@ -1260,6 +1262,16 @@
   }
 
   /* ---- reiniciar todo: liga nueva con las mismas cuentas ---- */
+  /* La media que se pidió al crear la cuenta. Si es de antes de apuntarse, la de sus once mejores de salida:
+     no se guarda quiénes eran, pero nacieron seguidos, así que son el tramo de 16 números con más jugadores. */
+  function mediaPedida(e) {
+    if (e.mediaPuesta) return e.mediaPuesta;
+    const l = e.plantilla.concat(e.cofre || []).sort((a, b) => a.id - b.id);
+    let salida = [];
+    l.forEach(x => { const tramo = l.filter(b => b.id >= x.id && b.id < x.id + 16); if (tramo.length > salida.length) salida = tramo; });
+    const once = salida.map(b => b.media).sort((a, b) => b - a).slice(0, 11);
+    return Math.round(once.reduce((s, v) => s + v, 0) / once.length);
+  }
   const SOBRES_REINICIO = 4;
   function reiniciarTodo(m, semilla) {
     const n = nuevoMundo(semilla);
@@ -1742,7 +1754,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, reiniciarTodo, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

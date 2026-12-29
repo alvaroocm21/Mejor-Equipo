@@ -852,6 +852,7 @@
   }
 
   const NOTAS = [
+    ['79.0', 'Al reiniciar, cada cuenta conserva la media que le pusiste.'],
     ['78.0', 'Reiniciar todo manteniendo tus cuentas, y el MCO ya no va en línea con los MC.'],
     ['77.0', 'Botón para quitar fichajes, volver al dinero inicial y dar 4 sobres a todas las cuentas.'],
     ['76.0', 'Precios, sobres y colores de las cartas ajustados a medias de 0 a 125.'],
@@ -1113,7 +1114,8 @@
 
   function reinicioModal() {
     abrirModal(`<div class="panel"><h2>¿Reiniciar todo?</h2><p>${mundo.equipos.filter(e => e.humano).map(e => esc(e.nombre)).join(', ')}: empezáis de cero con 25M y 4 sobres. Se pierden jugadores, dinero, estadio, objetos y clasificación.</p>` +
-      '<label>Media de las plantillas nuevas (vacío: la normal)</label><input id="mediaReinicio" type="number" inputmode="numeric" min="1" max="150">' +
+      mundo.equipos.filter(e => e.humano).map(e => `<label>Media de la plantilla nueva de ${esc(e.nombre)}</label><input id="media${e.id}" class="mediaReinicio" data-b="${e.id}" type="number" inputmode="numeric" min="1" max="150" value="${M.mediaPedida(e)}">`).join('') +
+      '<p class="suave">Sale la media que tenía cada cuenta; cámbiala si no es la que quieres.</p>' +
       boton('Sí, reiniciar todo', 'aplicarReinicio', '', 'rojo ancho') + boton('Cancelar', 'cerrar', '', 'ancho') + '</div>');
   }
 
@@ -1351,11 +1353,11 @@
       }
       case 'verReinicio': reinicioModal(); return;
       case 'aplicarReinicio': {
-        const media = valorDe('mediaReinicio').trim();
-        if (media && !(Number(media) >= 1 && Number(media) <= 150)) { avisar('La media va de 1 a 150.'); return; }
+        const medias = [...document.querySelectorAll('#modal input.mediaReinicio')].map(x => [Number(x.dataset.b), x.value.trim()]);
+        if (medias.some(([, v]) => v && !(Number(v) >= 1 && Number(v) <= 150))) { avisar('La media va de 1 a 150.'); return; }
         try { localStorage.setItem(ANTES, JSON.stringify(mundo)); } catch (x) { error = 'No hay sitio para guardar la copia de antes: no he tocado nada.'; break; }
         mundo = M.reiniciarTodo(mundo, Date.now() | 0);
-        if (media) mundo.equipos.filter(q => q.humano).forEach(q => { M.ponerMedia(mundo, q, media, true); M.empezarCon(q, q.formacion); });
+        medias.filter(([, v]) => v).forEach(([quien, v]) => { const q = mundo.equipos[quien]; M.ponerMedia(mundo, q, v, true); M.empezarCon(q, q.formacion); });
         cerrarModal(); cerrarSesion(); avisar('Todo reiniciado. Cada cuenta tiene 4 sobres.'); arriba = true; break;
       }
       case 'deshacerReinicio': {
