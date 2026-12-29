@@ -857,6 +857,7 @@
   }
 
   const NOTAS = [
+    ['81.0', 'Los clubes de la máquina pelean por el título, el 4.º, el 8.º y la permanencia.'],
     ['80.0', 'Ordena el banquillo arrastrando las reservas. El archivo ya lee las evoluciones; si hay varias, toca una al azar.'],
     ['79.0', 'Al reiniciar, cada cuenta conserva la media que le pusiste.'],
     ['78.0', 'Reiniciar todo manteniendo tus cuentas, y el MCO ya no va en línea con los MC.'],
@@ -1006,6 +1007,7 @@
   function pintar() {
     P.parar();
     G.parar();
+    if (M.ajustarRivales(mundo)) guardar();        // al empezar temporada o al sumarse una cuenta
     const e = yo === null ? null : mundo.equipos[yo];
     if (e) { M.sobreGratis(e, Date.now()); guardar(); }
     let h;

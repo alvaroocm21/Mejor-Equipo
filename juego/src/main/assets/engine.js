@@ -1280,6 +1280,36 @@
     return { texto: `¡${b.nombre} ya es tuyo!` };
   }
 
+  /* ---- el nivel de los clubes de la máquina ----
+     Uno pelea el título, otro el 4.º puesto, otro el 8.º y dos la permanencia, medidos contra tus cuentas.
+     «sitio» es cuántas cuentas deberían quedar por delante; «aparte», lo mínimo que se separa de la cuenta
+     del medio, para que también haya diferencias cuando todas tenéis la misma media. */
+  const NIVELES_IA = [
+    { meta: 'el título', sitio: 0, mas: 3, aparte: 6 }, { meta: 'el 4.º puesto', sitio: 2, mas: 0, aparte: 3 }, { meta: 'el 8.º puesto', sitio: 5, mas: 0, aparte: 1 },
+    { meta: 'no descender', sitio: 12, mas: -1, aparte: -5 }, { meta: 'no descender', sitio: 13, mas: -2, aparte: -6 }];
+  const mediaOnce = e => { const l = once(e); return l.reduce((s, x) => s + x.b.media, 0) / (l.length || 1); };
+  function ajustarRivales(m) {
+    const cuentas = m.equipos.filter(e => e.humano).map(mediaOnce).sort((a, b) => b - a);
+    const clave = m.temporada + ':' + cuentas.length;
+    if (!cuentas.length || m.rivalesDe === clave) return false;
+    m.rivalesDe = clave;
+    // Con menos cuentas que puestos, el sitio se reparte en proporción.
+    const de = sitio => Math.min(cuentas.length - 1, Math.round(sitio * Math.min(1, (cuentas.length - 1) / 14)));
+    // El que ya era más fuerte sigue siendo el que va a por el título.
+    nacionales(m).filter(e => !e.humano).sort((a, b) => mediaOnce(b) - mediaOnce(a) || a.id - b.id).slice(0, NIVELES_IA.length).forEach((e, i) => {
+      const n = NIVELES_IA[i], cedidos = e.plantilla.filter(b => b.cedido);
+      const porSitio = cuentas[de(n.sitio)] + n.mas, porMedio = cuentas[Math.floor(cuentas.length / 2)] + n.aparte;
+      ponerMedia(m, e, acotar(Math.round((n.aparte > 0 ? Math.max : Math.min)(porSitio, porMedio)), 1, 125), true);
+      delete e.mediaPuesta;
+      e.plantilla.push(...cedidos);
+      autoAlinear(e);
+      fijarRoles(e);
+      e.meta = n.meta;
+      m.traspasos = (m.traspasos || []).filter(t => t.de !== e.id);
+    });
+    return true;
+  }
+
   /* ---- reiniciar todo: liga nueva con las mismas cuentas ---- */
   /* La media que se pidió al crear la cuenta. Si es de antes de apuntarse, la de sus once mejores de salida:
      no se guarda quiénes eran, pero nacieron seguidos, así que son el tramo de 16 números con más jugadores. */
@@ -1773,7 +1803,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

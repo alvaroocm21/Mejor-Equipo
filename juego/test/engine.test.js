@@ -757,3 +757,16 @@ test('el banquillo se puede ordenar', () => {
   assert.deepStrictEqual(banco(), antes);
   assert.deepStrictEqual(e.titulares, once);
 });
+
+test('los clubes de la máquina: uno para el título, el 4.º, el 8.º y dos para no descender', () => {
+  const m = M.nuevoMundo(117);
+  for (let i = 0; i < 15; i++) M.ponerMedia(m, M.crearPerfil(m, 'C' + i, '#000000', '').equipo, 80);
+  assert.strictEqual(M.ajustarRivales(m), true);
+  assert.strictEqual(M.ajustarRivales(m), false);                       // solo una vez por temporada
+  const media = e => M.once(e).reduce((s, x) => s + x.b.media, 0) / 11;
+  const ia = m.equipos.filter(e => !e.humano && e.meta).sort((a, b) => media(b) - media(a));
+  assert.deepStrictEqual(ia.map(e => e.meta), ['el título', 'el 4.º puesto', 'el 8.º puesto', 'no descender', 'no descender']);
+  assert.deepStrictEqual(ia.map(e => Math.round(media(e))), [86, 83, 81, 75, 74]);
+  m.temporada++;
+  assert.strictEqual(M.ajustarRivales(m), true);
+});
