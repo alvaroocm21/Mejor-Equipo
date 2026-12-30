@@ -344,14 +344,13 @@
   }
 
   function vistaPlantilla(e) {
-    const orden = ['POR', 'DEF', 'MED', 'DEL'];
-    const lista = e.plantilla.slice().sort((a, b) => orden.indexOf(a.puesto) - orden.indexOf(b.puesto) || b.media - a.media);
+    const lista = e.plantilla.slice().sort((a, b) => b.media - a.media);
     return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div><br>` +
       `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${M.PAPELES[M.papelDe(e, b)].nombre}<br>cobra ${eur(M.sueldo(b))}${b.cedido ? '<br>cedido' : ''}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
       tablaEstadisticas(e) +
       (M.prestadosDe(mundo, e).length ? `<div class="panel"><h2>Cedidos fuera</h2><div class="suave">Vuelven al acabar la temporada.</div>${M.prestadosDe(mundo, e).map(x => `<div class="fila linea">${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.en.nombre)}</span></span><b>${x.b.media}</b></div>`).join('')}</div>` : '') +
       `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla a la plantilla, o mándala a la cantera para que entrene y juegue. También puedes guardar a alguien desde su ficha.</div><br>` +
-      `<div class="rejilla">${(e.cofre || []).map(b => `<div>${boton(carta(b), 'sacar', b.id, 'sinmarco')}${boton('A la cantera', 'aCantera', b.id, 'ancho')}</div>`).join('')}</div></div>`;
+      `<div class="rejilla">${(e.cofre || []).slice().sort((a, b) => b.media - a.media).map(b => `<div>${boton(carta(b), 'sacar', b.id, 'sinmarco')}${boton('A la cantera', 'aCantera', b.id, 'ancho')}</div>`).join('')}</div></div>`;
   }
 
   function vistaEntreno(e) {
@@ -860,6 +859,7 @@
   }
 
   const NOTAS = [
+    ['90.0', 'La plantilla se ve de mayor a menor media.'],
     ['89.0', 'Notas de 0 a 10 según el partido, y cambios en los partidos simulados.'],
     ['88.0', 'Estadísticas de cada jugador y cuadros de copa a la vista desde el principio.'],
     ['87.0', 'Las posiciones CI y CD ahora son LI y LD.'],
@@ -1070,9 +1070,9 @@
       `<tr><td>Temporada</td><td>${s.pj}</td><td>${s.goles}</td><td>${nota(s.nota)}</td></tr><tr><td>Total</td><td>${s.total.pj}</td><td>${s.total.goles}</td><td>${nota(s.total.nota)}</td></tr></table>` +
       `<div class="suave">Valoración: media ${b.media}${s.ult.length ? ` · últimas notas: ${s.ult.map(nota).join(' · ')}` : ''}${atras ? ` · porterías a cero: ${s.cero}` : ''}</div></div>`;
   }
-  /* La tabla de toda tu plantilla: primero quien más marca y mejor nota saca. */
+  /* La tabla de toda tu plantilla, de mayor a menor media. */
   function tablaEstadisticas(e) {
-    const l = e.plantilla.map(b => ({ b, s: M.estadisticas(b) })).sort((x, y) => y.s.goles - x.s.goles || (y.s.nota || 0) - (x.s.nota || 0) || y.b.media - x.b.media);
+    const l = e.plantilla.map(b => ({ b, s: M.estadisticas(b) })).sort((x, y) => y.b.media - x.b.media || y.s.goles - x.s.goles);
     return `<div class="panel"><h2>Estadísticas de la temporada</h2><div class="suave">Toca un nombre para ver su ficha.</div><table class="clasi"><tr><th class="nom-t">Jugador</th><th>Media</th><th>PJ</th><th>Goles</th><th>Nota</th></tr>` +
       l.map(({ b, s }) => `<tr><td class="nom-t">${boton(esc(b.nombre), 'ficha', b.id, 'nombre-equipo')}</td><td>${b.media}</td><td>${s.pj}</td><td>${s.goles}</td><td>${nota(s.nota)}</td></tr>`).join('') + '</table></div>';
   }
