@@ -214,8 +214,9 @@
 
   /* Megaevoluciones: solo existen si alguna criatura las tiene definidas. */
   const hayMegas = () => D.especies.some(e => e.mega && !e.oculta);
-  const megasDe = b => { const e = D.especie(b.especie); return e && e.mega ? [e.mega, ...(e.mega.otras || [])] : []; };
-  const megaDe = b => { const l = megasDe(b); return l[b.megaVar] || l[0] || null; };      // con varias, la que se elija en su ficha
+  const megasDe = b => { return formasDe(D.especie(b.especie)); };
+  // Solo megaevoluciona quien lleva su megapiedra.
+  const megaDe = b => megasDe(b).find((f, k) => b.objeto === claveMega(b.especie, k)) || null;
 
   /* Mete en la plantilla las criaturas del usuario; si no caben, salen las más flojas que no sean suyas. */
   function ficharPropias(m, e, ids) {
@@ -422,7 +423,7 @@
   }
 
   function nuevoMundo(semilla) {
-    const m = { version: 7, enMiles: true, sobresRef: true, copas: C.nuevas(), turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 7, enMiles: true, sobresRef: true, copas: C.nuevas(), megapiedras: true, turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.map(q => q.id));
@@ -568,7 +569,7 @@
   const comoRol = et => et;
   // En algunas formaciones el carrilero juega de medio.
   const rolDe = b => b.rol && (ROLES[b.puesto].includes(b.rol) || b.puesto === 'MED' && (b.rol === 'LI' || b.rol === 'LD')) ? b.rol : ROLES[b.puesto][b.id % ROLES[b.puesto].length];
-  const castigo = (b, puesto, et) => !puesto ? 0 : puesto === b.puesto ? (et && comoRol(et) !== rolDe(b) ? 3 : 0) :
+  const castigo = (b, puesto, et) => !puesto || b.objeto === 'orbe' ? 0 : puesto === b.puesto ? (et && comoRol(et) !== rolDe(b) ? 3 : 0) :
     puesto === 'POR' || b.puesto === 'POR' ? 20 : Math.abs(LINEA[puesto] - LINEA[b.puesto]) * 5;
   /* Los titulares nacen con la posición del hueco que ocupan. */
   const fijarRoles = e => once(e).forEach(x => { if (x.b.puesto === x.puesto && !x.b.rol) x.b.rol = comoRol(x.et); });
@@ -801,6 +802,7 @@
 
   /* Partidas de la primera versión (equipos de 7). */
   function migrar(m) {
+    if (m.megapiedras === undefined && m.equipos.length) m.megapiedras = false;
     if (!m || ![1, 2, 3, 4, 5, 6, 7].includes(m.version)) return null;
     if (!m.sobresRef) { m.equipos.forEach(e => { if (e.suerte === 10) delete e.suerte; }); m.sobresRef = true; }
     if (!m.enMiles) {
@@ -1000,6 +1002,7 @@
     if (e.plantilla[i].cedido) return 'Está cedido: no es tuyo.';
     const [b] = e.plantilla.splice(i, 1);
     delete b.pacto; delete b.hablado;
+    if (esMega(b.objeto)) { e.objetos[b.objeto] = (e.objetos[b.objeto] || 0) + 1; b.objeto = ''; }
     e.dinero += venta(b);
     apunte(m, e, 'Venta de ' + b.nombre, venta(b));
     recomponer(e);
@@ -1225,7 +1228,7 @@
   function pedirSubida(m, e) {
     if (e.pide) { responderSubida(m, e, 'no'); return; }
     if (azar(m) >= 0.15) return;
-    const candidatos = e.plantilla.filter(b => !b.cedido && e.titulares.includes(b.id) && puedeHablar(m, b) && (b.moral >= 70 || b.forma > 0 || b.goles > 2));
+    const candidatos = e.plantilla.filter(b => !b.cedido && b.objeto !== 'escama' && e.titulares.includes(b.id) && puedeHablar(m, b) && (b.moral >= 70 || b.forma > 0 || b.goles > 2));
     if (!candidatos.length) return;
     const b = candidatos[Math.floor(azar(m) * candidatos.length)];
     e.pide = { id: b.id, pct: [10, 15, 20, 30][Math.floor(azar(m) * 4)], desde: momento(m) };
@@ -1321,7 +1324,7 @@
     if (a && a.humano) carta(a, b.nombre, 'Quiero jugar en tu equipo', `Juego en el ${de.nombre} y quiero irme con vosotros. Cuesto ${eur(valor(b))}.`);
     return t;
   }
-  const elegible = (m, b) => !b.cedido && !quiereIrse(m, b.id);
+  const elegible = (m, b) => !b.cedido && b.objeto !== 'escama' && !quiereIrse(m, b.id);
   /* Tras cada jornada de liga: caducan las viejas y puede llegar alguna nueva. */
   function pedirTraspasos(m) {
     m.traspasos = (m.traspasos || []).filter(t => {
@@ -1506,37 +1509,93 @@
   }
 
   /* ---- tienda ---- */
+  /* nombre, efecto, precio y lo que hace al usarlo. Las cinco primeras suben estadísticas para siempre. */
+  /* nombre, efecto, precio y lo que hace al usarlo. Las cinco primeras suben estadísticas para siempre. */
   const MEDICINAS = {
     proteina: ['Proteína', '+3 de ataque', 5000, { atq: 3 }], hierro: ['Hierro', '+3 de defensa', 5000, { def: 3 }],
     carburante: ['Carburante', '+3 de velocidad', 5000, { vel: 3 }], vitamina: ['Más PS', '+3 de estamina', 5000, { est: 3 }],
-    caramelo: ['Caramelo Raro', '+1 a todo', 10000, { atq: 1, def: 1, vel: 1, est: 1 }]
+    caramelo: ['Caramelo Raro', '+1 a todo', 10000, { atq: 1, def: 1, vel: 1, est: 1 }],
+    pocion: ['Poción', 'Recupera un 25 % de energía', 3000, { energia: 25 }],
+    superpocion: ['Superpoción', 'Recupera un 50 % de energía', 5000, { energia: 50 }],
+    hiperpocion: ['Hiperpoción', 'Recupera toda la energía', 9000, { energia: 100 }],
+    zidra: ['Baya Zidra', 'Quita una jornada de lesión', 3000, { cura: 1 }],
+    revivir: ['Revivir', 'Cura del todo una lesión', 8000, { cura: 99 }],
+    cristalz: ['Cristal Z', '+10 de media', 50000, { media: 10 }],
+    piedrafuego: ['Piedra Fuego', 'Evoluciona a una criatura de tipo Fuego', 10000, { piedra: 'fuego' }],
+    piedraagua: ['Piedra Agua', 'Evoluciona a una criatura de tipo Agua', 10000, { piedra: 'agua' }],
+    piedratrueno: ['Piedra Trueno', 'Evoluciona a una criatura de tipo Eléctrico', 10000, { piedra: 'rayo' }],
+    piedrahoja: ['Piedra Hoja', 'Evoluciona a una criatura de tipo Planta', 10000, { piedra: 'hoja' }],
+    piedrahielo: ['Piedra Hielo', 'Evoluciona a una criatura de tipo Hielo', 10000, { piedra: 'hielo' }]
   };
+  const DE_ESTADISTICA = ['proteina', 'hierro', 'carburante', 'vitamina', 'caramelo'];
   /* mult: [ataque, defensa, velocidad]; puesto: solo rinde en ese puesto; el resto son efectos de partido. */
-  const ob = (nombre, efecto, precio, extra) => Object.assign({ nombre, efecto, precio: 10000 }, extra);
+  const ob = (nombre, efecto, precio, extra) => Object.assign({ nombre, efecto, precio }, extra);
   const OBJETOS = {
-    cinta: ob('Cinta Fuerte', '10 % más de ataque', 1200, { mult: [1.1, 1, 1] }),
-    casco: ob('Casco Dentado', '10 % más de defensa', 1200, { mult: [1, 1.1, 1] }),
-    panuelo: ob('Garra Rápida', '10 % más de velocidad', 1200, { mult: [1, 1, 1.1] }),
-    tentempie: ob('Restos', 'Gasta la mitad de energía', 900, { gasto: 0.5 }),
-    brazalete: ob('Cinta Elegida', '+20 % de ataque, -10 % de defensa', 1600, { mult: [1.2, 0.9, 1] }),
-    coraza: ob('Chaleco Asalto', '+20 % de defensa, -10 % de velocidad', 1600, { mult: [1, 1.2, 0.9] }),
-    botas: ob('Pañuelo Elegido', '+20 % de velocidad, -10 % de defensa', 1600, { mult: [1, 0.9, 1.2] }),
-    amuleto: ob('Mineral Evolutivo', '+5 % a todo', 1800, { mult: [1.05, 1.05, 1.05] }),
-    orbe: ob('Vidasfera', '+10 % a todo, pero se cansa el doble', 2200, { mult: [1.1, 1.1, 1.1], gasto: 2 }),
-    guantes: ob('Polvo Metálico', 'Portero: +18 % de defensa', 1500, { mult: [1, 1.18, 1], puesto: 'POR' }),
-    punteras: ob('Periscopio', 'Delantero: +16 % de ataque', 1500, { mult: [1.16, 1, 1], puesto: 'DEL' }),
-    brujula: ob('Cinturón Experto', 'Mediocentro: +8 % a todo', 1500, { mult: [1.08, 1.08, 1.08], puesto: 'MED' }),
-    muralla: ob('Gafas Protectoras', 'Defensa: +16 % de defensa', 1500, { mult: [1, 1.16, 1], puesto: 'DEF' }),
-    pila: ob('Baya Zanama', 'Sus técnicas cuestan un 30 % menos', 1400, { coste: 0.7 }),
-    lente: ob('Gafas Elegidas', 'Sus técnicas son un 15 % más fuertes', 1700, { fuerza: 1.15 }),
-    cantimplora: ob('Baya Zidra', 'Recupera el doble en el descanso', 1000, { descanso: 2 }),
-    espinilleras: ob('Banda Focus', 'No se lesiona', 1300, { sano: true }),
-    talisman: ob('Campana Alivio', 'Su forma nunca baja', 2000, { racha: true }),
-    libro: ob('Huevo Suerte', 'Mejora el doble de rápido', 1800, { estudio: 2 })
+    // Los de la referencia, con sus efectos.
+    panuelo: ob('Pañuelo Elección', '+10 % de velocidad', 10000, { mult: [1, 1, 1.1] }),
+    casco: ob('Casco Dentado', '+10 % de defensa', 10000, { mult: [1, 1.1, 1] }),
+    cinta: ob('Cinta Elección', '+10 % de ataque', 10000, { mult: [1.1, 1, 1] }),
+    guantes: ob('Guante de Boxeo', 'Portero: +10 % de paradas', 10000, { mult: [1, 1.1, 1], puesto: 'POR' }),
+    hierbamental: ob('Hierba Mental', '+10 % de regate', 10000, { mult: [1.05, 1, 1.05] }),
+    botasgruesas: ob('Botas Gruesas', '+10 % de regate', 10000, { mult: [1.05, 1, 1.05] }),
+    orbe: ob('Vidasfera', 'Juega en cualquier posición sin perder valoración, pero se cansa un 20 % más', 10000, { libre: true, gasto: 1.2 }),
+    coraza: ob('Chaleco Asalto', '+10 % de defensa', 10000, { mult: [1, 1.1, 1] }),
+    tarjetaroja: ob('Tarjeta Roja', 'Nunca le expulsan', 10000, {}),
+    lente: ob('Gafas Elección', 'Más puntería en las tandas de penaltis (+5 %)', 10000, { penaltis: 0.05 }),
+    espinilleras: ob('Banda Focus', 'No se lesiona nunca', 10000, { sano: true }),
+    tentempie: ob('Restos', 'Gasta un 50 % menos de energía', 10000, { gasto: 0.5 }),
+    escama: ob('Escama Corazón', 'Nunca pide irse ni una subida de sueldo', 15000, { fiel: true }),
+    // Más objetos, con funciones parecidas.
+    brazalete: ob('Cinta Fuerte', '+8 % de ataque', 8000, { mult: [1.08, 1, 1] }),
+    gafassabias: ob('Gafas Especiales', '+8 % de ataque', 8000, { mult: [1.08, 1, 1] }),
+    garraafilada: ob('Garra Afilada', '+7 % de ataque', 7000, { mult: [1.07, 1, 1] }),
+    rocarey: ob('Roca del Rey', '+6 % de ataque', 6000, { mult: [1.06, 1, 1] }),
+    lupa: ob('Lupa', '+5 % de ataque', 5000, { mult: [1.05, 1, 1] }),
+    lentezoom: ob('Telescopio', '+7 % de ataque', 7000, { mult: [1.07, 1, 1] }),
+    punteras: ob('Periscopio', 'Delantero: +16 % de ataque', 12000, { mult: [1.16, 1, 1], puesto: 'DEL' }),
+    brujula: ob('Cinta Experto', 'Mediocentro: +8 % a todo', 12000, { mult: [1.08, 1.08, 1.08], puesto: 'MED' }),
+    muralla: ob('Gafas Protectoras', 'Defensa: +16 % de defensa', 12000, { mult: [1, 1.16, 1], puesto: 'DEF' }),
+    polvometal: ob('Polvo Metálico', 'Portero: +16 % de defensa', 12000, { mult: [1, 1.16, 1], puesto: 'POR' }),
+    seguro: ob('Seguro Debilidad', '+6 % de defensa y +4 % de ataque', 9000, { mult: [1.04, 1.06, 1] }),
+    bolaferrea: ob('Bola Férrea', '+15 % de defensa, -10 % de velocidad', 9000, { mult: [1, 1.15, 0.9] }),
+    garra: ob('Garra Rápida', '+7 % de velocidad', 7000, { mult: [1, 1, 1.07] }),
+    polvoveloz: ob('Polvo Veloz', '+12 % de velocidad, -5 % de defensa', 9000, { mult: [1, 0.95, 1.12] }),
+    botas: ob('Botón Escape', '+15 % de velocidad, -8 % de defensa', 10000, { mult: [1, 0.92, 1.15] }),
+    amuleto: ob('Mineral Evolutivo', '+5 % a todo', 14000, { mult: [1.05, 1.05, 1.05] }),
+    toxisfera: ob('Toxisfera', '+15 % de ataque, pero se cansa un 50 % más', 9000, { mult: [1.15, 1, 1], gasto: 1.5 }),
+    llamasfera: ob('Llamasfera', '+15 % de defensa, pero se cansa un 50 % más', 9000, { mult: [1, 1.15, 1], gasto: 1.5 }),
+    lodonegro: ob('Lodo Negro', 'Gasta un 35 % menos de energía', 8000, { gasto: 0.65 }),
+    campanaconcha: ob('Cascabel Concha', 'Recupera un 50 % más en el descanso', 6000, { descanso: 1.5 }),
+    cantimplora: ob('Baya Aranja', 'Recupera el doble en el descanso', 8000, { descanso: 2 }),
+    pila: ob('Baya Zanama', 'Sus técnicas cuestan un 30 % menos', 10000, { coste: 0.7 }),
+    hierbaunica: ob('Hierba Única', 'Sus técnicas cuestan un 20 % menos', 7000, { coste: 0.8 }),
+    metronomo: ob('Metrónomo', 'Sus técnicas son un 12 % más fuertes', 9000, { fuerza: 1.12 }),
+    hierbapoder: ob('Hierba Poder', 'Sus técnicas son un 15 % más fuertes', 11000, { fuerza: 1.15 }),
+    talisman: ob('Campana Alivio', 'Su forma nunca baja', 12000, { racha: true }),
+    libro: ob('Huevo Suerte', 'Mejora el doble de rápido', 12000, { estudio: 2 }),
+    repartir: ob('Repartir Experiencia', 'Mejora un 50 % más rápido', 8000, { estudio: 1.5 })
   };
   // Un potenciador por tipo (las claves «gema_» se mantienen por las partidas guardadas).
   const POTENCIADORES = { fuego: 'Carbón', agua: 'Agua Mística', hoja: 'Semilla Milagro', rayo: 'Imán', viento: 'Pico Afilado', roca: 'Piedra Dura', hielo: 'Antiderretir', tierra: 'Arena Fina', metal: 'Revestimiento Metálico', veneno: 'Flecha Venenosa', insecto: 'Polvo Plata', fuerza: 'Cinturón Negro', mente: 'Cuchara Torcida', espectro: 'Hechizo', sombra: 'Gafas de Sol', dragon: 'Colmillo Dragón', luz: 'Pluma Feérica', sonido: 'Pañuelo Seda' };
-  Object.entries(TIPOS).forEach(([k, t]) => { OBJETOS['gema_' + k] = ob(POTENCIADORES[k], `Tipo ${t.nombre}: técnicas un 25 % más fuertes`, 1100, { fuerza: 1.25, tipo: k }); });
+  Object.entries(TIPOS).forEach(([k, t]) => { OBJETOS['gema_' + k] = ob(POTENCIADORES[k], `Tipo ${t.nombre}: técnicas un 10 % más fuertes`, 10000, { fuerza: 1.1, tipo: k }); });
+
+  /* Megapiedras: una por cada forma mega de cada especie. La clave es «mega:especie:forma». */
+  const PRECIO_MEGAPIEDRA = 50000;
+  const esMega = k => String(k || '').startsWith('mega:');
+  const claveMega = (especie, k) => `mega:${especie}:${k || 0}`;
+  const formasDe = esp => esp && esp.mega ? [esp.mega, ...(esp.mega.otras || [])] : [];
+  function nombreMega(especie, k) {
+    const esp = D.especie(especie), forma = formasDe(esp)[k || 0];
+    if (!forma) return 'Megapiedra';
+    const letra = / ([XYZ])$/.exec(forma.nombre || '');
+    return esp.nombre.replace(/[aeiou]+$/i, '') + 'ita' + (letra ? ' ' + letra[1] : '') + (k && !letra ? ' ' + (Number(k) + 1) : '');
+  }
+  function datoObjeto(k) {
+    if (!esMega(k)) return OBJETOS[k] || null;
+    const [, especie, forma] = k.split(':'), id = Number.isNaN(Number(especie)) ? especie : Number(especie), esp = D.especie(id);
+    return formasDe(esp)[forma] ? ob(nombreMega(id, Number(forma)), `${esp.nombre} megaevoluciona en los partidos`, PRECIO_MEGAPIEDRA, { mega: true }) : null;
+  }
+  const todasLasMegas = () => D.especies.filter(x => x.mega && !x.oculta).reduce((l, x) => l.concat(formasDe(x).map((f, k) => claveMega(x.id, k))), []);
   /* El objeto que de verdad le sirve a este jugador. */
   const objetoDe = (b, puesto) => {
     const o = OBJETOS[b.objeto];
@@ -1550,7 +1609,7 @@
     return e.gratis - ahora;
   }
   function comprar(m, e, clase, k) {
-    const precio = clase === 'medicina' ? MEDICINAS[k][2] : clase === 'objeto' ? OBJETOS[k].precio : clase === 'piedra' ? PRECIO_PIEDRA : PRECIO_SOBRE;
+    const precio = clase === 'medicina' ? MEDICINAS[k][2] : clase === 'objeto' ? datoObjeto(k).precio : clase === 'piedra' ? PRECIO_PIEDRA : PRECIO_SOBRE;
     if (e.dinero < precio) return 'No te llega el dinero.';
     e.dinero -= precio;
     if (clase === 'medicina') e.medicinas[k] = (e.medicinas[k] || 0) + 1;
@@ -1561,6 +1620,26 @@
     return '';
   }
   function usarMedicina(e, id, k) {
+    const x = e.plantilla.find(y => y.id === id), hace = (MEDICINAS[k] || [])[3];
+    if (x && hace && e.medicinas[k] && !DE_ESTADISTICA.includes(k)) {
+      if (hace.energia) { if (x.energia >= 100) return { error: 'Ya tiene toda la energía.' }; x.energia = Math.min(100, x.energia + hace.energia); }
+      else if (hace.cura) {
+        if (!x.baja || x.baja.motivo !== 'lesión') return { error: 'No está lesionado.' };
+        x.baja.n -= hace.cura;
+        if (x.baja.n <= 0) x.baja = null;
+      } else if (hace.media) {
+        if (x.media >= tope(x)) return { error: 'No puede subir más.' };
+        x.media = acotar(x.media + hace.media, 1, tope(x)); ceñir(x);
+      } else if (hace.piedra) {
+        if (!tiposDe(x).includes(hace.piedra)) return { error: 'Esa piedra no es de su tipo.' };
+        const evolucion = evolucionar(x, true);
+        if (!evolucion) return { error: x.nombre + ' no puede evolucionar.' };
+        e.medicinas[k]--; anotarAlbum(e, x);
+        return { evolucion };
+      }
+      e.medicinas[k]--;
+      return { evolucion: hace.media ? evolucionar(x) : null };
+    }
     const b = e.plantilla.find(x => x.id === id);
     if (!b || !e.medicinas[k]) return { error: 'No te queda.' };
     e.medicinas[k]--;
@@ -1583,10 +1662,39 @@
     const b = e.plantilla.find(x => x.id === id);
     if (!b) return 'No está en tu plantilla.';
     if (k && !e.objetos[k]) return 'No te queda.';
+    if (esMega(k)) {
+      if (!megasDe(b).some((f, i) => k === claveMega(b.especie, i))) return 'Esa megapiedra no es suya.';
+      // Solo puede haber una megaevolución en el equipo: la otra piedra vuelve a la bolsa.
+      e.plantilla.filter(x => x !== b && esMega(x.objeto)).forEach(x => { e.objetos[x.objeto] = (e.objetos[x.objeto] || 0) + 1; x.objeto = ''; });
+    }
     if (b.objeto) e.objetos[b.objeto] = (e.objetos[b.objeto] || 0) + 1;
     b.objeto = k;
     if (k) e.objetos[k]--;
     return '';
+  }
+
+  /* A los clubes de la máquina les da la piedra su mejor criatura con mega. */
+  function megaDeLaMaquina(e) {
+    const con = e.plantilla.filter(b => megasDe(b).length);
+    if (!con.length) return;
+    const mejor = con.reduce((a, b) => b.media > a.media ? b : a);
+    con.forEach(b => { if (b !== mejor && esMega(b.objeto)) b.objeto = ''; });
+    if (!megaDe(mejor)) mejor.objeto = claveMega(mejor.especie, 0);
+  }
+  /* Partidas de antes: tus criaturas con mega reciben su piedra gratis, y la mejor la lleva puesta. */
+  function darMegapiedras(m) {
+    if (m.megapiedras) return false;
+    m.megapiedras = true;
+    m.equipos.forEach(e => {
+      if (!e.humano) { megaDeLaMaquina(e); return; }
+      e.plantilla.concat(e.cantera || [], e.cofre || []).forEach(b => megasDe(b).forEach((f, k) => {
+        const clave = claveMega(b.especie, k);
+        if (!e.objetos[clave]) e.objetos[clave] = 1;
+      }));
+      const con = e.plantilla.filter(b => megasDe(b).length).sort((x, y) => y.media - x.media)[0];
+      if (con) equipar(e, con.id, claveMega(con.especie, con.megaVar < megasDe(con).length ? con.megaVar : 0));
+    });
+    return true;
   }
 
   /* ---- pujas a ciegas y cláusulas ---- */
@@ -1860,7 +1968,9 @@
     ponerAsistenciasAtrasadas(m);
     const copa = m.ronda;
     if (!copa) resolverPujas(m);
+    darMegapiedras(m);
     m.equipos.filter(e => !e.humano).forEach(e => {
+      megaDeLaMaquina(e);
       autoAlinear(e);
       e.tactica = 'equilibrada';
     });
@@ -1936,7 +2046,7 @@
         e.avisos = [`${r.goles[i]}-${r.goles[1 - i]} contra ${rival.nombre}. Balance del partido: ${total >= 0 ? '+' : ''}${eur(total)}.`];
         let regalo = '';
         if (dif > 0 && azar(m) < 0.35) {
-          const k = elegir(m, Object.keys(MEDICINAS));
+          const k = elegir(m, DE_ESTADISTICA);
           e.medicinas[k] = (e.medicinas[k] || 0) + 1;
           regalo = MEDICINAS[k][0];
         }
@@ -2106,7 +2216,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, darMegapiedras, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

@@ -93,6 +93,10 @@ test('megaevoluciones del archivo: se activan solas, solo en quien la tiene', ()
   M.ficharPropias(m, e, [rayito.id, rayazo.id]);
   e.titulares[1] = e.plantilla.find(b => b.especie === rayito.id).id;
   e.titulares[2] = e.plantilla.find(b => b.especie === rayazo.id).id;
+  const otro = e.plantilla.find(b => b.especie === rayazo.id);
+  assert.strictEqual(M.megaDe(otro), null);                              // sin la piedra no hay mega
+  e.objetos[M.claveMega(rayazo.id, 0)] = 1;
+  assert.strictEqual(M.equipar(e, otro.id, M.claveMega(rayazo.id, 0)), '');
   const s = J.crear(m, e.id, (e.id + 1) % 10);
   const de = id => s.jugadores.find(p => !p.lado && p.bicho.especie === id);
   const p = de(rayazo.id);
@@ -115,9 +119,10 @@ test('varias megas en una fila', () => {
   const a = I.aplicar(r.filas, [], {}, [], {});
   D.propias(a.propias); D.ajustes(a.ajustes);
   const b = { especie: a.propias[0].id };
+  b.objeto = M.claveMega(b.especie, 0);
   assert.deepStrictEqual(M.megasDe(b).map(f => f.nombre), ['Doble X', 'Doble Y']);
   assert.strictEqual(M.megaDe(b).tipo2, 'dragon');
-  b.megaVar = 1;
+  b.objeto = M.claveMega(b.especie, 1);
   assert.strictEqual(M.megaDe(b).img, 'https://a.es/y.png');
   D.propias([]); D.ajustes({});
 });
@@ -137,6 +142,7 @@ test('medias hasta 150 y media propia de la mega', () => {
   M.cambiarForma(f, 5);
   assert.ok(f.media <= 121 && f.media >= 110);
   e.titulares[1] = f.id;
+  f.objeto = M.claveMega(fuerte.id, 0);
   const s = J.crear(m, e.id, (e.id + 1) % 10);
   const p = s.jugadores.find(x => !x.lado && x.bicho.especie === fuerte.id);
   assert.strictEqual(p.bicho.media, 140);

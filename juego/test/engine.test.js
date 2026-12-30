@@ -304,7 +304,7 @@ test('objetos: efectos según puesto y tipo', () => {
   b.objeto = 'punteras';
   assert.ok(M.atributos(b)[0] > base[0]);
   b.objeto = 'gema_' + b.tipo;
-  assert.strictEqual(M.objetoDe(b).fuerza, 1.25);
+  assert.strictEqual(M.objetoDe(b).fuerza, 1.1);
   b.objeto = 'gema_' + (b.tipo === 'fuego' ? 'agua' : 'fuego');
   assert.deepStrictEqual(M.objetoDe(b), {});
   e.dinero = 50000;
@@ -978,7 +978,7 @@ test('asistencias: cada una es de un compañero del goleador, y lo ya jugado se 
 test('las fotos de los objetos se leen de la hoja, y las cartas de sobre usan las medias de la referencia', async () => {
   const I = require('../src/main/assets/importar.js');
   const lista = Object.entries(M.OBJETOS).map(([k, o]) => [k, o.nombre]);
-  const r = I.objetos([['nombre', 'efecto', 'enlace'], ['cinta fuerte', 'x', 'https://a.es/c.png'], ['Restos', 'x', ''], ['Nada', '', 'https://a.es/n.png']], lista);
+  const r = I.objetos([['nombre', 'efecto', 'enlace'], ['cinta elección', 'x', 'https://a.es/c.png'], ['Restos', 'x', ''], ['Nada', '', 'https://a.es/n.png']], lista);
   assert.deepStrictEqual(r, { pares: [['cinta', 'https://a.es/c.png']], sinEnlace: 1, desconocidos: ['Nada'] });
   const m = M.nuevoMundo(131), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   m.temporada = 3;
@@ -987,4 +987,38 @@ test('las fotos de los objetos se leen de la hoja, y las cartas de sobre usan la
   const moradas = cartas.filter(b => b.media >= 90);
   assert.ok(moradas.length > 0 && moradas.every(b => b.media <= 99), 'moradas: ' + moradas.length);
   assert.ok(cartas.every(b => b.media <= 99));
+});
+
+test('consumibles y megapiedras: se usan bien y solo hay una mega puesta', () => {
+  const I = require('../src/main/assets/importar.js'), D = require('../src/main/assets/dex.js');
+  const r = I.leer('nombre;tipo;mega;mega_valor\nGengar;Fuego;Mega Gengar;100\nBlastoise;Agua;Mega Blastoise;100', M.TIPOS);
+  const a = I.aplicar(r.filas, [], {}, D.especies, {});
+  D.propias(a.propias); D.ajustes(a.ajustes);
+  const m = M.nuevoMundo(132), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  a.propias.forEach(x => M.anadirPropia(m, e, x.id));
+  const [g, b] = a.propias.map(x => e.plantilla.find(y => y.especie === x.id));
+  assert.strictEqual(M.nombreMega(g.especie, 0), 'Gengarita');
+  assert.strictEqual(M.nombreMega(b.especie, 0), 'Blastoisita');
+  // Partida de antes: llegan las piedras y la mejor se pone.
+  m.megapiedras = false;
+  assert.strictEqual(M.darMegapiedras(m), true);
+  assert.strictEqual(M.darMegapiedras(m), false);
+  const puestas = () => e.plantilla.filter(x => M.megaDe(x));
+  assert.strictEqual(puestas().length, 1);
+  const otro = puestas()[0] === g ? b : g;
+  assert.strictEqual(M.equipar(e, otro.id, M.claveMega(otro.especie, 0)), '');
+  assert.deepStrictEqual(puestas(), [otro]);
+  assert.notStrictEqual(M.equipar(e, g.id, M.claveMega(b.especie, 0)), '');
+  // Consumibles.
+  e.dinero = 1e6;
+  ['pocion', 'zidra', 'cristalz', 'piedraagua'].forEach(k => assert.strictEqual(M.comprar(m, e, 'medicina', k), ''));
+  g.energia = 50; M.usarMedicina(e, g.id, 'pocion'); assert.strictEqual(g.energia, 75);
+  assert.ok(M.usarMedicina(e, g.id, 'zidra').error);
+  g.baja = { motivo: 'lesión', n: 2 }; M.usarMedicina(e, g.id, 'zidra'); assert.strictEqual(g.baja.n, 1);
+  const antes = g.media; M.usarMedicina(e, g.id, 'cristalz'); assert.ok(g.media > antes);
+  assert.ok(M.usarMedicina(e, g.id, 'piedraagua').error);
+  // La Vidasfera quita la penalización por puesto.
+  g.objeto = 'orbe';
+  assert.strictEqual(M.mediaEn(g, 'POR'), g.media);
+  D.propias([]); D.ajustes({});
 });

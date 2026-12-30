@@ -142,7 +142,9 @@
         let [a, b] = r.goles;
         if (a === b) {
           a = 3 + Math.floor(azar() * 3);
-          b = a + (azar() < 0.5 ? -1 : 1);
+          // Las Gafas Elección dan algo de ventaja en la tanda.
+          const gafas = id => { const q = m.equipos[id]; return q.plantilla.filter(x => x.objeto === 'lente' && q.titulares.includes(x.id)).length; };
+          b = a + (azar() < 0.5 + 0.05 * (gafas(r.local) - gafas(r.visitante)) ? -1 : 1);
           r.penaltis = [a, b];
         }
         r.pasa = a > b ? r.local : r.visitante;

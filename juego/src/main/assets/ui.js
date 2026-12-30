@@ -61,9 +61,9 @@
   const FOTOS = 'faunagol.objetos';
   let fotos = null;
   const fotosObjetos = () => { if (!fotos) { try { fotos = JSON.parse(localStorage.getItem(FOTOS)) || {}; } catch (x) { fotos = {}; } } return fotos; };
-  const nombreObjeto = k => (M.OBJETOS[k] || {}).nombre || (M.MEDICINAS[k] || [])[0] || '';
+  const nombreObjeto = k => (M.datoObjeto(k) || {}).nombre || (M.MEDICINAS[k] || [])[0] || (k === 'megapiedra' ? 'Megapiedra' : '');
   function fotoObjeto(k, clase) {
-    const url = fotosObjetos()[k];
+    const url = fotosObjetos()[k] || (M.esMega(k) ? fotosObjetos().megapiedra : '');     // sin foto propia, la genérica
     return url && D.imagenValida(url) ? `<img class="${clase}" alt="${esc(nombreObjeto(k))}" title="${esc(nombreObjeto(k))}" src="${esc(url)}">` : '';
   }
   /* Lee la hoja (Excel o CSV) con columnas nombre y enlace. */
@@ -73,7 +73,7 @@
     try {
       filas = bytes[0] === 0x50 && bytes[1] === 0x4b ? await I.hoja(bytes) : I.celdas(await leerTexto(archivo));
     } catch (x) { avisar('No se puede leer ese archivo. Guárdalo como .xlsx o .csv.'); return; }
-    const { pares, sinEnlace, desconocidos } = I.objetos(filas, Object.keys(M.OBJETOS).concat(Object.keys(M.MEDICINAS)).map(k => [k, nombreObjeto(k)]));
+    const { pares, sinEnlace, desconocidos } = I.objetos(filas, Object.keys(M.OBJETOS).concat(Object.keys(M.MEDICINAS), M.todasLasMegas(), 'megapiedra').map(k => [k, nombreObjeto(k)]));
     const nuevos = Object.assign({}, fotosObjetos()), mal = [];
     await Promise.all(pares.map(async ([k, url]) => { if (D.imagenValida(url) && await carga(url)) nuevos[k] = url; else mal.push(nombreObjeto(k)); }));
     try { localStorage.setItem(FOTOS, JSON.stringify(nuevos)); } catch (x) { avisar('No queda sitio para más imágenes.'); return; }
@@ -92,7 +92,7 @@
   function carta(b, o) {
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || M.rolDe(b)}</small></div>` +
-      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span>${b.objeto && M.OBJETOS[b.objeto] ? fotoObjeto(b.objeto, 'obj') || `<i class="obj" title="${esc(nombreObjeto(b.objeto))}">✦</i>` : ''}</div><span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo muylargo' : ''}">${esc(b.nombre)}</div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span>${b.objeto && M.datoObjeto(b.objeto) ? fotoObjeto(b.objeto, 'obj') || `<i class="obj" title="${esc(nombreObjeto(b.objeto))}">✦</i>` : ''}</div><span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo muylargo' : ''}">${esc(b.nombre)}</div>` +
       `<div class="precio">${eur(M.valor(b))}</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
@@ -439,13 +439,23 @@
       '<div class="suave">Por carta; cada sobre trae 3. Mejora según avanzan las jornadas y las temporadas.</div>';
   }
 
+  /* La tienda va por apartados que se abren y cierran. */
+  const abiertos = new Set();
+  const grupo = (clave, nombre, filas) => boton(`${abiertos.has(clave) ? '▼' : '▶'} ${nombre}`, 'grupo', clave, 'ancho') + (abiertos.has(clave) ? filas().join('') : '');
+
   function vistaTienda(e) {
     const producto = (nombre, efecto, precio, clase, k, tienes) => `<div class="panel fila">${fotoObjeto(k, 'foto-objeto')}<div class="crece"><b>${nombre}</b><div class="suave">${efecto}${tienes ? ` · tienes ${tienes}` : ''}</div></div>` +
       boton(eur(precio), 'comprar', clase + ':' + k, 'amarillo', e.dinero < precio) + '</div>';
     return titulo('tienda', 'Tienda') + `<div class="panel"><h2>Probabilidades del sobre</h2>${tablaSobre(e)}<div class="suave">Si quieres otra cosa, pon tu porcentaje de cartas buenas. Déjalo vacío para que sea como arriba.</div><input id="porcentaje" type="number" min="0" max="100" inputmode="numeric" placeholder="Vacío: lo normal" value="${e.suerte === undefined ? '' : e.suerte}">${boton('Guardar', 'suerte', '', 'verde ancho')}</div><div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
-      '<h2 class="suelto">Medicinas</h2>' + Object.entries(M.MEDICINAS).map(([k, x]) => producto(x[0], x[1], x[2], 'medicina', k, e.medicinas[k])).join('') +
-      '<h2 class="suelto">Objetos</h2>' +
-      `<div class="panel"><h2>Fotos de los objetos</h2><div class="suave">Carga la hoja de Excel (o CSV) con las columnas «nombre» y «enlace». Los enlaces tienen que ser https y abrir la imagen; se ven con internet.</div><input id="fotosObjetos" type="file">${informeObjetos ? `<div class="informe">${informeObjetos.map(esc).join('<br>')}</div>` : ''}</div>` + Object.entries(M.OBJETOS).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k])).join('') +
+      `<div class="panel"><h2>Fotos de los objetos</h2><div class="suave">Carga la hoja de Excel (o CSV) con las columnas «nombre» y «enlace». Los enlaces tienen que ser https y abrir la imagen; se ven con internet.</div><input id="fotosObjetos" type="file">${informeObjetos ? `<div class="informe">${informeObjetos.map(esc).join('<br>')}</div>` : ''}</div>` +
+      grupo('medicinas', 'Medicinas y piedras', () => Object.entries(M.MEDICINAS).map(([k, x]) => producto(x[0], x[1], x[2], 'medicina', k, e.medicinas[k]))) +
+      grupo('objetos', 'Objetos', () => Object.entries(M.OBJETOS).filter(([k]) => !k.startsWith('gema_')).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k]))) +
+      grupo('tipos', 'Potenciadores de tipo', () => Object.entries(M.OBJETOS).filter(([k]) => k.startsWith('gema_')).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k]))) +
+      grupo('megas', 'Megapiedras', () => {
+        const mias = [...new Set(e.plantilla.concat(e.cantera || [], e.cofre || []).reduce((l, b) => l.concat(M.megasDe(b).map((f, k) => M.claveMega(b.especie, k))), []).concat(Object.keys(e.objetos).filter(M.esMega)))].filter(M.datoObjeto);
+        return ['<div class="panel suave">Salen las de tus criaturas que pueden megaevolucionar. La piedra se equipa desde la ficha y solo puede haber una puesta en el equipo.</div>']
+          .concat(mias.map(k => { const x = M.datoObjeto(k); return producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k]); }));
+      }) +
       '<h2 class="suelto">Especiales</h2>' + producto('Piedra lunar', 'Hace evolucionar a un jugador', M.PRECIO_PIEDRA, 'piedra', '', e.piedras) +
       producto('Sobre de 3 cartas', 'De común a leyenda', M.PRECIO_SOBRE, 'sobre', '', e.sobres);
   }
@@ -931,6 +941,7 @@
   }
 
   const NOTAS = [
+    ['96.0', 'Los objetos de la referencia y muchos más, consumibles y megapiedras.'],
     ['95.0', 'Cartas de oro y moradas con las medias de la referencia, y objetos con foto.'],
     ['94.0', 'Asistencias, también las de los partidos ya jugados.'],
     ['93.0', 'Europa con el formato nuevo, Copa del Rey con la segunda, Supercopa a elegir y clasificación a colores.'],
@@ -1104,7 +1115,7 @@
     P.parar();
     G.parar();
     const cambiados = M.ajustarRivales(mundo);     // al empezar temporada o al sumarse una cuenta
-    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo)].some(Boolean);
+    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo), M.darMegapiedras(mundo)].some(Boolean);
     if (M.sortearCopas(mundo) || cambiados || atrasadas) guardar();
     const e = yo === null ? null : mundo.equipos[yo];
     if (e) { M.sobreGratis(e, Date.now()); guardar(); }
@@ -1166,7 +1177,8 @@
     const esp = D.especie(b.especie), sig = D.especie(esp.a);
     const usos = Object.entries(M.MEDICINAS).filter(([k]) => e.medicinas[k]).map(([k, x]) => boton(`${x[0]} (${e.medicinas[k]})`, 'medicina', b.id + ':' + k, 'ancho')).join('') +
       (e.piedras && sig ? boton(`Usar piedra lunar (${e.piedras})`, 'piedra', b.id, 'ancho') : '');
-    const objetos = Object.keys(M.OBJETOS).filter(k => e.objetos[k] || b.objeto === k);
+    const susMegas = M.megasDe(b).map((f, k) => M.claveMega(b.especie, k));
+    const objetos = susMegas.concat(Object.keys(M.OBJETOS)).filter(k => e.objetos[k] || b.objeto === k);
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
       `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles · ${b.asis || 0} asistencias<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))} por jornada${b.pacto && b.pacto !== 1 ? ` (${b.pacto > 1 ? '+' : ''}${Math.round((b.pacto - 1) * 100)} %)` : ''}` +
       (sig ? `<br>Evoluciona ${esp.ramas ? 'al azar a ' : 'a '}${(esp.ramas || [sig.id]).map(id => e.album.includes(id) ? D.especie(id).nombre : '???').join(', ')} al llegar a ${[...new Set(M.umbrales(b.especie))].join('–')}` : '') + '</div>' +
@@ -1178,12 +1190,15 @@
       `<label class="casilla"><input id="comodin" type="checkbox" data-b="${b.id}" ${M.esComodin(b) ? 'checked' : ''}> Comodín: tiene química con todos</label>` +
       `<div class="humor"><p>Ánimo: <b>${HUMOR[tono(b)]}</b> (${b.moral}/100)</p>${M.animoDe(e, b).razones.map(([t, n]) => `<div class="${n < 0 ? 'menos' : 'mas'}">${t} (${n > 0 ? '+' : ''}${n} por partido)</div>`).join('')}</div>` +
       (M.rango(b) ? `<p class="suave">Rango a su edad: ${M.rango(b).join('–')}</p>` : '') +
-      `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))}${M.megaDe(b).valor ? ' · media ' + M.megaDe(b).valor : ''})</p>` : '') +
-      (M.megasDe(b).length > 1 ? M.megasDe(b).map((f, k) => boton((f === M.megaDe(b) ? '✔ ' : '') + esc(f.nombre), 'elegirMega', b.id + ':' + k, 'ancho')).join('') : '') +
+      `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) +
+      M.megasDe(b).map((f, k) => {
+        const puesta = b.objeto === M.claveMega(b.especie, k);
+        return `<p>${puesta ? '✔ Megaevoluciona en cada partido' : 'Puede megaevolucionar con la ' + esc(M.nombreMega(b.especie, k))}: <b>${esc(f.nombre)}</b>${f.valor ? ' · media ' + f.valor : ''}</p>`;
+      }).join('') +
       fichaEstadisticas(b) +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
-      (b.objeto && M.OBJETOS[b.objeto] ? `<p class="fila">${fotoObjeto(b.objeto, 'foto-objeto')}<span>Lleva: <b>${esc(nombreObjeto(b.objeto))}</b></span></p>` : '') +
-      (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
+      (b.objeto && M.datoObjeto(b.objeto) ? `<p class="fila">${fotoObjeto(b.objeto, 'foto-objeto')}<span>Lleva: <b>${esc(nombreObjeto(b.objeto))}</b></span></p>` : '') +
+      (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.datoObjeto(k).nombre}</option>`).join('')}</select>` : '') +
       (b.cedido ? `<p class="suave">Cedido por ${esc(mundo.equipos[b.cedido.de].nombre)} hasta final de temporada.</p>` :
         boton(confirmando === 'prestar' + b.id ? '¿Seguro? Toca otra vez' : `Ceder a otro club (+${eur(M.cuotaPrestamo(b))})`, 'prestar', b.id, 'ancho')) +
       usos + boton(confirmando === 'vender' + b.id ? '¿Seguro? Toca otra vez' : `Vender · ${eur(M.venta(b))}`, 'vender', b.id, 'rojo ancho') +
@@ -1447,6 +1462,7 @@
         fichaModal(e, b2);
         break;
       }
+      case 'grupo': if (!abiertos.delete(d)) abiertos.add(d); break;
       case 'comprar': { const [clase, k] = d.split(':'); error = M.comprar(mundo, e, clase, k); if (!error) avisar('Comprado.'); break; }
       case 'medicina': case 'piedra': {
         const [quien, k] = d.split(':');

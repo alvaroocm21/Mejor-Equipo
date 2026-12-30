@@ -213,7 +213,7 @@
       else if (que < 0.75) pon('DUELO', elige([`${a.nombre} se marcha de ${d.nombre}.`, `${d.nombre} le roba la cartera a ${a.nombre}.`]));
       else if (que < 0.9) { st.faltas[o]++; pon('FALTA', `Falta de ${d.nombre} sobre ${a.nombre}.`); }
       else if (que < 0.985 || !equipos[o].humano) { st.faltas[o]++; st.amarillas[o]++; pon('AMARILLA', `Tarjeta amarilla para ${d.nombre}.`); }
-      else if (disponibles(equipos[o]) > 11 && !st.rojas[o]) { st.faltas[o]++; st.rojas[o]++; d.baja = { motivo: 'sanción', n: 1, nueva: true }; pon('ROJA', `¡Roja directa a ${d.nombre}! Se pierde el próximo partido.`); }
+      else if (d.objeto !== 'tarjetaroja' && disponibles(equipos[o]) > 11 && !st.rojas[o]) { st.faltas[o]++; st.rojas[o]++; d.baja = { motivo: 'sanción', n: 1, nueva: true }; pon('ROJA', `¡Roja directa a ${d.nombre}! Se pierde el próximo partido.`); }
     }
     // Cada titular puede lesionarse: más si llega cansado o es veterano. Como mucho una por equipo y partido.
     equipos.forEach(e => {
