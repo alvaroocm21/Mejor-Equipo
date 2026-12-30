@@ -182,7 +182,7 @@
     if (e.escenas.length === 0) {
       if (triste.length && e.plantilla.length > 11 && azar() < 0.4) poner('adios', [elige(triste).id]);
       else if (e.plantilla.length > 12 && azar() < 0.15) {
-        const b = elige(e.plantilla.filter(x => !x.cedido)), rival = elige(m.equipos.filter(x => !x.humano));
+        const b = elige(e.plantilla.filter(x => !x.cedido)), rival = elige(m.equipos.filter(x => !x.humano && !x.extranjero));
         if (rival) poner('oferta', [b.id], { rival: rival.nombre, cantidad: Math.round(valor(b) * (0.8 + azar() * 0.6)) });
       } else suelto();
       if (azar() < 0.35) suelto();

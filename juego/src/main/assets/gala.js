@@ -15,16 +15,16 @@
   const tarjeta = (M, e, mia, n) => `<div class="equipo-copa ${mia ? 'mia' : ''}">${escudo(e, 34)}<b>${esc(e.nombre)}</b><small>Media ${M.fuerza(e).media}</small>` +
     `<span class="figuras">${estrellas(e, n).map(b => `<span>${dibujo(b, 30)}<i>${b.media}</i></span>`).join('')}</span></div>`;
 
-  /* Árbol del torneo: tres columnas, de cuartos a la final. */
+  /* Árbol del torneo: una columna por ronda, hasta la final. */
+  const RONDAS = [['Dieciseisavos', 16], ['Play-off', 8], ['Octavos de final', 8], ['Cuartos de final', 4], ['Semifinal', 2], ['Final', 1]];
   function cuadro(m, c, yo) {
-    const ahora = m.ronda && m.ronda.copa === c.id ? m.ronda : null;
-    const desde = C.COPAS[c.id].desde || 0;
-    const columnas = C.FASES.slice(desde).map((fase, i) => {
+    const sig = C.siguiente(c), deLiga = sig && c.liga && c.ronda < c.liga.length;
+    const primera = c.liga ? 'Play-off' : (c.partidos[0] || sig || {}).fase;
+    const desde = Math.max(0, RONDAS.findIndex(r => r[0] === primera));
+    const columnas = RONDAS.slice(desde).filter(([f]) => c.liga || f !== 'Play-off').map(([fase, huecos]) => {
       let cruces = c.partidos.filter(p => p.fase === fase);
-      if (!cruces.length && ahora && ahora.fase === fase) cruces = ahora.cruces.map(([a, b]) => ({ local: a, visitante: b }));
       // La ronda que viene ya está sorteada: se ve quién juega contra quién.
-      if (!cruces.length && c.campeon === null && c.vivos && i === c.ronda) cruces = c.vivos.reduce((l, x, k) => k % 2 ? l : l.concat({ local: x, visitante: c.vivos[k + 1] }), []);
-      const huecos = 4 >> (i + desde);
+      if (!cruces.length && sig && !deLiga && sig.fase === fase) cruces = sig.cruces.map(([local, visitante]) => ({ local, visitante }));
       let h = '';
       for (let k = 0; k < huecos; k++) {
         const p = cruces[k];
@@ -43,7 +43,8 @@
     return `<div class="cuadro">${columnas}</div>` + (c.campeon !== null ? `<div class="coronado">🏆 ${esc(m.equipos[c.campeon].nombre)}</div>` : '');
   }
 
-  const participa = (m, c, id) => c.partidos.some(p => p.local === id || p.visitante === id) || !!(m.ronda && m.ronda.copa === c.id && m.ronda.cruces.some(p => p.includes(id)));
+  const participa = (m, c, id) => c.partidos.some(p => p.local === id || p.visitante === id) ||
+    !!(m.ronda && m.ronda.cruces.some((p, i) => p.includes(id) && C.compDe(m.ronda, i) === c.id));
 
   /* Los once mejores colocados en el campo. */
   const campo = (m, once, yo) => `<div class="once-ideal">${once.map(x => `<span class="${x.equipo === yo ? 'mia' : ''}" style="left:${x.x}%;top:${x.y}%">` +
@@ -91,17 +92,18 @@
     }
     const r = m.ronda;
     if (!r) return null;
-    const c = m.copas.find(x => x.id === r.copa), clave = `${m.temporada}-${r.copa}-${r.fase}`;
-    const cruce = r.cruces.find(p => p.includes(e.id));
-    if (!cruce || !nuevo(clave)) return null;
+    const i = r.cruces.findIndex(p => p.includes(e.id)), cruce = r.cruces[i];
+    if (!cruce) return null;
+    const comp = C.compDe(r, i), fase = r.fases ? r.fases[comp] : r.fase, c = m.copas.find(x => x.id === comp);
+    const clave = `${m.temporada}-${comp}-${fase}`, deLiga = !!(c.liga && c.ronda < c.liga.length);
+    if (!nuevo(clave) || deLiga && c.ronda > 0) return null;       // en la fase de liga basta con el sorteo
+    const vs = `<div class="sorteado grande">${tarjeta(M, m.equipos[cruce[0]], cruce[0] === e.id, 3)}<em>VS</em>${tarjeta(M, m.equipos[cruce[1]], cruce[1] === e.id, 3)}</div>`;
     let cuerpo;
-    if (r.fase === C.FASES[C.COPAS[r.copa].desde || 0]) {
-      cuerpo = `<p>Sorteo de ${r.fase.toLowerCase()}. Partido único: si hay empate, penaltis.</p>` +
-        r.cruces.map(p => `<div class="sorteado">${tarjeta(M, m.equipos[p[0]], p[0] === e.id, 2)}<em>VS</em>${tarjeta(M, m.equipos[p[1]], p[1] === e.id, 2)}</div>`).join('');
-    } else {
-      cuerpo = `<div class="sorteado grande">${tarjeta(M, m.equipos[cruce[0]], cruce[0] === e.id, 3)}<em>VS</em>${tarjeta(M, m.equipos[cruce[1]], cruce[1] === e.id, 3)}</div>` + cuadro(m, c, e.id);
-    }
-    return { clave, html: `<span class="rotulo">${C.COPAS[r.copa].nombre}</span><h1>${r.fase}</h1>${cuerpo}` };
+    if (deLiga) {
+      cuerpo = `<p>36 equipos y ${c.liga.length} partidos cada uno. Los 8 primeros van a octavos; del 9.º al 24.º, al play-off.</p><h2>Tus rivales</h2>` +
+        c.liga.map((j, k) => { const p = j.find(x => x.includes(e.id)), otro = m.equipos[p[0] === e.id ? p[1] : p[0]]; return `<div>${k + 1}. ${escudo(otro, 16)} ${esc(otro.nombre)} (${p[0] === e.id ? 'en casa' : 'fuera'})</div>`; }).join('');
+    } else cuerpo = `<p>Partido único: si hay empate, penaltis.</p>` + vs + cuadro(m, c, e.id);
+    return { clave, html: `<span class="rotulo">${C.COPAS[comp].nombre}</span><h1>${fase}</h1>${cuerpo}` };
   }
 
   root.Gala = { pendiente, cuadro, escudo, campo };

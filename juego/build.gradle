@@ -10,8 +10,8 @@ android {
         applicationId 'com.faunagol.app'
         minSdk 24
         targetSdk 34
-        versionCode 92
-        versionName '92.0'
+        versionCode 93
+        versionName '93.0'
     }
 
     buildTypes {

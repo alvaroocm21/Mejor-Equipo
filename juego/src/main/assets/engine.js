@@ -1643,7 +1643,7 @@
   }
   function goleadores(m) {
     const l = [];
-    m.equipos.forEach(e => e.plantilla.forEach(b => { if (b.goles) l.push({ b, e }); }));
+    nacionales(m).forEach(e => e.plantilla.forEach(b => { if (b.goles) l.push({ b, e }); }));
     return l.sort((a, b) => b.b.goles - a.b.goles).slice(0, 10);
   }
 
@@ -1688,21 +1688,33 @@
     return { rival: p[0] === id ? p[1] : p[0], casa: p[0] === id };
   };
 
-  /* Los clubes de fuera, más fuertes cuanto más alta la competición, medidos contra lo mejor de tu liga. */
-  const NIVEL_FUERA = { champions: [2, 1, 0], europa: [-2, -3, -3, -4, -4, -5], conferencia: [-6, -6, -7, -7, -8, -8, -9] };
-  function prepararFuera(m, id) {
-    const mejor = Math.max(...nacionales(m).map(mediaOnce));
-    C.DE_FUERA[id].forEach((nombre, k) => {
+  /* ---- copas: clubes de fuera y de segunda, y sorteos ---- */
+  const mejorMedia = m => Math.max(...nacionales(m).map(mediaOnce));
+  /* Los de fuera son más fuertes cuanto más alta la competición; los de segunda, muy flojos. */
+  const NIVEL_FUERA = { champions: [2, -8], europa: [-3, -12], conferencia: [-8, -18], segunda: [-18, -28] };
+  function prepararClubes(m) {
+    const clave = m.temporada + ':' + m.equipos.filter(e => e.humano).length;
+    if (m.clubesDe === clave) return;
+    m.clubesDe = clave;
+    const mejor = mejorMedia(m);
+    const poner = (nombre, comp, k, de) => {
       let e = m.equipos.find(x => x.extranjero && x.nombre === nombre);
-      if (!e) { e = crearEquipo(m, nombre, 70); e.extranjero = true; m.equipos.push(e); }
-      ponerMedia(m, e, acotar(Math.round(mejor + NIVEL_FUERA[id][k]), 1, 125), true);
+      if (!e) { e = crearEquipo(m, nombre, 50); e.extranjero = true; m.equipos.push(e); }
+      if (comp === 'segunda') e.segunda = true;
+      const [alto, bajo] = NIVEL_FUERA[comp];
+      ponerMedia(m, e, acotar(Math.round(mejor + alto + (bajo - alto) * k / Math.max(1, de - 1)), 1, 125), true);
       delete e.mediaPuesta;
       fijarRoles(e);
-    });
+    };
+    Object.keys(C.PLAZAS).forEach(comp => C.DE_FUERA[comp].forEach((nombre, k) => poner(nombre, comp, k, C.DE_FUERA[comp].length)));
+    C.SEGUNDA.forEach((nombre, k) => poner(nombre, 'segunda', k, C.SEGUNDA.length));
   }
   const tablaPorFuerza = m => nacionales(m).map(e => [fuerza(e).media, e.id]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[1]);
   const plazasEuropa = m => C.plazas(m, m.ultimaTabla || tablaPorFuerza(m));
-  const europaEmpezada = m => m.copas.some(c => C.PLAZAS[c.id] && (c.partidos.length || (m.ronda && m.ronda.copa === c.id) || (m.turnos || []).some(t => t.copa === c.id)));
+  const plazasSupercopa = m => C.supercopa(m, m.ultimaTabla || tablaPorFuerza(m));
+  const copaEmpezada = (m, c) => !!(c.partidos.length || (m.ronda && C.juega(m.ronda, c.id)) || (m.turnos || []).some(t => C.juega(t, c.id)));
+  const europaEmpezada = m => m.copas.some(c => C.PLAZAS[c.id] && copaEmpezada(m, c));
+  const supercopaEmpezada = m => m.copas.some(c => c.id === 'supercopa' && copaEmpezada(m, c));
   /* Cambiar quién ocupa una plaza; si ese equipo ya tenía otra, se intercambian. */
   function ponerPlaza(m, comp, i, equipo) {
     if (europaEmpezada(m)) return 'Europa ya ha empezado: se podrá cambiar la temporada que viene.';
@@ -1714,20 +1726,31 @@
     m.plazas = p;
     return '';
   }
+  /* La primera temporada no hay clasificación ni copa anterior: la Supercopa la eliges tú. */
+  function ponerSupercopa(m, i, equipo) {
+    if (m.ultimaTabla) return 'Desde la segunda temporada se entra por clasificación y Copa del Rey.';
+    if (supercopaEmpezada(m)) return 'La Supercopa ya ha empezado.';
+    const ids = plazasSupercopa(m).slice(), j = ids.indexOf(equipo);
+    if (j >= 0) ids[j] = ids[i];
+    ids[i] = equipo;
+    m.super = { temporada: m.temporada, ids };
+    return '';
+  }
 
   /* Los cuadros se sortean al empezar la temporada (o al sumarse una cuenta), mientras la copa no haya empezado. */
   function sortearCopas(m) {
     let hecho = false;
     C.nuevas().forEach(n => { if (!m.copas.some(c => c.id === n.id)) { m.copas.push(n); hecho = true; } });
-    const base = m.temporada + ':' + m.equipos.filter(e => e.humano).length;
+    const base = 'v2:' + m.temporada + ':' + m.equipos.filter(e => e.humano).length;
     let tabla = null;
     m.copas.forEach(c => {
-      const clave = C.PLAZAS[c.id] ? base + ':' + JSON.stringify(m.plazas || 0) : base;
-      if (c.sorteo === clave || c.campeon !== null || c.partidos.length || (m.ronda && m.ronda.copa === c.id) || (m.turnos || []).some(t => t.copa === c.id)) return;
+      const elegido = C.PLAZAS[c.id] ? m.plazas : c.id === 'supercopa' ? m.super : null;
+      const clave = base + ':' + JSON.stringify(elegido || 0);
+      if (c.sorteo === clave || c.campeon !== null || copaEmpezada(m, c)) return;
       // Sin liga jugada todavía, los cabezas de serie son los más fuertes.
       tabla = tabla || tablaPorFuerza(m);
-      if (C.PLAZAS[c.id]) prepararFuera(m, c.id);
-      c.vivos = C.inscritos(m, c.id, tabla, () => azar(m));
+      prepararClubes(m);
+      C.sortear(m, c, tabla, () => azar(m));
       c.sorteo = clave;
       hecho = true;
     });
@@ -1807,13 +1830,12 @@
     const dado = () => azar(m);
     const notas = new Map();
     partidos.forEach(r => Object.entries(anotarPartido(m, r)).forEach(([id, l]) => notas.set(Number(id), l)));    // antes de lesiones y cansancio: con el once que ha jugado
-    const campeonCopa = copa ? C.avanzar(m, partidos, dado) : null;
-    if (copa) {
-      const c = m.copas.find(x => x.id === copa.copa);
+    const campeones = copa ? C.avanzar(m, partidos, dado) : [];
+    if (copa) m.copas.filter(c => C.juega(copa, c.id)).forEach(c => {
       c.goleadores = c.goleadores || {};
-      partidos.forEach(r => r.cronica.forEach(g => { c.goleadores[g.id] = (c.goleadores[g.id] || 0) + 1; }));
+      partidos.filter(r => r.copa === c.id).forEach(r => r.cronica.forEach(g => { c.goleadores[g.id] = (c.goleadores[g.id] || 0) + 1; }));
       if (c.campeon !== null) c.once = onceDeCopa(m, c);
-    }
+    });
     // Quien no juega este turno descansa.
     const juegan = new Set([].concat(...cruces(m)));
     m.equipos.forEach(e => { if (!juegan.has(e.id)) e.plantilla.forEach(b => { b.energia = Math.min(100, b.energia + 15); }); });
@@ -1850,10 +1872,12 @@
         const goles = r.goles[i] * 100, cero = r.goles[1 - i] ? 0 : 200, mantenimiento = i === 0 ? -20 * nivelEstadio(e) : 0;
         const nomina = e.plantilla.reduce((s, b) => s + sueldo(b), 0);
         const tele = copa ? 0 : reparto(m, e);
-        const gana = copa && r.pasa === e.id, datos = copa && C.COPAS[copa.copa];
+        const datos = copa && C.COPAS[r.copa], fase = copa && (copa.fases ? copa.fases[r.copa] : copa.fase);
+        const gana = copa && (r.liga ? dif > 0 : r.pasa === e.id), titulo = campeones.some(x => x.id === r.copa && x.equipo === e.id);
+        const premio = !copa ? 0 : gana ? (titulo ? datos.titulo : datos.ronda) : r.liga && !dif ? Math.round(datos.ronda / 3) : 0;
         // En las copas no se pagan sueldos; se cobra por pasar de ronda.
         const movimientos = copa
-          ? [['Taquilla', taquilla], ['Camisetas', camisetas], [copa.nombre + ': premio', gana ? (campeonCopa === e.id ? datos.titulo : datos.ronda) : 0]]
+          ? [['Taquilla', taquilla], ['Camisetas', camisetas], [datos.nombre + ': premio', premio]]
           : [['Taquilla', taquilla], ['Patrocinio', prima], ['Patrocinador ' + marca, paga], ['Camisetas', camisetas], ['Prima por goles', goles], ['Portería a cero', cero], ['Mantenimiento del estadio', mantenimiento], [tele < 0 ? 'Gastos del club' : 'Derechos de TV', tele], ['Sueldos', -nomina]];
         const clasico = !copa && rival.id === e.rival;
         if (clasico) {
@@ -1874,12 +1898,12 @@
           regalo = MEDICINAS[k][0];
         }
         e.resumen = { dif, marcador: `${r.goles[i]} - ${r.goles[1 - i]}`, rival: rival.nombre, movimientos: movimientos.filter(x => x[1]), total, regalo, aMano: !!r.aMano, formas: formas.slice(0, 6), notas: notas.get(e.id),
-          copa: copa ? `${copa.nombre} · ${copa.fase}${r.penaltis ? ` (penaltis ${r.penaltis[i]}-${r.penaltis[1 - i]})` : ''}: ${gana ? (campeonCopa === e.id ? '¡CAMPEONES!' : 'pasáis de ronda') : 'eliminados'}` : '' };
-        if (gana && campeonCopa === e.id) {
-          e.copas = (e.copas || []).concat({ temporada: m.temporada, nombre: copa.nombre });
+          copa: copa ? `${datos.nombre} · ${fase}${r.penaltis ? ` (penaltis ${r.penaltis[i]}-${r.penaltis[1 - i]})` : ''}: ${r.liga ? (dif > 0 ? 'victoria' : dif < 0 ? 'derrota' : 'empate') : gana ? (titulo ? '¡CAMPEONES!' : 'pasáis de ronda') : 'eliminados'}` : '' };
+        if (titulo) {
+          e.copas = (e.copas || []).concat({ temporada: m.temporada, nombre: datos.nombre });
           e.aficion = acotar(e.aficion + 15, 0, 100);
           e.sobres += 2;
-          H.avisar(e, 'campeon', { rival: copa.nombre });
+          H.avisar(e, 'campeon', { rival: datos.nombre });
         }
         redactar(m, e, rival, dif, r, i);
         if (!copa && (m.jornada + 1) % 3 === 0) { e.sobres++; e.avisos.push('Has ganado un sobre.'); }
@@ -1894,24 +1918,27 @@
     partidos.forEach(r => {
       const eq = [m.equipos[r.local], m.equipos[r.visitante]];
       if (eq.some(x => x.humano)) r.relato = H.relato(m, r, eq, dado);
+      else delete r.cambios;                   // para que la partida no engorde
     });
     m.equipos.forEach(e => { e.listo = false; });
     if (copa) {
-      if (campeonCopa !== null) m.noticias.unshift(`¡${m.equipos[campeonCopa].nombre} gana la ${copa.nombre}!`);
+      campeones.forEach(x => m.noticias.unshift(`¡${m.equipos[x.equipo].nombre} gana la ${C.COPAS[x.id].nombre}!`));
     } else {
       m.equipos.filter(q => q.humano).forEach(q => jornadaFilial(m, q));
       m.jornada++;
       renovarMercado(m);
       pedirTraspasos(m);
-      m.turnos = C.programar(m, clasificacion(m).map(f => f.id), dado);
+      m.turnos = C.programar(m);
     }
+    // Si quedan copas a medias al acabar la liga (partidas empezadas), se juegan antes de cerrar la temporada.
+    if (copa && !m.turnos.length && m.jornada >= m.calendario.length) m.turnos = C.programar(m);
     m.ronda = m.turnos.shift() || null;
     if (m.ronda) {                                        // avisos antes de una ronda grande
-      m.ronda.cruces.flat().forEach(id => {
-        const e = m.equipos[id];
-        if (e.humano && m.ronda.fase === 'Final') H.avisar(e, 'final', { rival: m.ronda.nombre });
-        else if (e.humano && C.PLAZAS[m.ronda.copa] && m.ronda.fase === 'Cuartos de final') H.avisar(e, 'debutCampeones');
-      });
+      m.ronda.cruces.forEach((p, i) => p.forEach(id => {
+        const e = m.equipos[id], comp = C.compDe(m.ronda, i), fase = m.ronda.fases ? m.ronda.fases[comp] : m.ronda.fase;
+        if (e.humano && fase === 'Final') H.avisar(e, 'final', { rival: C.COPAS[comp].nombre });
+        else if (e.humano && comp === 'champions' && fase === 'Jornada 1') H.avisar(e, 'debutCampeones');
+      }));
     } else if (m.jornada >= m.calendario.length) finTemporada(m);
     else m.equipos.filter(e => e.humano && e.rival !== null && e.rival !== undefined).forEach(e => {
       if (rivalDe(m, e.id).rival === e.rival) H.avisar(e, 'clasico', { rival: m.equipos[e.rival].nombre });
@@ -2024,7 +2051,7 @@
       if (e.humano) renovarCantera(m, e); else e.cantera = [];
     });
     m.equipos.filter(e => e.extranjero).forEach(e => { e.plantilla.forEach(b => { b.energia = 100; b.goles = 0; }); });
-    const final = m.copas.find(c => c.id === 'rey').partidos.find(p => p.fase === C.FASES[2]);
+    const final = m.copas.find(c => c.id === 'rey').partidos.find(p => p.fase === 'Final');
     m.ultimaRey = final ? [final.local, final.visitante] : [];
     m.copas = C.nuevas();
     m.temporada++;
@@ -2035,7 +2062,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

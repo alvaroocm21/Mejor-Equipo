@@ -27,7 +27,7 @@ test('varias temporadas completas sin romper la partida', () => {
   const m = M.nuevoMundo(3);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   let goles = 0, partidos = 0;
-  for (let i = 0; i < 53 * 6; i++) {
+  for (let i = 0; m.temporada < 7 && i < 70 * 6; i++) {
     M.resolverEvento(m, e, 0);
     e.listo = true;
     M.autoAlinear(e);
@@ -220,7 +220,7 @@ test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () =
   const C = require('../src/main/assets/copas.js'), H = require('../src/main/assets/historias.js');
   const m = M.nuevoMundo(12);
   const e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
-  const vistos = { rey: 0, supercopa: 0, champions: 0, europa: 0, conferencia: 0 }, campeones = new Set();
+  const vistos = { rey: 0, supercopa: 0, uefa: 0 }, campeones = new Set();
   let ligas = 0;
   while (m.temporada < 4) {
     const copa = m.ronda && m.ronda.copa;
@@ -230,7 +230,7 @@ test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () =
     assert.ok(r);
     if (copa) {
       vistos[copa]++;
-      assert.ok(r.every(x => x.pasa === x.local || x.pasa === x.visitante));
+      assert.ok(r.every(x => x.liga || x.pasa === x.local || x.pasa === x.visitante));
       assert.strictEqual(m.jornada, antes);
       assert.strictEqual(m.resultados.length, puntos);
       m.copas.forEach(c => { if (c.campeon !== null) campeones.add(c.id + m.temporada); });
@@ -239,7 +239,7 @@ test('copas: se juegan entre jornadas, tienen campeón y no tocan la liga', () =
     assert.strictEqual(M.clasificacion(m).length, 20);
   }
   assert.strictEqual(ligas, 114);
-  assert.deepStrictEqual(vistos, { rey: 9, supercopa: 6, champions: 9, europa: 9, conferencia: 9 });
+  assert.deepStrictEqual(vistos, { rey: 15, supercopa: 6, uefa: 39 });
   assert.strictEqual(campeones.size, 15);
   assert.strictEqual(m.ultimaRey.length, 2);
   assert.strictEqual(m.premios.length, 3);
@@ -849,7 +849,8 @@ test('los cuadros de copa están sorteados desde el principio y son los que se j
   const m = M.nuevoMundo(124), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   assert.strictEqual(M.sortearCopas(m), true);
   assert.strictEqual(M.sortearCopas(m), false);
-  assert.deepStrictEqual(m.copas.map(c => c.vivos.length), [8, 4, 8, 8, 8]);
+  assert.deepStrictEqual(m.copas.slice(0, 2).map(c => c.vivos.length), [32, 4]);
+  assert.deepStrictEqual(m.copas.slice(2).map(c => [c.equipos.length, c.liga.length]), [[36, 8], [36, 8], [36, 6]]);
   assert.ok(m.copas[0].vivos.includes(e.id));
   const rey = m.copas[0].vivos.slice();
   while (!(m.ronda && m.ronda.copa === 'rey')) { e.listo = true; M.jugarJornada(m); }
@@ -893,12 +894,12 @@ test('Europa: 5 a Champions, 2 a Europa League y 1 a Conference, y los rivales b
   assert.strictEqual(p.champions.filter(id => !m.equipos[id].humano).length, 2);
   const todos = [...p.champions, ...p.europa, ...p.conferencia];
   assert.ok(cuentas.every(e => todos.includes(e.id)));
-  const fuera = comp => { const l = m.copas.find(c => c.id === comp).vivos.filter(id => m.equipos[id].extranjero); return l.reduce((s, id) => s + media(id), 0) / l.length; };
+  const fuera = comp => { const l = m.copas.find(c => c.id === comp).equipos.filter(id => m.equipos[id].extranjero); return l.reduce((s, id) => s + media(id), 0) / l.length; };
   assert.ok(fuera('champions') > fuera('europa') && fuera('europa') > fuera('conferencia'));
   // Se puede elegir: el que entra cambia su sitio con el que sale.
   assert.strictEqual(M.ponerPlaza(m, 'conferencia', 0, cuentas[0].id), '');
   M.sortearCopas(m);
-  assert.ok(m.copas.find(c => c.id === 'conferencia').vivos.includes(cuentas[0].id));
+  assert.ok(m.copas.find(c => c.id === 'conferencia').equipos.includes(cuentas[0].id));
   const q = M.plazasEuropa(m);
   assert.strictEqual(new Set([...q.champions, ...q.europa, ...q.conferencia]).size, 8);
   // La temporada siguiente va por clasificación.
@@ -906,4 +907,44 @@ test('Europa: 5 a Champions, 2 a Europa League y 1 a Conference, y los rivales b
   M.sortearCopas(m);
   const r = M.plazasEuropa(m);
   assert.deepStrictEqual([...r.champions, ...r.europa, ...r.conferencia], m.ultimaTabla.slice(0, 8));
+});
+
+test('Europa: fase de liga, 8 a octavos, del 9.º al 24.º al play-off y un campeón', () => {
+  const C = require('../src/main/assets/copas.js');
+  const m = M.nuevoMundo(128), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.ajustarRivales(m); M.sortearCopas(m);
+  const champions = () => m.copas.find(c => c.id === 'champions');
+  champions().liga.forEach(j => assert.strictEqual(new Set(j.flat()).size, 36));
+  const rivales = champions().equipos.map(id => new Set(champions().liga.map(j => j.find(p => p.includes(id)).find(x => x !== id))));
+  assert.ok(rivales.every(r => r.size === 8));
+  const jugar = () => { e.listo = true; return M.jugarJornada(m); };
+  while (champions().ronda < 8) jugar();
+  const tabla = C.clasificacion(champions()).map(x => x.id), c = champions();
+  assert.ok(C.clasificacion(c).every(x => x.pj === 8));
+  assert.deepStrictEqual(c.directos, tabla.slice(0, 8));
+  assert.deepStrictEqual(c.vivos.slice().sort((a, b) => a - b), tabla.slice(8, 24).sort((a, b) => a - b));
+  while (champions().ronda < 9) jugar();
+  assert.strictEqual(champions().vivos.length, 16);
+  assert.ok(tabla.slice(0, 8).every(id => champions().vivos.includes(id)));
+  while (champions().campeon === null) jugar();
+  assert.strictEqual(champions().ronda, 13);
+  assert.ok(m.jornada <= m.calendario.length);
+});
+
+test('Copa del Rey con la segunda, y Supercopa a elegir solo la primera temporada', () => {
+  const C = require('../src/main/assets/copas.js');
+  const m = M.nuevoMundo(129), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.sortearCopas(m);
+  const rey = m.copas[0].vivos.map(id => m.equipos[id]);
+  assert.strictEqual(rey.filter(q => q.segunda).length, C.SEGUNDA.length);
+  assert.strictEqual(rey.filter(q => !q.extranjero).length, 20);
+  const media = l => l.reduce((s, q) => s + M.fuerza(q).media, 0) / l.length;
+  assert.ok(media(rey.filter(q => q.segunda)) < media(rey.filter(q => !q.extranjero)) - 10);
+  const fuera = M.plazasSupercopa(m).includes(e.id) ? m.equipos.find(q => !q.extranjero && !M.plazasSupercopa(m).includes(q.id)).id : e.id;
+  assert.strictEqual(M.ponerSupercopa(m, 2, fuera), '');
+  M.sortearCopas(m);
+  assert.ok(m.copas[1].vivos.includes(fuera));
+  assert.strictEqual(new Set(m.copas[1].vivos).size, 4);
+  while (m.temporada === 1) { e.listo = true; M.jugarJornada(m); }
+  assert.notStrictEqual(M.ponerSupercopa(m, 0, e.id), '');
 });
