@@ -999,16 +999,23 @@ test('consumibles y megapiedras: se usan bien y solo hay una mega puesta', () =>
   const [g, b] = a.propias.map(x => e.plantilla.find(y => y.especie === x.id));
   assert.strictEqual(M.nombreMega(g.especie, 0), 'Gengarita');
   assert.strictEqual(M.nombreMega(b.especie, 0), 'Blastoisita');
-  // Partida de antes: llegan las piedras y la mejor se pone.
-  m.megapiedras = false;
-  assert.strictEqual(M.darMegapiedras(m), true);
-  assert.strictEqual(M.darMegapiedras(m), false);
+  // Las megapiedras se compran; las que llegaron gratis se retiran una vez.
+  e.dinero = 1e6;
+  const clave = x => M.claveMega(x.especie, 0);
+  assert.notStrictEqual(M.equipar(e, g.id, clave(g)), '');
+  assert.strictEqual(M.comprar(m, e, 'objeto', clave(g)), '');
+  assert.strictEqual(e.dinero, 1e6 - M.PRECIO_MEGAPIEDRA);
+  assert.strictEqual(M.equipar(e, g.id, clave(g)), '');
+  e.objetos[clave(b)] = 1;
+  m.megapiedras = true; delete m.megasDePago;
+  assert.strictEqual(M.cobrarMegapiedras(m), true);
+  assert.strictEqual(M.cobrarMegapiedras(m), false);
+  assert.ok(!M.megaDe(g) && !e.objetos[clave(b)]);
+  [g, b].forEach(x => { M.comprar(m, e, 'objeto', clave(x)); });
   const puestas = () => e.plantilla.filter(x => M.megaDe(x));
-  assert.strictEqual(puestas().length, 1);
-  const otro = puestas()[0] === g ? b : g;
-  assert.strictEqual(M.equipar(e, otro.id, M.claveMega(otro.especie, 0)), '');
-  assert.deepStrictEqual(puestas(), [otro]);
-  assert.notStrictEqual(M.equipar(e, g.id, M.claveMega(b.especie, 0)), '');
+  M.equipar(e, g.id, clave(g)); M.equipar(e, b.id, clave(b));
+  assert.deepStrictEqual(puestas(), [b]);
+  assert.notStrictEqual(M.equipar(e, g.id, clave(b)), '');
   // Consumibles.
   e.dinero = 1e6;
   ['pocion', 'zidra', 'cristalz', 'piedraagua'].forEach(k => assert.strictEqual(M.comprar(m, e, 'medicina', k), ''));
@@ -1021,4 +1028,26 @@ test('consumibles y megapiedras: se usan bien y solo hay una mega puesta', () =>
   g.objeto = 'orbe';
   assert.strictEqual(M.mediaEn(g, 'POR'), g.media);
   D.propias([]); D.ajustes({});
+});
+
+test('Orbe Teracristal y regate', () => {
+  const m = M.nuevoMundo(133), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const [a, b] = e.plantilla, tipo = Object.keys(M.TIPOS).find(t => !M.tiposDe(a).includes(t) && !M.tiposDe(b).includes(t));
+  assert.notStrictEqual(M.darTera(e, a.id, tipo), '');
+  e.dinero = 1e6;
+  assert.strictEqual(M.comprar(m, e, 'tera', 'teraorbe'), '');
+  assert.notStrictEqual(M.comprar(m, e, 'tera', 'teraorbe'), '');
+  M.darTera(e, a.id, tipo);
+  assert.ok(M.tiposDe(a).includes(tipo));
+  M.darTera(e, b.id, tipo);
+  assert.ok(!M.tiposDe(a).includes(tipo) && M.tiposDe(b).includes(tipo));
+  const reg = M.atributos(a)[3];
+  a.objeto = 'hierbamental';
+  assert.ok(M.atributos(a)[3] > reg);
+  const x = M.once(e)[5].b, antes = M.fuerza(e).ataque;
+  x.objeto = 'amuleto';
+  assert.ok(M.fuerza(e).ataque > antes);
+  e.dinero = 1e6; M.comprar(m, e, 'medicina', 'zinc');
+  const r = M.atributos(b)[3]; M.usarMedicina(e, b.id, 'zinc');
+  assert.ok(M.atributos(b)[3] > r);
 });

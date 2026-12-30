@@ -53,8 +53,8 @@
     const extra = [miId, rivalId].map(id => M.extraQuimica(mundo.equipos[id]));
     function ficha(p, b) {
       const ganas = 0.93 + b.moral / 1000;       // contento rinde algo más; enfadado, menos
-      const [atq, def, vel] = M.atributos(b, p.puesto, p.et).map((x, i) => i < 2 ? x * ganas + extra[p.lado] : x);
-      Object.assign(p, { bicho: b, atq, def, vel: 10 + vel * 0.14, pe: 100, fis: b.energia, mega: false, gigante: false, cristal: false,
+      const [atq, def, vel, reg] = M.atributos(b, p.puesto, p.et).map((x, i) => i !== 2 ? x * ganas + extra[p.lado] : x);
+      Object.assign(p, { bicho: b, atq, def, reg, velB: vel, vel: 10 + vel * 0.14, pe: 100, fis: b.energia, mega: false, gigante: false, cristal: false,
         favAtq: elegirDe(Object.keys(ATAQUE)), favDef: elegirDe(Object.keys(DEFENSA)) });
       if (M.megaDe(b)) potenciar(p, 'mega');     // la megaevolución se activa sola
       return p;
@@ -261,7 +261,8 @@
         return { id: azar() < 0.55 ? favorita : elegirDe(Object.keys(lista)) };
       };
       const atq = jugada(a, 'regate', a.favAtq, ATAQUE), def = jugada(d, 'bloqueo', d.favDef, DEFENSA);
-      let fa = a.atq * (1 + 0.22 * conA.length), fd = d.def * (1 + 0.22 * conD.length);
+      // Como en la referencia: quien regatea tira de regate y velocidad; quien defiende, de defensa y velocidad.
+      let fa = (a.reg * 0.6 + a.velB * 0.4) * (1 + 0.22 * conA.length), fd = (d.def * 0.6 + d.velB * 0.4) * (1 + 0.22 * conD.length);
       if (atq.fuerza) { fa *= atq.fuerza * eficacia(atq.tipo, d.bicho); gastar(a, atq); }
       if (def.fuerza) { fd *= def.fuerza * eficacia(def.tipo, a.bicho); gastar(d, def); }
       if (GANA[atq.id] === def.id) fa *= 1.7;
@@ -296,11 +297,11 @@
         p.mega = true;
         if (forma) p.bicho = Object.assign({}, p.bicho, { nombre: forma.nombre, tipo: forma.tipo, tipo2: forma.tipo2, imgMega: forma.img }, forma.valor ? { media: forma.valor } : {});
         if (forma && forma.valor) {
-          const [atq, def, vel] = M.atributos(p.bicho, p.puesto, p.et);
-          p.atq = atq + extra[p.lado]; p.def = def + extra[p.lado]; p.vel = 10 + vel * 0.14;
-        } else { p.atq *= 1.2; p.def *= 1.2; p.vel *= 1.12; }
+          const [atq, def, vel, reg] = M.atributos(p.bicho, p.puesto, p.et);
+          p.atq = atq + extra[p.lado]; p.def = def + extra[p.lado]; p.reg = reg + extra[p.lado]; p.velB = vel; p.vel = 10 + vel * 0.14;
+        } else { p.atq *= 1.2; p.def *= 1.2; p.reg *= 1.2; p.velB *= 1.12; p.vel *= 1.12; }
       }
-      else if (poder === 'gigante') { p.atq *= 1.4; p.def *= 1.4; p.vel *= 0.92; p.gigante = true; }
+      else if (poder === 'gigante') { p.atq *= 1.4; p.def *= 1.4; p.reg *= 1.4; p.vel *= 0.92; p.gigante = true; }
       else { p.pe = 100; p.cristal = true; }
     }
     /* Si hay megaevoluciones definidas, solo las criaturas que la tienen pueden usarla. */
