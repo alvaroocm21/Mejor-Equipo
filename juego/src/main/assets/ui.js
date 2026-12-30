@@ -439,12 +439,21 @@
       `<div class="panel"><h2>Movimientos</h2>${e.libro.map(x => `<div class="fila linea"><span class="suave">${x.t}</span><span class="crece">${esc(x.concepto)}</span><b class="${x.cantidad < 0 ? 'menos' : 'mas'}">${x.cantidad > 0 ? '+' : ''}${eur(x.cantidad)}</b></div>`).join('') || '<div class="suave">Todavía no hay movimientos.</div>'}</div>`;
   }
 
+  /* Quién de la liga juega en Europa esta temporada. */
+  function panelEuropa(e) {
+    const p = M.plazasEuropa(mundo), fija = M.europaEmpezada(mundo);
+    const clubes = mundo.equipos.filter(q => !q.extranjero).slice().sort((a, b) => b.humano - a.humano || a.nombre.localeCompare(b.nombre));
+    return '<div class="panel"><h2>Quién juega en Europa</h2><div class="suave">' + (fija ? 'Ya ha empezado: no se puede cambiar hasta la temporada que viene.' : 'Elige antes de que empiece. A partir de la temporada que viene entran por clasificación: del 1.º al 5.º, 6.º y 7.º, y 8.º.') + '</div>' +
+      Object.keys(C.PLAZAS).map(k => `<label>${C.COPAS[k].nombre}</label>` + p[k].map((id, i) => fija ? `<div class="linea">${esc(mundo.equipos[id].nombre)}</div>` :
+        `<select data-plaza="${k}:${i}">${clubes.map(q => `<option value="${q.id}" ${q.id === id ? 'selected' : ''}>${q.humano ? '★ ' : ''}${esc(q.nombre)} · ${M.fuerza(q).media}</option>`).join('')}</select>`).join('')).join('') + '</div>';
+  }
+
   function vistaCopas(e) {
-    return titulo('liga', 'Copas') + mundo.copas.map(c => {
+    return titulo('liga', 'Copas') + panelEuropa(e) + mundo.copas.map(c => {
       const x = C.COPAS[c.id], empezada = c.partidos.length || (mundo.ronda && mundo.ronda.copa === c.id);
       return `<div class="gala-panel"><span class="rotulo">${x.nombre}</span>` +
         `<p>Tras las jornadas ${fechasDe(x).join(', ')} · ${eur(x.ronda)} por ronda, ${eur(x.titulo)} al campeón</p>` +
-        (empezada ? '' : `<p>${c.id === 'supercopa' ? 'Entran el 1º y el 2º de liga y los finalistas de la Copa del Rey (la primera temporada, los más fuertes).' : c.id === 'champions' ? `Entran los 4 primeros ${mundo.ultimaTabla ? 'de la temporada pasada' : 'más fuertes'} y 4 clubes extranjeros.` : 'Tus equipos entran siempre.'}</p>`) +
+        (empezada ? '' : `<p>${c.id === 'supercopa' ? 'Entran el 1º y el 2º de liga y los finalistas de la Copa del Rey (la primera temporada, los más fuertes).' : C.PLAZAS[c.id] ? `${C.PLAZAS[c.id]} de tu liga y ${8 - C.PLAZAS[c.id]} clubes extranjeros.` : 'Tus equipos entran siempre.'}</p>`) +
         window.Gala.cuadro(mundo, c, e.id) + '</div>';
     }).join('') +
       `<div class="panel"><h2>Tu vitrina</h2>${(e.copas || []).map(t => `<div>🏆 ${t.nombre} · temporada ${t.temporada}</div>`).join('') || '<div class="suave">Todavía vacía.</div>'}</div>` +
@@ -859,6 +868,7 @@
   }
 
   const NOTAS = [
+    ['92.0', 'Champions, Europa League y Conference, con 5, 2 y 1 plazas de la liga.'],
     ['91.0', 'Los partidos que ya habías jugado ahora tienen nota.'],
     ['90.0', 'La plantilla se ve de mayor a menor media.'],
     ['89.0', 'Notas de 0 a 10 según el partido, y cambios en los partidos simulados.'],
@@ -1441,6 +1451,13 @@
     if (campo && campo !== 'img' && borrador) borrador[campo] = campo === 'a' ? Number(ev.target.value) : ev.target.value;
   });
   document.addEventListener('change', ev => {
+    if (ev.target.dataset && ev.target.dataset.plaza) {
+      const [comp, i] = ev.target.dataset.plaza.split(':');
+      const mal = M.ponerPlaza(mundo, comp, Number(i), Number(ev.target.value));
+      if (mal) avisar(mal); else guardar();
+      pintar();
+      return;
+    }
     if (ev.target.id === 'copia' && ev.target.files[0]) {
       const lector = new FileReader();
       lector.onload = () => {

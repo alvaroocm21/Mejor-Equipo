@@ -1688,14 +1688,45 @@
     return { rival: p[0] === id ? p[1] : p[0], casa: p[0] === id };
   };
 
+  /* Los clubes de fuera, más fuertes cuanto más alta la competición, medidos contra lo mejor de tu liga. */
+  const NIVEL_FUERA = { champions: [2, 1, 0], europa: [-2, -3, -3, -4, -4, -5], conferencia: [-6, -6, -7, -7, -8, -8, -9] };
+  function prepararFuera(m, id) {
+    const mejor = Math.max(...nacionales(m).map(mediaOnce));
+    C.DE_FUERA[id].forEach((nombre, k) => {
+      let e = m.equipos.find(x => x.extranjero && x.nombre === nombre);
+      if (!e) { e = crearEquipo(m, nombre, 70); e.extranjero = true; m.equipos.push(e); }
+      ponerMedia(m, e, acotar(Math.round(mejor + NIVEL_FUERA[id][k]), 1, 125), true);
+      delete e.mediaPuesta;
+      fijarRoles(e);
+    });
+  }
+  const tablaPorFuerza = m => nacionales(m).map(e => [fuerza(e).media, e.id]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[1]);
+  const plazasEuropa = m => C.plazas(m, m.ultimaTabla || tablaPorFuerza(m));
+  const europaEmpezada = m => m.copas.some(c => C.PLAZAS[c.id] && (c.partidos.length || (m.ronda && m.ronda.copa === c.id) || (m.turnos || []).some(t => t.copa === c.id)));
+  /* Cambiar quién ocupa una plaza; si ese equipo ya tenía otra, se intercambian. */
+  function ponerPlaza(m, comp, i, equipo) {
+    if (europaEmpezada(m)) return 'Europa ya ha empezado: se podrá cambiar la temporada que viene.';
+    const actual = plazasEuropa(m), p = { temporada: m.temporada };
+    Object.keys(C.PLAZAS).forEach(k => { p[k] = actual[k].slice(); });
+    const sale = p[comp][i];
+    Object.keys(C.PLAZAS).forEach(k => p[k].forEach((id, j) => { if (id === equipo) p[k][j] = sale; }));
+    p[comp][i] = equipo;
+    m.plazas = p;
+    return '';
+  }
+
   /* Los cuadros se sortean al empezar la temporada (o al sumarse una cuenta), mientras la copa no haya empezado. */
   function sortearCopas(m) {
-    const clave = m.temporada + ':' + m.equipos.filter(e => e.humano).length;
-    let hecho = false, tabla = null;
+    let hecho = false;
+    C.nuevas().forEach(n => { if (!m.copas.some(c => c.id === n.id)) { m.copas.push(n); hecho = true; } });
+    const base = m.temporada + ':' + m.equipos.filter(e => e.humano).length;
+    let tabla = null;
     m.copas.forEach(c => {
+      const clave = C.PLAZAS[c.id] ? base + ':' + JSON.stringify(m.plazas || 0) : base;
       if (c.sorteo === clave || c.campeon !== null || c.partidos.length || (m.ronda && m.ronda.copa === c.id) || (m.turnos || []).some(t => t.copa === c.id)) return;
       // Sin liga jugada todavía, los cabezas de serie son los más fuertes.
-      tabla = tabla || nacionales(m).map(e => [fuerza(e).media, e.id]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[1]);
+      tabla = tabla || tablaPorFuerza(m);
+      if (C.PLAZAS[c.id]) prepararFuera(m, c.id);
       c.vivos = C.inscritos(m, c.id, tabla, () => azar(m));
       c.sorteo = clave;
       hecho = true;
@@ -1761,6 +1792,7 @@
   function jugarJornada(m) {
     if (!todosListos(m)) return null;
     m.equipos.forEach(e => { if (e.humano && (!e.objetivo || e.objetivo.temporada !== m.temporada)) e.objetivo = { temporada: m.temporada, puesto: esperado(m, e) }; });
+    sortearCopas(m);
     const copa = m.ronda;
     if (!copa) resolverPujas(m);
     m.equipos.filter(e => !e.humano).forEach(e => {
@@ -1878,7 +1910,7 @@
       m.ronda.cruces.flat().forEach(id => {
         const e = m.equipos[id];
         if (e.humano && m.ronda.fase === 'Final') H.avisar(e, 'final', { rival: m.ronda.nombre });
-        else if (e.humano && m.ronda.copa === 'champions' && m.ronda.fase === 'Cuartos de final') H.avisar(e, 'debutCampeones');
+        else if (e.humano && C.PLAZAS[m.ronda.copa] && m.ronda.fase === 'Cuartos de final') H.avisar(e, 'debutCampeones');
       });
     } else if (m.jornada >= m.calendario.length) finTemporada(m);
     else m.equipos.filter(e => e.humano && e.rival !== null && e.rival !== undefined).forEach(e => {
@@ -2003,7 +2035,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, sortearCopas, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
