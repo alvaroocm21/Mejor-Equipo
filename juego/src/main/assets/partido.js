@@ -22,7 +22,7 @@
       });
     });
     const balon = { x: W / 2, y: H / 2 };
-    const est = { minuto: 0, goles: [0, 0], rapido: 1, dueno: jugadores[5], vuelo: null, pausa: 0, siguiente: 0, texto: '', id: 0 };
+    const est = { minuto: 0, goles: [0, 0], rapido: 1, dueno: jugadores[5], vuelo: null, pausa: 0, siguiente: 0, texto: '', id: 0, cambio: 0, aviso: '', avisoT: 0 };
     activo = est;
     let antes = null, espera = 0;
     const meta = i => ({ x: W / 2, y: i ? H - 4 : 4 });
@@ -42,6 +42,9 @@
         return;
       }
       est.minuto = Math.min(90, est.minuto + dt * 2.6);
+      est.avisoT -= dt;
+      const c = (r.cambios || [])[est.cambio];
+      if (c && est.minuto >= c.minuto) { est.aviso = 'Entra ' + c.nEntra; est.avisoT = 1.5; est.cambio++; }
       const gol = r.cronica[est.siguiente];
       const toca = gol && est.minuto >= gol.minuto ? (gol.equipo === r.local ? 0 : 1) : null;
       if (toca !== null && !(est.vuelo && est.vuelo.gol)) {
@@ -94,6 +97,11 @@
       });
       g.fillStyle = '#2a1c3f'; g.fillRect(balon.x - 3, balon.y - 3, 6, 6);
       g.fillStyle = '#fff'; g.fillRect(balon.x - 2, balon.y - 2, 4, 4);
+      if (!est.texto && est.avisoT > 0) {
+        g.fillStyle = '#2a1c3f'; g.fillRect(0, H - 22, W, 18);
+        g.fillStyle = '#fff'; g.font = 'bold 10px Pixel, monospace'; g.textAlign = 'center';
+        g.fillText('🔁 ' + est.aviso, W / 2, H - 9);
+      }
       if (est.texto) {
         g.fillStyle = '#2a1c3f'; g.fillRect(0, H / 2 - 18, W, 36);
         g.fillStyle = '#ffd04a'; g.font = 'bold 15px Pixel, monospace'; g.textAlign = 'center';
@@ -114,7 +122,7 @@
     est.id = requestAnimationFrame(cuadro);
     return {
       acelerar: () => (est.rapido = est.rapido === 1 ? 4 : 1),
-      saltar: () => { est.minuto = 90; est.goles = r.goles.slice(); est.siguiente = r.cronica.length; est.pausa = 0; est.texto = ''; }
+      saltar: () => { est.minuto = 90; est.goles = r.goles.slice(); est.siguiente = r.cronica.length; est.pausa = 0; est.texto = ''; est.cambio = (r.cambios || []).length; est.avisoT = 0; }
     };
   }
 

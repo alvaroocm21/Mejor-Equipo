@@ -388,7 +388,7 @@ test('economía: quien queda donde se espera acaba casi como empezó; borrar dej
   for (const alta of [0, 1]) {
     const v = saldos.filter(x => x && x[0] === alta).map(x => x[1]), media = v.reduce((a, b) => a + b, 0) / v.length;
     console.log('# balance medio', alta, Math.round(media));
-    assert.ok(Math.abs(media) < 150, 'balance ' + media);
+    assert.ok(Math.abs(media) < 200, 'balance ' + media);         // con cambios, un equipo fuerte gana algo más
   }
   const m = M.nuevoMundo(5), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
   M.ponerMedia(m, e, 99);
@@ -838,8 +838,8 @@ test('estadísticas: partidos, goles y nota de cada jugador, que se conservan al
   const m = M.nuevoMundo(123), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo, ids = e.titulares.slice();
   e.listo = true; M.jugarJornada(m);
   const jugaron = e.plantilla.filter(b => M.estadisticas(b).pj === 1);
-  assert.strictEqual(jugaron.length, 11);
-  jugaron.forEach(b => { const s = M.estadisticas(b); assert.ok(s.nota >= 3 && s.nota <= 10 && s.goles === b.goles, b.nombre); });
+  assert.ok(jugaron.length >= 11 && jugaron.length <= 14, String(jugaron.length));
+  jugaron.forEach(b => { const s = M.estadisticas(b); assert.ok(s.nota >= 0 && s.nota <= 10 && s.goles === b.goles, b.nombre); });
   while (m.temporada === 1) { e.listo = true; M.jugarJornada(m); }
   const alguno = e.plantilla.find(b => ids.includes(b.id) && b.hist);
   assert.ok(M.estadisticas(alguno).pj === 0 && M.estadisticas(alguno).total.pj > 1);
@@ -854,4 +854,17 @@ test('los cuadros de copa están sorteados desde el principio y son los que se j
   const rey = m.copas[0].vivos.slice();
   while (!(m.ronda && m.ronda.copa === 'rey')) { e.listo = true; M.jugarJornada(m); }
   assert.deepStrictEqual(m.ronda.cruces.flat(), rey);
+});
+
+test('en los partidos simulados hay cambios, sin tocar tu once', () => {
+  const m = M.nuevoMundo(125), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo, once = e.titulares.slice();
+  const r = M.simularPartido(m, e, m.equipos.find(q => !q.humano));
+  const mios = r.cambios.filter(c => c.equipo === e.id);
+  assert.ok(mios.length >= 2 && mios.length <= 3);
+  mios.forEach(c => assert.ok(once.includes(c.sale) && !once.includes(c.entra) && c.minuto >= 55));
+  assert.deepStrictEqual(e.titulares, once);
+  e.listo = true; M.jugarJornada(m);
+  assert.ok(e.resumen.notas.length >= 13 && e.resumen.notas.some(n => n.min < 90));
+  assert.ok(e.resumen.notas.every(n => n.nota >= 0 && n.nota <= 10));
+  assert.deepStrictEqual(e.titulares, once);
 });

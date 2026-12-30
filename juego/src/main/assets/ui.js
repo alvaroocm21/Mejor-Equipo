@@ -860,6 +860,7 @@
   }
 
   const NOTAS = [
+    ['89.0', 'Notas de 0 a 10 según el partido, y cambios en los partidos simulados.'],
     ['88.0', 'Estadísticas de cada jugador y cuadros de copa a la vista desde el principio.'],
     ['87.0', 'Las posiciones CI y CD ahora son LI y LD.'],
     ['86.0', 'Al cambiar un jugador salen primero los de ese puesto, y el banquillo se ordena por media.'],
@@ -986,7 +987,8 @@
       const mio = mundo.equipos[r.local].humano || mundo.equipos[r.visitante].humano;
       h += `<div class="panel">${r.comp ? `<div class="suave">🏆 ${r.comp}</div>` : ''}<div class="marcador">${nombre(r.local)} ${r.goles[0]} - ${r.goles[1]} ${nombre(r.visitante)}</div>` +
         (r.penaltis ? `<div class="marcador suave">Penaltis ${r.penaltis[0]} - ${r.penaltis[1]} · pasa ${nombre(r.pasa)}</div>` : '');
-      if (mio) h += r.cronica.map(g => `<div class="suave">${g.minuto}' ⚽ ${esc(g.autor)} (${nombre(g.equipo)})</div>`).join('') +
+      if (mio) h += r.cronica.map(g => [g.minuto, `⚽ ${esc(g.autor)} (${nombre(g.equipo)})`]).concat((r.cambios || []).map(c => [c.minuto, `🔁 Entra ${esc(c.nEntra)} por ${esc(c.nSale)} (${nombre(c.equipo)})`]))
+        .sort((a, b) => a[0] - b[0]).map(([min, t]) => `<div class="suave">${min}' ${t}</div>`).join('') +
         (r.relato ? boton('Minuto a minuto', 'relato', i, 'ancho') : '') + boton('▶ Ver partido', 'ver', i, 'verde ancho');
       h += '</div>';
     });
@@ -996,6 +998,7 @@
         x.movimientos.map(([c, n]) => `<div class="fila linea"><span class="crece">${esc(c)}</span><b class="${n < 0 ? 'menos' : 'mas'}">${n > 0 ? '+' : ''}${eur(n)}</b></div>`).join('') +
         `<div class="fila"><span class="crece"><b>Total</b></span><b class="${x.total < 0 ? 'menos' : 'mas'}">${eur(x.total)}</b></div>` +
         ((x.formas || []).length ? `<div class="suave">Forma: ${x.formas.map(f => `<b class="${f.real > 0 ? 'mas' : 'menos'}">${esc(f.nombre)} ${f.real > 0 ? '▲' : '▼'}${Math.abs(f.real)}</b>`).join(' · ')}</div>` : '') +
+        ((x.notas || []).length ? `<div class="suave">Notas: ${x.notas.map(n => `${esc(n.nombre)} <b>${nota(n.nota)}</b>${n.goles ? ' ⚽'.repeat(n.goles) : ''}`).join(' · ')}</div>` : '') +
         (x.aMano ? '<div class="suave">Jugado por ti: 30 % más de taquilla.</div>' : '') + (x.regalo ? `<div>🎁 Regalo: <b>${x.regalo}</b></div>` : '') + '</div>';
     }).join('');
     return h.replace('</h1>', '</h1>' + resumenes) + tabla() + boton('Continuar', 'salir', '', 'amarillo ancho');

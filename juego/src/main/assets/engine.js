@@ -161,8 +161,8 @@
     return b.media - antes;
   }
   /* Cómo sale cada jugador de un partido. */
-  function formaTrasPartido(m, e, dif, goles) {
-    const titulares = new Set(e.titulares), cambios = [];
+  function formaTrasPartido(m, e, dif, goles, entraron) {
+    const titulares = new Set(e.titulares.concat(entraron || [])), cambios = [];
     e.plantilla.forEach(b => {
       let d = 0;
       const jugo = titulares.has(b.id) && !b.baja, suerte = azar(m);
@@ -889,17 +889,49 @@
     return 1 + Math.min(v, 40) * 0.003;
   }
 
+  /* El entrenador hace dos o tres cambios en la segunda parte: sale el más cansado y entra el mejor suplente de su puesto. */
+  function cambiarUno(m, v) {
+    const dentro = once(v), usados = new Set(dentro.map(x => x.b.id).concat(v.fuera));
+    const salen = dentro.filter(x => x.puesto !== 'POR' && !v.entrados.has(x.b.id))
+      .map(x => [x.b.energia - azar(m) * 25, x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    for (const x of salen) {
+      const banco = v.plantilla.filter(b => !b.baja && !usados.has(b.id) && b.puesto === x.puesto)
+        .sort((a, b) => rendimiento(enMega(b), x.puesto, x.et) - rendimiento(enMega(a), x.puesto, x.et));
+      if (!banco.length) continue;
+      v.titulares[x.hueco] = banco[0].id;
+      v.fuera.push(x.b.id);
+      v.entrados.add(banco[0].id);
+      return { sale: x.b, entra: banco[0] };
+    }
+    return null;
+  }
+
   function simularPartido(m, local, visitante) {
-    const f = [fuerza(local), fuerza(visitante)], eq = [local, visitante];
+    const eq = [local, visitante];
+    // Copia de cada equipo sobre la que se hacen los cambios: tu once no se toca.
+    const v = eq.map(e => {
+      const titulares = e.titulares.slice();
+      once(e).forEach(x => { titulares[x.hueco] = x.b.id; });
+      return Object.assign({}, e, { titulares, fuera: [], entrados: new Set() });
+    });
+    const f = [fuerza(v[0]), fuerza(v[1])];
     const vt = [ventajaTipos(local, visitante), ventajaTipos(visitante, local)];
-    const goles = [0, 0], cronica = [];
+    const plan = v.map(() => { const l = [55, 60, 65, 70, 75, 80], n = 2 + entero(m, 0, 1); return Array.from({ length: n }, () => l.splice(entero(m, 0, l.length - 1), 1)[0]); });
+    const goles = [0, 0], cronica = [], cambios = [];
     for (let minuto = 5; minuto <= 90; minuto += 5) {
+      for (let i = 0; i < 2; i++) {
+        if (!plan[i].includes(minuto)) continue;
+        const c = cambiarUno(m, v[i]);
+        if (!c) continue;
+        cambios.push({ minuto, equipo: eq[i].id, sale: c.sale.id, entra: c.entra.id, nSale: c.sale.nombre, nEntra: c.entra.nombre });
+        f[i] = fuerza(v[i]);
+      }
       for (let i = 0; i < 2; i++) {
         const o = 1 - i;
         const ataque = f[i].ataque * vt[i] * (i === 0 ? 1.05 + (local.estadio ? local.estadio.cesped * 0.012 : 0) : 1);
         const p = acotar(0.075 * Math.pow(ataque / Math.max(1, f[o].defensa), 1.5), 0.01, 0.3);
         if (azar(m) >= p) continue;
-        const rematadores = once(eq[i]).filter(x => x.puesto === 'DEL' || (x.puesto === 'MED' && azar(m) < 0.4));
+        const rematadores = once(v[i]).filter(x => x.puesto === 'DEL' || (x.puesto === 'MED' && azar(m) < 0.4));
         const autor = rematadores.length ? elegir(m, rematadores).b : null;
         goles[i]++;
         if (autor) autor.goles++;
@@ -907,7 +939,7 @@
       }
     }
     cronica.sort((a, b) => a.minuto - b.minuto);
-    return { local: local.id, visitante: visitante.id, goles, cronica };
+    return { local: local.id, visitante: visitante.id, goles, cronica, cambios };
   }
 
   const EVENTOS = [
@@ -1672,19 +1704,37 @@
   }
 
   /* ---- estadísticas de cada jugador ---- */
+  /* Quién jugó y cuándo: los once de salida y los que entraron, con su minuto de entrada y de salida. */
+  function participantes(e, r) {
+    const l = once(e).map(x => ({ b: x.b, puesto: x.puesto, de: 0, a: 90 }));
+    (r.cambios || []).filter(c => c.equipo === e.id).forEach(c => {
+      const sale = l.find(x => x.b.id === c.sale), entra = e.plantilla.find(b => b.id === c.entra);
+      if (!sale || !entra) return;
+      sale.a = c.minuto;
+      l.push({ b: entra, puesto: sale.puesto, de: c.minuto, a: 90 });
+    });
+    return l;
+  }
+  /* La nota de 0 a 10 sale de lo que ha pasado en el partido mientras estaba en el campo. */
   function anotarPartido(m, r) {
+    const notas = {};
     [r.local, r.visitante].forEach((id, i) => {
-      const alineados = once(m.equipos[id]).map(x => x), dif = r.goles[i] - r.goles[1 - i], encajados = r.goles[1 - i];
-      const nivel = alineados.reduce((s, x) => s + x.b.media, 0) / (alineados.length || 1);
-      alineados.forEach(({ b, puesto }) => {
+      const e = m.equipos[id], jugaron = participantes(e, r), dif = r.goles[i] - r.goles[1 - i];
+      const nivel = jugaron.reduce((s, x) => s + x.b.media, 0) / (jugaron.length || 1);
+      notas[id] = jugaron.map(({ b, puesto, de, a }) => {
         const s = b.est || (b.est = { pj: 0, goles: 0, nota: 0, cero: 0, ult: [] });
-        const goles = r.cronica.filter(g => g.id === b.id).length, atras = puesto === 'POR' || puesto === 'DEF';
-        const azarPropio = ((b.id * 37 + ((m.reloj || 0) + 1) * 101) % 13 - 6) / 10;   // no gasta el azar de la partida
-        const nota = acotar(6 + Math.sign(dif) * 0.8 + goles * 1.1 + (atras ? (encajados ? -0.25 * encajados : 1) : 0) + (b.media - nivel) / 15 + azarPropio, 3, 10);
-        s.pj++; s.goles += goles; s.nota += nota; if (atras && !encajados) s.cero++;
-        s.ult = [Math.round(nota * 10) / 10].concat(s.ult).slice(0, 5);
+        const min = a - de, atras = puesto === 'POR' || puesto === 'DEF';
+        const goles = r.cronica.filter(g => g.id === b.id).length;
+        const encajados = r.cronica.filter(g => g.equipo !== id && g.minuto > de && g.minuto <= a).length;
+        const inspiracion = ((b.id * 37 + ((m.reloj || 0) + 1) * 101) % 31 - 15) / 10;   // no gasta el azar de la partida
+        const juego = Math.sign(dif) + acotar(dif, -3, 3) * 0.3 + (atras ? (encajados ? -0.6 * encajados : min >= 60 ? 1.5 : 0.5) : 0) + (b.media - nivel) / 12 + inspiracion;
+        const nota = Math.round(acotar(5.5 + juego * (0.4 + 0.6 * min / 90) + goles * 1.7, 0, 10) * 10) / 10;
+        s.pj++; s.goles += goles; s.nota += nota; if (atras && !encajados && min >= 60) s.cero++;
+        s.ult = [nota].concat(s.ult).slice(0, 5);
+        return { nombre: b.nombre, nota, goles, min };
       });
     });
+    return notas;
   }
   /* Lo de esta temporada y lo acumulado desde que se apunta. */
   function estadisticas(b) {
@@ -1709,7 +1759,8 @@
     m.jugados = [];
     m.reloj = (m.reloj || 0) + 1;
     const dado = () => azar(m);
-    partidos.forEach(r => anotarPartido(m, r));    // antes de lesiones y cansancio: con el once que ha jugado
+    const notas = new Map();
+    partidos.forEach(r => Object.entries(anotarPartido(m, r)).forEach(([id, l]) => notas.set(Number(id), l)));    // antes de lesiones y cansancio: con el once que ha jugado
     const campeonCopa = copa ? C.avanzar(m, partidos, dado) : null;
     if (copa) {
       const c = m.copas.find(x => x.id === copa.copa);
@@ -1725,9 +1776,12 @@
       [r.local, r.visitante].forEach((id, i) => {
         const e = m.equipos[id], dif = r.goles[i] - r.goles[1 - i];
         const titulares = new Set(e.titulares);
+        // Parte del partido que ha jugado cada uno, contando los cambios.
+        const ratos = new Map();
+        (r.cambios || []).filter(c => c.equipo === id).forEach(c => { ratos.set(c.sale, c.minuto / 90); ratos.set(c.entra, 1 - c.minuto / 90); titulares.add(c.entra); });
         const animos = new Map(e.plantilla.map(b => [b.id, animoDe(e, b).delta]));
         e.plantilla.forEach(b => {
-          const gasto = titulares.has(b.id) ? -18 * (objetoDe(b).gasto || 1) / (1 + (b.mas.est || 0) / 40) : 30;
+          const gasto = titulares.has(b.id) ? -18 * (ratos.has(b.id) ? ratos.get(b.id) : 1) * (objetoDe(b).gasto || 1) / (1 + (b.mas.est || 0) / 40) : 30;
           b.energia = Math.round(acotar(b.energia + gasto + 8 + e.estadio.instalaciones * 2, 0, 100));
           // El resultado, su situación y una ligera vuelta a la normalidad.
           b.moral = acotar(b.moral + (dif > 0 ? 6 : dif < 0 ? -6 : 0) + animos.get(b.id) + Math.round((60 - b.moral) * 0.08), 0, 100);
@@ -1736,7 +1790,7 @@
           const ev = evolucionar(b);
           if (ev) { anotarAlbum(e, b); if (e.humano) carta(e, b.nombre, 'Evolución', ev); }
         });
-        const formas = formaTrasPartido(m, e, dif, r.cronica.filter(g => g.equipo === e.id).map(g => g.id));
+        const formas = formaTrasPartido(m, e, dif, r.cronica.filter(g => g.equipo === e.id).map(g => g.id), (r.cambios || []).map(c => c.entra));
         if (!e.humano) return;
         H.trasPartido(m, e, dif, dado, valor);
         recomponer(e);                        // alguien puede haberse ido del club
@@ -1773,7 +1827,7 @@
           e.medicinas[k] = (e.medicinas[k] || 0) + 1;
           regalo = MEDICINAS[k][0];
         }
-        e.resumen = { dif, marcador: `${r.goles[i]} - ${r.goles[1 - i]}`, rival: rival.nombre, movimientos: movimientos.filter(x => x[1]), total, regalo, aMano: !!r.aMano, formas: formas.slice(0, 6),
+        e.resumen = { dif, marcador: `${r.goles[i]} - ${r.goles[1 - i]}`, rival: rival.nombre, movimientos: movimientos.filter(x => x[1]), total, regalo, aMano: !!r.aMano, formas: formas.slice(0, 6), notas: notas.get(e.id),
           copa: copa ? `${copa.nombre} · ${copa.fase}${r.penaltis ? ` (penaltis ${r.penaltis[i]}-${r.penaltis[1 - i]})` : ''}: ${gana ? (campeonCopa === e.id ? '¡CAMPEONES!' : 'pasáis de ronda') : 'eliminados'}` : '' };
         if (gana && campeonCopa === e.id) {
           e.copas = (e.copas || []).concat({ temporada: m.temporada, nombre: copa.nombre });
