@@ -1656,6 +1656,44 @@
     return { rival: p[0] === id ? p[1] : p[0], casa: p[0] === id };
   };
 
+  /* Los cuadros se sortean al empezar la temporada (o al sumarse una cuenta), mientras la copa no haya empezado. */
+  function sortearCopas(m) {
+    const clave = m.temporada + ':' + m.equipos.filter(e => e.humano).length;
+    let hecho = false, tabla = null;
+    m.copas.forEach(c => {
+      if (c.sorteo === clave || c.campeon !== null || c.partidos.length || (m.ronda && m.ronda.copa === c.id) || (m.turnos || []).some(t => t.copa === c.id)) return;
+      // Sin liga jugada todavía, los cabezas de serie son los más fuertes.
+      tabla = tabla || nacionales(m).map(e => [fuerza(e).media, e.id]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[1]);
+      c.vivos = C.inscritos(m, c.id, tabla, () => azar(m));
+      c.sorteo = clave;
+      hecho = true;
+    });
+    return hecho;
+  }
+
+  /* ---- estadísticas de cada jugador ---- */
+  function anotarPartido(m, r) {
+    [r.local, r.visitante].forEach((id, i) => {
+      const alineados = once(m.equipos[id]).map(x => x), dif = r.goles[i] - r.goles[1 - i], encajados = r.goles[1 - i];
+      const nivel = alineados.reduce((s, x) => s + x.b.media, 0) / (alineados.length || 1);
+      alineados.forEach(({ b, puesto }) => {
+        const s = b.est || (b.est = { pj: 0, goles: 0, nota: 0, cero: 0, ult: [] });
+        const goles = r.cronica.filter(g => g.id === b.id).length, atras = puesto === 'POR' || puesto === 'DEF';
+        const azarPropio = ((b.id * 37 + ((m.reloj || 0) + 1) * 101) % 13 - 6) / 10;   // no gasta el azar de la partida
+        const nota = acotar(6 + Math.sign(dif) * 0.8 + goles * 1.1 + (atras ? (encajados ? -0.25 * encajados : 1) : 0) + (b.media - nivel) / 15 + azarPropio, 3, 10);
+        s.pj++; s.goles += goles; s.nota += nota; if (atras && !encajados) s.cero++;
+        s.ult = [Math.round(nota * 10) / 10].concat(s.ult).slice(0, 5);
+      });
+    });
+  }
+  /* Lo de esta temporada y lo acumulado desde que se apunta. */
+  function estadisticas(b) {
+    const s = b.est || { pj: 0, goles: 0, nota: 0, cero: 0, ult: [] }, h = b.hist || { pj: 0, goles: 0, nota: 0 };
+    const media = (suma, n) => n ? Math.round(suma / n * 10) / 10 : null;
+    return { pj: s.pj, goles: b.goles, cero: s.cero, nota: media(s.nota, s.pj), ult: s.ult,
+      total: { pj: h.pj + s.pj, goles: h.goles + b.goles, nota: media(h.nota + s.nota, h.pj + s.pj) } };
+  }
+
   function jugarJornada(m) {
     if (!todosListos(m)) return null;
     m.equipos.forEach(e => { if (e.humano && (!e.objetivo || e.objetivo.temporada !== m.temporada)) e.objetivo = { temporada: m.temporada, puesto: esperado(m, e) }; });
@@ -1671,6 +1709,7 @@
     m.jugados = [];
     m.reloj = (m.reloj || 0) + 1;
     const dado = () => azar(m);
+    partidos.forEach(r => anotarPartido(m, r));    // antes de lesiones y cansancio: con el once que ha jugado
     const campeonCopa = copa ? C.avanzar(m, partidos, dado) : null;
     if (copa) {
       const c = m.copas.find(x => x.id === copa.copa);
@@ -1873,6 +1912,7 @@
       e.plantilla.forEach((b, i) => {
         const titular = e.titulares.includes(b.id);
         b.edad++;
+        if (b.est) { const h = b.hist || { pj: 0, goles: 0, nota: 0 }; b.hist = { pj: h.pj + b.est.pj, goles: h.goles + b.goles, nota: h.nota + b.est.nota }; delete b.est; }
         cambiarForma(b, -(b.forma || 0));
         b.goles = 0;
         b.energia = 100;
@@ -1895,7 +1935,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, sortearCopas, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

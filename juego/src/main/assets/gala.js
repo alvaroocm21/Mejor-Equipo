@@ -22,6 +22,8 @@
     const columnas = C.FASES.slice(desde).map((fase, i) => {
       let cruces = c.partidos.filter(p => p.fase === fase);
       if (!cruces.length && ahora && ahora.fase === fase) cruces = ahora.cruces.map(([a, b]) => ({ local: a, visitante: b }));
+      // La ronda que viene ya está sorteada: se ve quién juega contra quién.
+      if (!cruces.length && c.campeon === null && c.vivos && i === c.ronda) cruces = c.vivos.reduce((l, x, k) => k % 2 ? l : l.concat({ local: x, visitante: c.vivos[k + 1] }), []);
       const huecos = 4 >> (i + desde);
       let h = '';
       for (let k = 0; k < huecos; k++) {

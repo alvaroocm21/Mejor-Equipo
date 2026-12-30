@@ -348,6 +348,7 @@
     const lista = e.plantilla.slice().sort((a, b) => orden.indexOf(a.puesto) - orden.indexOf(b.puesto) || b.media - a.media);
     return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div><br>` +
       `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${M.PAPELES[M.papelDe(e, b)].nombre}<br>cobra ${eur(M.sueldo(b))}${b.cedido ? '<br>cedido' : ''}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
+      tablaEstadisticas(e) +
       (M.prestadosDe(mundo, e).length ? `<div class="panel"><h2>Cedidos fuera</h2><div class="suave">Vuelven al acabar la temporada.</div>${M.prestadosDe(mundo, e).map(x => `<div class="fila linea">${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.en.nombre)}</span></span><b>${x.b.media}</b></div>`).join('')}</div>` : '') +
       `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla a la plantilla, o mándala a la cantera para que entrene y juegue. También puedes guardar a alguien desde su ficha.</div><br>` +
       `<div class="rejilla">${(e.cofre || []).map(b => `<div>${boton(carta(b), 'sacar', b.id, 'sinmarco')}${boton('A la cantera', 'aCantera', b.id, 'ancho')}</div>`).join('')}</div></div>`;
@@ -444,7 +445,7 @@
       const x = C.COPAS[c.id], empezada = c.partidos.length || (mundo.ronda && mundo.ronda.copa === c.id);
       return `<div class="gala-panel"><span class="rotulo">${x.nombre}</span>` +
         `<p>Tras las jornadas ${fechasDe(x).join(', ')} · ${eur(x.ronda)} por ronda, ${eur(x.titulo)} al campeón</p>` +
-        (empezada ? '' : `<p>${c.id === 'supercopa' ? 'Entran el 1º y el 2º de liga y los finalistas de la Copa del Rey (la primera temporada, los mejores de la liga).' : c.id === 'champions' ? `Entran los 4 primeros ${mundo.ultimaTabla ? 'de la temporada pasada' : 'de la liga en la jornada 4'} y 4 clubes extranjeros.` : 'Tus equipos entran siempre.'}</p>`) +
+        (empezada ? '' : `<p>${c.id === 'supercopa' ? 'Entran el 1º y el 2º de liga y los finalistas de la Copa del Rey (la primera temporada, los más fuertes).' : c.id === 'champions' ? `Entran los 4 primeros ${mundo.ultimaTabla ? 'de la temporada pasada' : 'más fuertes'} y 4 clubes extranjeros.` : 'Tus equipos entran siempre.'}</p>`) +
         window.Gala.cuadro(mundo, c, e.id) + '</div>';
     }).join('') +
       `<div class="panel"><h2>Tu vitrina</h2>${(e.copas || []).map(t => `<div>🏆 ${t.nombre} · temporada ${t.temporada}</div>`).join('') || '<div class="suave">Todavía vacía.</div>'}</div>` +
@@ -859,6 +860,7 @@
   }
 
   const NOTAS = [
+    ['88.0', 'Estadísticas de cada jugador y cuadros de copa a la vista desde el principio.'],
     ['87.0', 'Las posiciones CI y CD ahora son LI y LD.'],
     ['86.0', 'Al cambiar un jugador salen primero los de ese puesto, y el banquillo se ordena por media.'],
     ['85.0', 'Tu once ya no se cambia solo: si falta alguien, solo se rellena su puesto.'],
@@ -1015,7 +1017,8 @@
   function pintar() {
     P.parar();
     G.parar();
-    if (M.ajustarRivales(mundo)) guardar();        // al empezar temporada o al sumarse una cuenta
+    const cambiados = M.ajustarRivales(mundo);     // al empezar temporada o al sumarse una cuenta
+    if (M.sortearCopas(mundo) || cambiados) guardar();
     const e = yo === null ? null : mundo.equipos[yo];
     if (e) { M.sobreGratis(e, Date.now()); guardar(); }
     let h;
@@ -1057,6 +1060,20 @@
     return true;
   }
 
+  const nota = v => v === null ? '—' : v.toFixed(1).replace('.', ',');
+  function fichaEstadisticas(b) {
+    const s = M.estadisticas(b), atras = b.puesto === 'POR' || b.puesto === 'DEF';
+    return `<div class="estadisticas"><h2>Estadísticas</h2><table class="clasi"><tr><th></th><th>Partidos</th><th>Goles</th><th>Nota media</th></tr>` +
+      `<tr><td>Temporada</td><td>${s.pj}</td><td>${s.goles}</td><td>${nota(s.nota)}</td></tr><tr><td>Total</td><td>${s.total.pj}</td><td>${s.total.goles}</td><td>${nota(s.total.nota)}</td></tr></table>` +
+      `<div class="suave">Valoración: media ${b.media}${s.ult.length ? ` · últimas notas: ${s.ult.map(nota).join(' · ')}` : ''}${atras ? ` · porterías a cero: ${s.cero}` : ''}</div></div>`;
+  }
+  /* La tabla de toda tu plantilla: primero quien más marca y mejor nota saca. */
+  function tablaEstadisticas(e) {
+    const l = e.plantilla.map(b => ({ b, s: M.estadisticas(b) })).sort((x, y) => y.s.goles - x.s.goles || (y.s.nota || 0) - (x.s.nota || 0) || y.b.media - x.b.media);
+    return `<div class="panel"><h2>Estadísticas de la temporada</h2><div class="suave">Toca un nombre para ver su ficha.</div><table class="clasi"><tr><th class="nom-t">Jugador</th><th>Media</th><th>PJ</th><th>Goles</th><th>Nota</th></tr>` +
+      l.map(({ b, s }) => `<tr><td class="nom-t">${boton(esc(b.nombre), 'ficha', b.id, 'nombre-equipo')}</td><td>${b.media}</td><td>${s.pj}</td><td>${s.goles}</td><td>${nota(s.nota)}</td></tr>`).join('') + '</table></div>';
+  }
+
   function fichaModal(e, b) {
     const [atq, def, vel] = M.atributos(b);
     const esp = D.especie(b.especie), sig = D.especie(esp.a);
@@ -1076,6 +1093,7 @@
       (M.rango(b) ? `<p class="suave">Rango a su edad: ${M.rango(b).join('–')}</p>` : '') +
       `<p class="${b.forma > 0 ? 'mas' : b.forma < 0 ? 'menos' : 'suave'}">Forma: <b>${forma(b)}</b></p>` + ventajas(b.tipo, b.tipo2) + (M.megaDe(b) ? `<p>Megaevoluciona sola en cada partido: <b>${esc(M.megaDe(b).nombre)}</b> (${nombreTipo(M.megaDe(b))}${M.megaDe(b).valor ? ' · media ' + M.megaDe(b).valor : ''})</p>` : '') +
       (M.megasDe(b).length > 1 ? M.megasDe(b).map((f, k) => boton((f === M.megaDe(b) ? '✔ ' : '') + esc(f.nombre), 'elegirMega', b.id + ':' + k, 'ancho')).join('') : '') +
+      fichaEstadisticas(b) +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
       (b.cedido ? `<p class="suave">Cedido por ${esc(mundo.equipos[b.cedido.de].nombre)} hasta final de temporada.</p>` :
@@ -1104,7 +1122,7 @@
         (M.cedible(x, b) ? boton(confirmando === 'cesion' + clave ? '¿Seguro?' : `Cesión ${eur(M.cuotaCesion(b))}`, 'cesion', clave, '', e.dinero < M.cuotaCesion(b)) : '') + '</div>';
     };
     abrirModal(`<div class="panel"><h2>${escudo(x, 20)} ${esc(x.nombre)}</h2><div class="suave">Media ${M.fuerza(x).media}${x === e || x.humano ? '' : ' · una cláusula por jornada, y hasta tres cedidos hasta final de temporada'}</div>${x.plantilla.slice().sort((a, b) => (b.id === visto) - (a.id === visto) || b.media - a.media).map(b =>
-      `<div class="fila linea ${b.id === visto ? 'visto' : ''}">${foto(b, 40)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media}</div></div>` +
+      `<div class="fila linea ${b.id === visto ? 'visto' : ''}">${foto(b, 40)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media} · ${M.estadisticas(b).pj} PJ · ${M.estadisticas(b).goles} goles · nota ${nota(M.estadisticas(b).nota)}</div></div>` +
       (x === e ? boton('Ficha', 'ficha', b.id) : acciones(b)) + '</div>').join('')}` +
       boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }

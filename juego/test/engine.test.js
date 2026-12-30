@@ -833,3 +833,25 @@ test('al cambiar a alguien salen primero los de ese puesto', () => {
     assert.deepStrictEqual(grupos, grupos.slice().sort(), h.et);
   });
 });
+
+test('estadísticas: partidos, goles y nota de cada jugador, que se conservan al cambiar de temporada', () => {
+  const m = M.nuevoMundo(123), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo, ids = e.titulares.slice();
+  e.listo = true; M.jugarJornada(m);
+  const jugaron = e.plantilla.filter(b => M.estadisticas(b).pj === 1);
+  assert.strictEqual(jugaron.length, 11);
+  jugaron.forEach(b => { const s = M.estadisticas(b); assert.ok(s.nota >= 3 && s.nota <= 10 && s.goles === b.goles, b.nombre); });
+  while (m.temporada === 1) { e.listo = true; M.jugarJornada(m); }
+  const alguno = e.plantilla.find(b => ids.includes(b.id) && b.hist);
+  assert.ok(M.estadisticas(alguno).pj === 0 && M.estadisticas(alguno).total.pj > 1);
+});
+
+test('los cuadros de copa están sorteados desde el principio y son los que se juegan', () => {
+  const m = M.nuevoMundo(124), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  assert.strictEqual(M.sortearCopas(m), true);
+  assert.strictEqual(M.sortearCopas(m), false);
+  assert.deepStrictEqual(m.copas.map(c => c.vivos.length), [8, 4, 8]);
+  assert.ok(m.copas[0].vivos.includes(e.id));
+  const rey = m.copas[0].vivos.slice();
+  while (!(m.ronda && m.ronda.copa === 'rey')) { e.listo = true; M.jugarJornada(m); }
+  assert.deepStrictEqual(m.ronda.cruces.flat(), rey);
+});

@@ -58,6 +58,6 @@
     return c.campeon;
   }
 
-  const api = { COPAS, FASES, EXTRANJEROS, nuevas, programar, avanzar };
+  const api = { COPAS, FASES, EXTRANJEROS, nuevas, programar, avanzar, inscritos };
   if (typeof module !== 'undefined') module.exports = api; else root.Copas = api;
 })(this);
