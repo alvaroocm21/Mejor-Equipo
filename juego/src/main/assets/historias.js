@@ -200,7 +200,7 @@
   /* Minuto a minuto y estadísticas de un partido, coherentes con sus goles. */
   function relato(m, r, equipos, azar) {
     const elige = l => l[Math.floor(azar() * l.length)];
-    const lineas = r.cronica.map(g => ({ min: g.minuto, tipo: 'GOL', texto: `¡Gol de ${g.autor}! (${equipos[g.equipo === r.local ? 0 : 1].nombre})` }));
+    const lineas = r.cronica.map(g => ({ min: g.minuto, tipo: 'GOL', texto: `¡Gol de ${g.autor}!${g.nAsist ? ' Asistencia de ' + g.nAsist + '.' : ''} (${equipos[g.equipo === r.local ? 0 : 1].nombre})` }));
     const st = { tiros: [r.goles[0], r.goles[1]], puerta: [r.goles[0], r.goles[1]], corners: [0, 0], faltas: [0, 0], amarillas: [0, 0], rojas: [0, 0] };
     const jugador = l => { const t = equipos[l].plantilla.filter(b => equipos[l].titulares.includes(b.id)); return elige(t.length ? t : equipos[l].plantilla); };
     const n = 11 + Math.floor(azar() * 7);

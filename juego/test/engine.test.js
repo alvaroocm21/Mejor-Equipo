@@ -948,3 +948,29 @@ test('Copa del Rey con la segunda, y Supercopa a elegir solo la primera temporad
   while (m.temporada === 1) { e.listo = true; M.jugarJornada(m); }
   assert.notStrictEqual(M.ponerSupercopa(m, 0, e.id), '');
 });
+
+test('asistencias: cada una es de un compañero del goleador, y lo ya jugado se rellena una vez', () => {
+  const m = M.nuevoMundo(130), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  for (let i = 0; i < 12; i++) { e.listo = true; M.jugarJornada(m); }
+  const total = () => m.equipos.reduce((s, q) => s + q.plantilla.reduce((t, b) => t + (b.asis || 0), 0), 0);
+  const goles = m.resultados.reduce((l, r) => l.concat(r.cronica), []).filter(g => g.id);
+  assert.ok(goles.every(g => g.asist !== g.id && (!g.asist || m.equipos[g.equipo].plantilla.some(b => b.id === g.asist))));
+  const con = goles.filter(g => g.asist).length / goles.length;
+  assert.ok(con > 0.7 && con < 0.95, 'con asistencia: ' + con);
+  assert.ok(M.asistentes(m).length === 10);
+  // Como una partida de antes: sin asistencias apuntadas.
+  m.resultados.forEach(r => r.cronica.forEach(g => { delete g.asist; delete g.nAsist; }));
+  m.equipos.forEach(q => q.plantilla.forEach(b => { delete b.asis; }));
+  delete m.asistencias;
+  assert.strictEqual(M.ponerAsistenciasAtrasadas(m), true);
+  const n = total();
+  assert.ok(n > 0);
+  assert.strictEqual(M.ponerAsistenciasAtrasadas(m), false);
+  assert.strictEqual(total(), n);
+  // En un partido a mano vale el pase que de verdad se dio.
+  while (m.ronda) { e.listo = true; M.jugarJornada(m); }
+  const [a, b] = M.once(e).slice(-2).map(x => x.b), antes = a.asis || 0;
+  M.registrarPartido(m, e.id, [1, 0], [{ minuto: 10, lado: 0, id: b.id, autor: b.nombre, asist: a.id, nAsist: a.nombre }]);
+  e.listo = true; M.jugarJornada(m);
+  assert.strictEqual(a.asis, antes + 1);
+});

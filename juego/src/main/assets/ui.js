@@ -901,6 +901,7 @@
   }
 
   const NOTAS = [
+    ['94.0', 'Asistencias, también las de los partidos ya jugados.'],
     ['93.0', 'Europa con el formato nuevo, Copa del Rey con la segunda, Supercopa a elegir y clasificación a colores.'],
     ['92.0', 'Champions, Europa League y Conference, con 5, 2 y 1 plazas de la liga.'],
     ['91.0', 'Los partidos que ya habías jugado ahora tienen nota.'],
@@ -1025,6 +1026,7 @@
     const goleadores = M.goleadores(mundo);
     return titulo('liga', 'Liga') + tabla() +
       `<div class="panel"><h2>Goleadores</h2><div class="suave">Toca un jugador para ver su equipo y fichar.</div>${goleadores.map((x, i) => `<button class="fila linea tocable" data-a="goleador" data-d="${x.e.id}:${x.b.id}"><span>${i + 1}.</span>${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.e.nombre)}</span></span><b>${x.b.goles}</b></button>`).join('') || '<div class="suave">Aún no ha marcado nadie.</div>'}</div>` +
+      `<div class="panel"><h2>Asistencias</h2>${M.asistentes(mundo).map((x, i) => `<button class="fila linea tocable" data-a="goleador" data-d="${x.e.id}:${x.b.id}"><span>${i + 1}.</span>${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.e.nombre)}</span></span><b>${x.b.asis}</b></button>`).join('') || '<div class="suave">Todavía no hay ninguna.</div>'}</div>` +
       `<div class="panel"><h2>Plantillas rivales</h2><div class="suave">Compra un jugador pagando su cláusula o pídelo cedido hasta final de temporada.</div>${mundo.equipos.filter(x => !x.humano && !x.extranjero).map(x => boton(esc(x.nombre) + ' · ' + M.fuerza(x).media, 'rival', x.id, 'ancho')).join('')}</div>`;
   }
 
@@ -1037,7 +1039,7 @@
       const mio = mundo.equipos[r.local].humano || mundo.equipos[r.visitante].humano;
       h += `<div class="panel">${r.comp ? `<div class="suave">🏆 ${r.comp}</div>` : ''}<div class="marcador">${nombre(r.local)} ${r.goles[0]} - ${r.goles[1]} ${nombre(r.visitante)}</div>` +
         (r.penaltis ? `<div class="marcador suave">Penaltis ${r.penaltis[0]} - ${r.penaltis[1]} · pasa ${nombre(r.pasa)}</div>` : '');
-      if (mio) h += r.cronica.map(g => [g.minuto, `⚽ ${esc(g.autor)} (${nombre(g.equipo)})`]).concat((r.cambios || []).map(c => [c.minuto, `🔁 Entra ${esc(c.nEntra)} por ${esc(c.nSale)} (${nombre(c.equipo)})`]))
+      if (mio) h += r.cronica.map(g => [g.minuto, `⚽ ${esc(g.autor)} (${nombre(g.equipo)})${g.nAsist ? ` · 👟 ${esc(g.nAsist)}` : ''}`]).concat((r.cambios || []).map(c => [c.minuto, `🔁 Entra ${esc(c.nEntra)} por ${esc(c.nSale)} (${nombre(c.equipo)})`]))
         .sort((a, b) => a[0] - b[0]).map(([min, t]) => `<div class="suave">${min}' ${t}</div>`).join('') +
         (r.relato ? boton('Minuto a minuto', 'relato', i, 'ancho') : '') + boton('▶ Ver partido', 'ver', i, 'verde ancho');
       h += '</div>';
@@ -1048,7 +1050,7 @@
         x.movimientos.map(([c, n]) => `<div class="fila linea"><span class="crece">${esc(c)}</span><b class="${n < 0 ? 'menos' : 'mas'}">${n > 0 ? '+' : ''}${eur(n)}</b></div>`).join('') +
         `<div class="fila"><span class="crece"><b>Total</b></span><b class="${x.total < 0 ? 'menos' : 'mas'}">${eur(x.total)}</b></div>` +
         ((x.formas || []).length ? `<div class="suave">Forma: ${x.formas.map(f => `<b class="${f.real > 0 ? 'mas' : 'menos'}">${esc(f.nombre)} ${f.real > 0 ? '▲' : '▼'}${Math.abs(f.real)}</b>`).join(' · ')}</div>` : '') +
-        ((x.notas || []).length ? `<div class="suave">Notas: ${x.notas.map(n => `${esc(n.nombre)} <b>${nota(n.nota)}</b>${n.goles ? ' ⚽'.repeat(n.goles) : ''}`).join(' · ')}</div>` : '') +
+        ((x.notas || []).length ? `<div class="suave">Notas: ${x.notas.map(n => `${esc(n.nombre)} <b>${nota(n.nota)}</b>${n.goles ? ' ⚽'.repeat(n.goles) : ''}${n.asist ? ' 👟'.repeat(n.asist) : ''}`).join(' · ')}</div>` : '') +
         (x.aMano ? '<div class="suave">Jugado por ti: 30 % más de taquilla.</div>' : '') + (x.regalo ? `<div>🎁 Regalo: <b>${x.regalo}</b></div>` : '') + '</div>';
     }).join('');
     return h.replace('</h1>', '</h1>' + resumenes) + tabla() + boton('Continuar', 'salir', '', 'amarillo ancho');
@@ -1071,7 +1073,7 @@
     P.parar();
     G.parar();
     const cambiados = M.ajustarRivales(mundo);     // al empezar temporada o al sumarse una cuenta
-    const atrasadas = M.ponerNotasAtrasadas(mundo);
+    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo)].some(Boolean);
     if (M.sortearCopas(mundo) || cambiados || atrasadas) guardar();
     const e = yo === null ? null : mundo.equipos[yo];
     if (e) { M.sobreGratis(e, Date.now()); guardar(); }
@@ -1117,15 +1119,15 @@
   const nota = v => v === null ? '—' : v.toFixed(1).replace('.', ',');
   function fichaEstadisticas(b) {
     const s = M.estadisticas(b), atras = b.puesto === 'POR' || b.puesto === 'DEF';
-    return `<div class="estadisticas"><h2>Estadísticas</h2><table class="clasi"><tr><th></th><th>Partidos</th><th>Goles</th><th>Nota media</th></tr>` +
-      `<tr><td>Temporada</td><td>${s.pj}</td><td>${s.goles}</td><td>${nota(s.nota)}</td></tr><tr><td>Total</td><td>${s.total.pj}</td><td>${s.total.goles}</td><td>${nota(s.total.nota)}</td></tr></table>` +
+    return `<div class="estadisticas"><h2>Estadísticas</h2><table class="clasi"><tr><th></th><th>Partidos</th><th>Goles</th><th>Asist.</th><th>Nota media</th></tr>` +
+      `<tr><td>Temporada</td><td>${s.pj}</td><td>${s.goles}</td><td>${s.asis}</td><td>${nota(s.nota)}</td></tr><tr><td>Total</td><td>${s.total.pj}</td><td>${s.total.goles}</td><td>${s.total.asis}</td><td>${nota(s.total.nota)}</td></tr></table>` +
       `<div class="suave">Valoración: media ${b.media}${s.ult.length ? ` · últimas notas: ${s.ult.map(nota).join(' · ')}` : ''}${atras ? ` · porterías a cero: ${s.cero}` : ''}</div></div>`;
   }
   /* La tabla de toda tu plantilla, de mayor a menor media. */
   function tablaEstadisticas(e) {
     const l = e.plantilla.map(b => ({ b, s: M.estadisticas(b) })).sort((x, y) => y.b.media - x.b.media || y.s.goles - x.s.goles);
-    return `<div class="panel"><h2>Estadísticas de la temporada</h2><div class="suave">Toca un nombre para ver su ficha.</div><table class="clasi"><tr><th class="nom-t">Jugador</th><th>Media</th><th>PJ</th><th>Goles</th><th>Nota</th></tr>` +
-      l.map(({ b, s }) => `<tr><td class="nom-t">${boton(esc(b.nombre), 'ficha', b.id, 'nombre-equipo')}</td><td>${b.media}</td><td>${s.pj}</td><td>${s.goles}</td><td>${nota(s.nota)}</td></tr>`).join('') + '</table></div>';
+    return `<div class="panel"><h2>Estadísticas de la temporada</h2><div class="suave">Toca un nombre para ver su ficha.</div><table class="clasi"><tr><th class="nom-t">Jugador</th><th>Media</th><th>PJ</th><th>Gol</th><th>Asi</th><th>Nota</th></tr>` +
+      l.map(({ b, s }) => `<tr><td class="nom-t">${boton(esc(b.nombre), 'ficha', b.id, 'nombre-equipo')}</td><td>${b.media}</td><td>${s.pj}</td><td>${s.goles}</td><td>${s.asis}</td><td>${nota(s.nota)}</td></tr>`).join('') + '</table></div>';
   }
 
   function fichaModal(e, b) {
@@ -1135,7 +1137,7 @@
       (e.piedras && sig ? boton(`Usar piedra lunar (${e.piedras})`, 'piedra', b.id, 'ancho') : '');
     const objetos = Object.keys(M.OBJETOS).filter(k => e.objetos[k] || b.objeto === k);
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
-      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))} por jornada${b.pacto && b.pacto !== 1 ? ` (${b.pacto > 1 ? '+' : ''}${Math.round((b.pacto - 1) * 100)} %)` : ''}` +
+      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles · ${b.asis || 0} asistencias<br>ATQ ${atq} · DEF ${def} · VEL ${vel}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))} por jornada${b.pacto && b.pacto !== 1 ? ` (${b.pacto > 1 ? '+' : ''}${Math.round((b.pacto - 1) * 100)} %)` : ''}` +
       (sig ? `<br>Evoluciona ${esp.ramas ? 'al azar a ' : 'a '}${(esp.ramas || [sig.id]).map(id => e.album.includes(id) ? D.especie(id).nombre : '???').join(', ')} al llegar a ${[...new Set(M.umbrales(b.especie))].join('–')}` : '') + '</div>' +
       boton(M.puedeHablar(mundo, b) ? 'Negociar sueldo' : 'Sueldo: ya habéis hablado hace poco', 'negociar', b.id, 'amarillo ancho', !M.puedeHablar(mundo, b)) +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') + (b.cedido ? '' : boton('Bajar a la cantera', 'bajar', b.id, 'ancho')) +
@@ -1176,7 +1178,7 @@
         (M.cedible(x, b) ? boton(confirmando === 'cesion' + clave ? '¿Seguro?' : `Cesión ${eur(M.cuotaCesion(b))}`, 'cesion', clave, '', e.dinero < M.cuotaCesion(b)) : '') + '</div>';
     };
     abrirModal(`<div class="panel"><h2>${escudo(x, 20)} ${esc(x.nombre)}</h2><div class="suave">Media ${M.fuerza(x).media}${x === e || x.humano ? '' : ' · una cláusula por jornada, y hasta tres cedidos hasta final de temporada'}</div>${x.plantilla.slice().sort((a, b) => (b.id === visto) - (a.id === visto) || b.media - a.media).map(b =>
-      `<div class="fila linea ${b.id === visto ? 'visto' : ''}">${foto(b, 40)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media} · ${M.estadisticas(b).pj} PJ · ${M.estadisticas(b).goles} goles · nota ${nota(M.estadisticas(b).nota)}</div></div>` +
+      `<div class="fila linea ${b.id === visto ? 'visto' : ''}">${foto(b, 40)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media} · ${M.estadisticas(b).pj} PJ · ${M.estadisticas(b).goles} goles · ${M.estadisticas(b).asis} asist. · nota ${nota(M.estadisticas(b).nota)}</div></div>` +
       (x === e ? boton('Ficha', 'ficha', b.id) : acciones(b)) + '</div>').join('')}` +
       boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }

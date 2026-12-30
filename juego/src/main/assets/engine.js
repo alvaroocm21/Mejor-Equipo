@@ -1641,6 +1641,11 @@
     m.noticias.unshift(`${e.nombre} paga la cláusula de ${b.nombre} (${rival.nombre}).`);
     return '';
   }
+  function asistentes(m) {
+    const l = [];
+    nacionales(m).forEach(e => e.plantilla.forEach(b => { if (b.asis) l.push({ b, e }); }));
+    return l.sort((a, b) => b.b.asis - a.b.asis || a.b.id - b.b.id).slice(0, 10);
+  }
   function goleadores(m) {
     const l = [];
     nacionales(m).forEach(e => e.plantilla.forEach(b => { if (b.goles) l.push({ b, e }); }));
@@ -1667,7 +1672,7 @@
     const { rival, casa } = rivalDe(m, id);
     const local = casa ? id : rival, visitante = casa ? rival : id;
     const r = { local, visitante, jugado: true, goles: casa ? goles.slice() : [goles[1], goles[0]],
-      cronica: cronica.map(g => ({ minuto: g.minuto, equipo: g.lado ? rival : id, autor: g.autor, id: g.id })) };
+      cronica: cronica.map(g => Object.assign({ minuto: g.minuto, equipo: g.lado ? rival : id, autor: g.autor, id: g.id }, g.asist === undefined ? {} : { asist: g.asist, nAsist: g.nAsist })) };
     cronica.forEach(g => {
       const b = m.equipos[g.lado ? rival : id].plantilla.find(x => x.id === g.id);
       if (b) b.goles++;
@@ -1769,6 +1774,39 @@
     });
     return l;
   }
+  /* Quién dio el pase de cada gol. En los partidos a mano ya viene apuntado; en el resto se reparte entre los que
+     estaban en el campo, sobre todo centrocampistas. No gasta el azar de la partida. */
+  const PESO_PASE = { MED: 5, DEL: 3, DEF: 2, POR: 0.2 };
+  function asistir(m, r) {
+    r.cronica.forEach((g, k) => {
+      const e = m.equipos[g.equipo];
+      if (!g.id || !e) return;
+      if (g.asist === undefined) {
+        const otros = participantes(e, r).filter(x => x.b.id !== g.id && g.minuto >= x.de && g.minuto <= x.a);
+        let h = (g.id * 7919 + g.minuto * 104729 + (r.local + 1) * 1299709 + (r.visitante + 1) * 15485863 + m.temporada * 31 + (m.reloj || 0) * 613 + k * 97) >>> 0;
+        h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+        h = (h ^ (h >>> 13)) >>> 0;
+        let n = h % 1000 / 1000 * otros.reduce((s, x) => s + PESO_PASE[x.puesto], 0);
+        const x = h % 7 && otros.find(o => (n -= PESO_PASE[o.puesto]) < 0);     // uno de cada siete goles, sin asistencia
+        g.asist = x ? x.b.id : 0; g.nAsist = x ? x.b.nombre : '';
+      }
+      const b = g.asist && e.plantilla.find(x => x.id === g.asist);
+      if (b) b.asis = (b.asis || 0) + 1;
+    });
+  }
+  /* Las asistencias de lo que ya se había jugado esta temporada: la liga y los goles de copa. */
+  function ponerAsistenciasAtrasadas(m) {
+    if (m.asistencias) return false;
+    m.asistencias = true;
+    m.resultados.forEach(r => asistir(m, r));
+    (m.copas || []).forEach(c => Object.entries(c.goleadores || {}).forEach(([id, veces]) => {
+      const e = m.equipos.find(q => q.plantilla.some(b => b.id === Number(id)));
+      if (!e) return;
+      for (let k = 0; k < veces; k++) asistir(m, { local: e.id, visitante: e.id, cronica: [{ equipo: e.id, id: Number(id), minuto: 7 + k * 13 % 83 }] });
+    }));
+    return true;
+  }
+
   /* La nota de 0 a 10 sale de lo que ha pasado en el partido mientras estaba en el campo. */
   function anotarPartido(m, r, solo) {
     const notas = {};
@@ -1780,13 +1818,14 @@
         const s = b.est || (b.est = { pj: 0, goles: 0, nota: 0, cero: 0, ult: [] });
         const min = a - de, atras = puesto === 'POR' || puesto === 'DEF';
         const goles = r.cronica.filter(g => g.id === b.id).length;
+        const asist = r.cronica.filter(g => g.asist === b.id).length;
         const encajados = r.cronica.filter(g => g.equipo !== id && g.minuto > de && g.minuto <= a).length;
         const inspiracion = ((b.id * 37 + ((m.reloj || 0) + 1) * 101) % 31 - 15) / 10;   // no gasta el azar de la partida
         const juego = Math.sign(dif) + acotar(dif, -3, 3) * 0.3 + (atras ? (encajados ? -0.6 * encajados : min >= 60 ? 1.5 : 0.5) : 0) + (b.media - nivel) / 12 + inspiracion;
-        const nota = Math.round(acotar(5.5 + juego * (0.4 + 0.6 * min / 90) + goles * 1.7, 0, 10) * 10) / 10;
+        const nota = Math.round(acotar(5.5 + juego * (0.4 + 0.6 * min / 90) + goles * 1.7 + asist * 0.8, 0, 10) * 10) / 10;
         s.pj++; s.goles += goles; s.nota += nota; if (atras && !encajados && min >= 60) s.cero++;
         s.ult = [nota].concat(s.ult).slice(0, 5);
-        return { nombre: b.nombre, nota, goles, min };
+        return { nombre: b.nombre, nota, goles, asist, min };
       });
     });
     return notas;
@@ -1808,14 +1847,15 @@
   function estadisticas(b) {
     const s = b.est || { pj: 0, goles: 0, nota: 0, cero: 0, ult: [] }, h = b.hist || { pj: 0, goles: 0, nota: 0 };
     const media = (suma, n) => n ? Math.round(suma / n * 10) / 10 : null;
-    return { pj: s.pj, goles: b.goles, cero: s.cero, nota: media(s.nota, s.pj), ult: s.ult,
-      total: { pj: h.pj + s.pj, goles: h.goles + b.goles, nota: media(h.nota + s.nota, h.pj + s.pj) } };
+    return { pj: s.pj, goles: b.goles, asis: b.asis || 0, cero: s.cero, nota: media(s.nota, s.pj), ult: s.ult,
+      total: { pj: h.pj + s.pj, goles: h.goles + b.goles, asis: (h.asis || 0) + (b.asis || 0), nota: media(h.nota + s.nota, h.pj + s.pj) } };
   }
 
   function jugarJornada(m) {
     if (!todosListos(m)) return null;
     m.equipos.forEach(e => { if (e.humano && (!e.objetivo || e.objetivo.temporada !== m.temporada)) e.objetivo = { temporada: m.temporada, puesto: esperado(m, e) }; });
     sortearCopas(m);
+    ponerAsistenciasAtrasadas(m);
     const copa = m.ronda;
     if (!copa) resolverPujas(m);
     m.equipos.filter(e => !e.humano).forEach(e => {
@@ -1829,6 +1869,7 @@
     m.reloj = (m.reloj || 0) + 1;
     const dado = () => azar(m);
     const notas = new Map();
+    partidos.forEach(r => asistir(m, r));
     partidos.forEach(r => Object.entries(anotarPartido(m, r)).forEach(([id, l]) => notas.set(Number(id), l)));    // antes de lesiones y cansancio: con el once que ha jugado
     const campeones = copa ? C.avanzar(m, partidos, dado) : [];
     if (copa) m.copas.filter(c => C.juega(copa, c.id)).forEach(c => {
@@ -2039,7 +2080,8 @@
       e.plantilla.forEach((b, i) => {
         const titular = e.titulares.includes(b.id);
         b.edad++;
-        if (b.est) { const h = b.hist || { pj: 0, goles: 0, nota: 0 }; b.hist = { pj: h.pj + b.est.pj, goles: h.goles + b.goles, nota: h.nota + b.est.nota }; delete b.est; }
+        if (b.est) { const h = b.hist || { pj: 0, goles: 0, nota: 0 }; b.hist = { pj: h.pj + b.est.pj, goles: h.goles + b.goles, asis: (h.asis || 0) + (b.asis || 0), nota: h.nota + b.est.nota }; delete b.est; }
+        b.asis = 0;
         cambiarForma(b, -(b.forma || 0));
         b.goles = 0;
         b.energia = 100;
@@ -2050,7 +2092,7 @@
       recomponer(e);
       if (e.humano) renovarCantera(m, e); else e.cantera = [];
     });
-    m.equipos.filter(e => e.extranjero).forEach(e => { e.plantilla.forEach(b => { b.energia = 100; b.goles = 0; }); });
+    m.equipos.filter(e => e.extranjero).forEach(e => { e.plantilla.forEach(b => { b.energia = 100; b.goles = 0; b.asis = 0; }); });
     const final = m.copas.find(c => c.id === 'rey').partidos.find(p => p.fase === 'Final');
     m.ultimaRey = final ? [final.local, final.visitante] : [];
     m.copas = C.nuevas();
@@ -2062,7 +2104,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

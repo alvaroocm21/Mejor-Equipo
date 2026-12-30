@@ -104,6 +104,8 @@
     }
 
     function coger(p) {
+      // De quién viene el balón: si es de un compañero, es el posible asistente.
+      if (s.ultimo !== p) { s.pasador = s.ultimo && s.ultimo.lado === p.lado ? s.ultimo : null; s.ultimo = p; }
       s.dueno = p; s.vuelo = null; p.ruta = null; s.balon.x = p.x; s.balon.y = p.y;
       s.pensar = p.por && manda(p.lado) ? 3 : 0.6 + azar() * 0.7;
       s.libreDuelo = Math.max(s.libreDuelo, 0.5);
@@ -120,6 +122,7 @@
       const d = del(lado).filter(p => !p.por).sort((a, b) => (b.puesto === 'DEL') - (a.puesto === 'DEL'))[0];
       d.x = W / 2; d.y = H / 2;
       s.vuelo = null; s.panel = null; s.barra = null; s.ladoSaque = lado;
+      s.ultimo = s.pasador = null;
       coger(d);
       s.estado = 'saque'; s.pensar = 1.2;
     }
@@ -460,7 +463,9 @@
     function finTiro(v) {
       if (v.gol) {
         s.goles[v.lado]++;
-        s.cronica.push({ minuto: Math.max(1, minuto()), lado: v.lado, id: v.de.bicho.id, autor: v.de.bicho.nombre });
+        const a = s.ultimo === v.de ? s.pasador : s.ultimo && s.ultimo.lado === v.lado ? s.ultimo : null;
+        s.cronica.push({ minuto: Math.max(1, minuto()), lado: v.lado, id: v.de.bicho.id, autor: v.de.bicho.nombre,
+          asist: a && a !== v.de ? a.bicho.id : 0, nAsist: a && a !== v.de ? a.bicho.nombre : '' });
         s.estado = 'gol'; decir('¡GOL! ' + v.de.bicho.nombre, 2.4); s.saca = 1 - v.lado; s.vuelo = null;
       } else {
         decir('¡Fuera!');
