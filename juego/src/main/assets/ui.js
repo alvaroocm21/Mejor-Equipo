@@ -439,25 +439,26 @@
       '<div class="suave">Por carta; cada sobre trae 3. Mejora según avanzan las jornadas y las temporadas.</div>';
   }
 
-  /* La tienda va por apartados que se abren y cierran. */
-  const abiertos = new Set();
-  const grupo = (clave, nombre, filas) => boton(`${abiertos.has(clave) ? '▼' : '▶'} ${nombre}`, 'grupo', clave, 'ancho') + (abiertos.has(clave) ? filas().join('') : '');
-
+  /* La tienda, con los apartados y el orden de la referencia: tarjetas con su imagen, lo que tienes y el botón. */
+  const PIEDRAS = k => k.startsWith('piedra');
+  const ESPECIALES = ['pocion', 'superpocion', 'hiperpocion', 'zidra', 'revivir', 'cristalz'];
   function vistaTienda(e) {
-    const producto = (nombre, efecto, precio, clase, k, tienes) => `<div class="panel fila">${fotoObjeto(k, 'foto-objeto')}<div class="crece"><b>${nombre}</b><div class="suave">${efecto}${tienes ? ` · tienes ${tienes}` : ''}</div></div>` +
-      boton(eur(precio), 'comprar', clase + ':' + k, 'amarillo', e.dinero < precio) + '</div>';
-    return titulo('tienda', 'Tienda') + `<div class="panel"><h2>Probabilidades del sobre</h2>${tablaSobre(e)}<div class="suave">Si quieres otra cosa, pon tu porcentaje de cartas buenas. Déjalo vacío para que sea como arriba.</div><input id="porcentaje" type="number" min="0" max="100" inputmode="numeric" placeholder="Vacío: lo normal" value="${e.suerte === undefined ? '' : e.suerte}">${boton('Guardar', 'suerte', '', 'verde ancho')}</div><div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
-      `<div class="panel"><h2>Fotos de los objetos</h2><div class="suave">Carga la hoja de Excel (o CSV) con las columnas «nombre» y «enlace». Los enlaces tienen que ser https y abrir la imagen; se ven con internet.</div><input id="fotosObjetos" type="file">${informeObjetos ? `<div class="informe">${informeObjetos.map(esc).join('<br>')}</div>` : ''}</div>` +
-      grupo('medicinas', 'Medicinas y piedras', () => Object.entries(M.MEDICINAS).map(([k, x]) => producto(x[0], x[1], x[2], 'medicina', k, e.medicinas[k]))) +
-      grupo('objetos', 'Objetos', () => Object.entries(M.OBJETOS).filter(([k]) => !k.startsWith('gema_')).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k]))) +
-      grupo('tipos', 'Potenciadores de tipo', () => Object.entries(M.OBJETOS).filter(([k]) => k.startsWith('gema_')).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k]))) +
-      grupo('megas', 'Megapiedras', () => {
-        const mias = [...new Set(e.plantilla.concat(e.cantera || [], e.cofre || []).reduce((l, b) => l.concat(M.megasDe(b).map((f, k) => M.claveMega(b.especie, k))), []).concat(Object.keys(e.objetos).filter(M.esMega)))].filter(M.datoObjeto);
-        return ['<div class="panel suave">Salen las de tus criaturas que pueden megaevolucionar. La piedra se equipa desde la ficha y solo puede haber una puesta en el equipo.</div>']
-          .concat(mias.map(k => { const x = M.datoObjeto(k); return producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k]); }));
-      }) +
-      '<h2 class="suelto">Especiales</h2>' + producto('Orbe Teracristal', e.teraOrbe ? 'Ya es tuyo: dáselo a un jugador desde su ficha' : 'Solo hay uno. Quien lo lleve gana el tipo que elijas, para formar más química', M.PRECIO_TERA, 'tera', 'teraorbe', 0) + producto('Piedra lunar', 'Hace evolucionar a un jugador', M.PRECIO_PIEDRA, 'piedra', '', e.piedras) +
-      producto('Sobre de 3 cartas', 'De común a leyenda', M.PRECIO_SOBRE, 'sobre', '', e.sobres);
+    const producto = (nombre, efecto, precio, clase, k, tienes, foto) => `<div class="panel articulo">${foto || fotoObjeto(k, 'foto-tienda') || '<span class="foto-tienda hueco">✦</span>'}<h4>${esc(nombre)}</h4><p>${esc(efecto)}</p>` +
+      `<span class="suave">Tienes: ${tienes || 0}</span>` + boton('Comprar · ' + eur(precio), 'comprar', clase + ':' + k, 'amarillo ancho', e.dinero < precio) + '</div>';
+    const seccion = (nombre, articulos, nota) => `<h2 class="suelto">${nombre}</h2>` + (nota ? `<div class="panel suave">${nota}</div>` : '') + `<div class="estante">${articulos.join('')}</div>`;
+    const medicina = ([k, x]) => producto(x[0], x[1], x[2], 'medicina', k, e.medicinas[k]);
+    const objeto = k => { const x = M.datoObjeto(k); return producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k]); };
+    const medicinas = Object.entries(M.MEDICINAS);
+    const megas = [...new Set(e.plantilla.concat(e.cantera || [], e.cofre || []).reduce((l, b) => l.concat(M.megasDe(b).map((f, k) => M.claveMega(b.especie, k))), []).concat(Object.keys(e.objetos).filter(M.esMega)))].filter(M.datoObjeto);
+    return titulo('tienda', 'Tienda') + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
+      seccion('Medicinas', medicinas.filter(([k]) => !PIEDRAS(k) && !ESPECIALES.includes(k)).map(medicina)) +
+      seccion('Piedras evolutivas', [producto('Piedra lunar', 'Hace evolucionar a un jugador', M.PRECIO_PIEDRA, 'piedra', '', e.piedras)].concat(medicinas.filter(([k]) => PIEDRAS(k)).map(medicina))) +
+      seccion('Objetos equipables', Object.keys(M.OBJETOS).map(objeto)) +
+      seccion('Objetos especiales', [producto('Orbe Teracristal', e.teraOrbe ? 'Ya es tuyo: dáselo a un jugador desde su ficha' : 'Solo hay uno. Quien lo lleve gana el tipo que elijas, para formar más química', M.PRECIO_TERA, 'tera', 'teraorbe', e.teraOrbe)].concat(medicinas.filter(([k]) => ESPECIALES.includes(k)).map(medicina))) +
+      seccion('Megapiedras', megas.map(objeto), megas.length ? 'Se equipan desde la ficha y solo puede haber una puesta en el equipo.' : 'Aquí salen las de tus criaturas que pueden megaevolucionar.') +
+      seccion('Sobres', [producto('Sobre de 3 cartas', 'De común a leyenda', M.PRECIO_SOBRE, 'sobre', '', e.sobres, '<span class="foto-tienda hueco">🎴</span>')]) +
+      `<div class="panel"><h2>Probabilidades del sobre</h2>${tablaSobre(e)}<div class="suave">Si quieres otra cosa, pon tu porcentaje de cartas buenas. Déjalo vacío para que sea como arriba.</div><input id="porcentaje" type="number" min="0" max="100" inputmode="numeric" placeholder="Vacío: lo normal" value="${e.suerte === undefined ? '' : e.suerte}">${boton('Guardar', 'suerte', '', 'verde ancho')}</div><div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` +
+      `<div class="panel"><h2>Fotos de los objetos</h2><div class="suave">Carga la hoja de Excel (o CSV) con las columnas «nombre» y «enlace». Los enlaces tienen que ser https y abrir la imagen; se ven con internet.</div><input id="fotosObjetos" type="file">${informeObjetos ? `<div class="informe">${informeObjetos.map(esc).join('<br>')}</div>` : ''}</div>`;
   }
 
   function dibujoEstadio(e) {
@@ -941,6 +942,7 @@
   }
 
   const NOTAS = [
+    ['98.0', 'La tienda, con el orden y las tarjetas de la referencia.'],
     ['97.0', 'Regate, Orbe Teracristal, megapiedras de pago y objetos que cuentan en los partidos simulados.'],
     ['96.0', 'Los objetos de la referencia y muchos más, consumibles y megapiedras.'],
     ['95.0', 'Cartas de oro y moradas con las medias de la referencia, y objetos con foto.'],
@@ -1465,7 +1467,6 @@
         fichaModal(e, b2);
         break;
       }
-      case 'grupo': if (!abiertos.delete(d)) abiertos.add(d); break;
       case 'comprar': { const [clase, k] = d.split(':'); error = M.comprar(mundo, e, clase, k); if (!error) avisar('Comprado.'); break; }
       case 'medicina': case 'piedra': {
         const [quien, k] = d.split(':');

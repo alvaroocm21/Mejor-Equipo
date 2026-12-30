@@ -250,3 +250,8 @@ button.nombre-equipo.mio { font-weight: 800; }
 .puesto .carta .foto > .obj, .arrastrada .carta .foto > .obj { width: 42%; max-width: 20px; height: auto; border-width: 1px; }
 .puesto .carta .foto > i.obj { width: 12px; height: 12px; font-size: 8px; line-height: 10px; }
 .foto-objeto { width: 40px; height: 40px; object-fit: contain; flex: none; margin-right: 8px; }
+.estante { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.panel.articulo { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; margin: 0; padding: 8px 6px; }
+.articulo h4 { margin: 0; font: 700 14px Pixel; } .articulo p { margin: 0; font-size: 12px; flex: 1; } .articulo button { margin: 4px 0 0; }
+.foto-tienda { width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.foto-tienda.hueco { display: flex; align-items: center; justify-content: center; font-size: 34px; border: 2px dashed var(--tinta); border-radius: 50%; }
