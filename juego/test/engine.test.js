@@ -709,10 +709,10 @@ test('sobres: las probabilidades dependen de la temporada y la jornada', () => {
   m.temporada = 4; m.jornada = 10;
   const cartas = tirar(2000), parte = f => cartas.filter(f).length / cartas.length;
   assert.ok(Math.abs(parte(b => b.media <= 70) - 0.6) < 0.05, 'comunes ' + parte(b => b.media <= 70));
-  const estrellas = parte(b => b.media >= 105);
+  const estrellas = parte(b => b.media >= 90);
   assert.ok(estrellas > 0.002 && estrellas < 0.025, 'estrellas ' + estrellas);
   e.suerte = 100;
-  assert.ok(tirar(50).filter(b => b.media >= 82).length === 150);
+  assert.ok(tirar(50).filter(b => b.media >= 75).length === 150);
 });
 
 test('reiniciar todo: mismas cuentas, liga y plantillas nuevas, 25M y cuatro sobres', () => {
@@ -973,4 +973,18 @@ test('asistencias: cada una es de un compañero del goleador, y lo ya jugado se 
   M.registrarPartido(m, e.id, [1, 0], [{ minuto: 10, lado: 0, id: b.id, autor: b.nombre, asist: a.id, nAsist: a.nombre }]);
   e.listo = true; M.jugarJornada(m);
   assert.strictEqual(a.asis, antes + 1);
+});
+
+test('las fotos de los objetos se leen de la hoja, y las cartas de sobre usan las medias de la referencia', async () => {
+  const I = require('../src/main/assets/importar.js');
+  const lista = Object.entries(M.OBJETOS).map(([k, o]) => [k, o.nombre]);
+  const r = I.objetos([['nombre', 'efecto', 'enlace'], ['cinta fuerte', 'x', 'https://a.es/c.png'], ['Restos', 'x', ''], ['Nada', '', 'https://a.es/n.png']], lista);
+  assert.deepStrictEqual(r, { pares: [['cinta', 'https://a.es/c.png']], sinEnlace: 1, desconocidos: ['Nada'] });
+  const m = M.nuevoMundo(131), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  m.temporada = 3;
+  const cartas = [];
+  for (let i = 0; i < 1500; i++) { e.sobres = 1; e.porVer = []; cartas.push(...M.abrirSobre(m, e).cartas); }
+  const moradas = cartas.filter(b => b.media >= 90);
+  assert.ok(moradas.length > 0 && moradas.every(b => b.media <= 99), 'moradas: ' + moradas.length);
+  assert.ok(cartas.every(b => b.media <= 99));
 });

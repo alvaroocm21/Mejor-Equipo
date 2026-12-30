@@ -739,7 +739,7 @@
   }
 
   /* Como en la referencia: cuatro niveles de carta, y las buenas van apareciendo según avanza la partida. */
-  const NIVELES_SOBRE = { comun: [40, 70], inicial: [70, 90], epico: [80, 90], leyenda: [105, 125] };
+  const NIVELES_SOBRE = { comun: [40, 70], inicial: [70, 80], epico: [75, 80], leyenda: [90, 99] };
   function probabilidadesSobre(m) {
     if (m.temporada <= 1) {
       if (m.jornada < 5) return { comun: 100, inicial: 0, epico: 0, leyenda: 0 };
@@ -764,13 +764,15 @@
       const puesto = elegir(m, Object.keys(PUESTOS));
       if (e.suerte === undefined) {
         const nivel = sortearNivel(m), [de, hasta] = NIVELES_SOBRE[nivel];
-        cartas.push(crearBicho(m, puesto, de, 0.0001, entero(m, de, hasta)));
+        const b = crearBicho(m, puesto, de, 0.0001, entero(m, de, hasta));
+        if (nivel === 'inicial') b.carta = 'plata';        // una «inicial» es de plata aunque llegue a 80
+        cartas.push(b);
       } else {
         // Si pones tu porcentaje: esas cartas salen buenas, y una de cada cinco buenas es una estrella.
         const buena = azar(m) * 100 < e.suerte, tirada = azar(m);
         const [de, hasta] = buena ? NIVELES_SOBRE[tirada < 0.2 ? 'leyenda' : 'inicial'] : NIVELES_SOBRE.comun;
         // Las buenas, por la parte alta de su tramo.
-        cartas.push(crearBicho(m, puesto, de, 0.04, entero(m, buena ? de + 12 : de, hasta)));
+        cartas.push(crearBicho(m, puesto, de, 0.04, entero(m, buena ? Math.ceil((de + hasta) / 2) : de, hasta)));
       }
     }
     e.porVer = (e.porVer || []).concat(cartas);

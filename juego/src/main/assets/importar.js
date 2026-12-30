@@ -153,6 +153,58 @@
     return { propias, ajustes, avisos, nuevas, tocadas: [...tocadas] };
   }
 
-  const api = { celdas, leer, aplicar, clave };
+  /* La primera hoja de un .xlsx (un zip con XML), como filas de celdas. */
+  async function hoja(bytes) {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), texto = new TextDecoder();
+    let fin = bytes.length - 22;
+    while (fin >= 0 && v.getUint32(fin, true) !== 0x06054b50) fin--;
+    if (fin < 0) throw new Error('No es un zip');
+    const archivos = {};
+    for (let p = v.getUint32(fin + 16, true), n = v.getUint16(fin + 10, true); n > 0; n--) {
+      const metodo = v.getUint16(p + 10, true), tam = v.getUint32(p + 20, true), largo = v.getUint16(p + 28, true), local = v.getUint32(p + 42, true);
+      const nombre = texto.decode(bytes.subarray(p + 46, p + 46 + largo));
+      const de = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+      archivos[nombre] = { metodo, datos: bytes.subarray(de, de + tam) };
+      p += 46 + largo + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    }
+    const abrir = async nombre => {
+      const a = archivos[nombre];
+      if (!a) return '';
+      if (!a.metodo) return texto.decode(a.datos);
+      return new Response(new Blob([a.datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    };
+    const llano = s => s.replace(/&(lt|gt|quot|apos|amp|#(\d+));/g, (t, x, n) => n ? String.fromCharCode(Number(n)) : { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }[x]);
+    const textos = x => llano((x.match(/<t(?:\s[^>]*)?>[^<]*<\/t>/g) || []).map(t => t.replace(/<[^>]*>/g, '')).join(''));
+    const comunes = ((await abrir('xl/sharedStrings.xml')).match(/<si>[\s\S]*?<\/si>/g) || []).map(textos);
+    const xml = await abrir(Object.keys(archivos).filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()[0]);
+    if (!xml) throw new Error('Sin hojas');
+    return (xml.match(/<row[\s>][\s\S]*?<\/row>/g) || []).map(fila => {
+      const celdasFila = [];
+      (fila.match(/<c\s[^>]*?(\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => {
+        const col = /\sr="([A-Z]+)/.exec(c), valor = /<v>([^<]*)<\/v>/.exec(c);
+        const i = col ? [...col[1]].reduce((s, l) => s * 26 + l.charCodeAt(0) - 64, 0) - 1 : celdasFila.length;
+        celdasFila[i] = /t="s"/.test(c) ? comunes[Number(valor && valor[1])] || '' : /t="inlineStr"/.test(c) ? textos(c) : llano(valor ? valor[1] : '');
+      });
+      return Array.from(celdasFila, x => x || '');
+    });
+  }
+
+  /* De las filas, qué enlace le toca a cada objeto. «lista» son pares [clave, nombre]. */
+  function objetos(filas, lista) {
+    const porNombre = new Map(lista.map(([k, n]) => [clave(n), k]));
+    const cabecera = (filas[0] || []).map(x => clave(x));
+    const iN = Math.max(0, cabecera.indexOf(clave('nombre'))), iE = cabecera.indexOf(clave('enlace'));
+    const pares = [], desconocidos = [];
+    let sinEnlace = 0;
+    filas.slice(1).forEach(f => {
+      const nombre = String(f[iN] || '').trim(), url = String(f[iE < 0 ? f.length - 1 : iE] || '').trim();
+      if (!nombre) return;
+      const k = porNombre.get(clave(nombre));
+      if (!k) desconocidos.push(nombre); else if (!url) sinEnlace++; else pares.push([k, url]);
+    });
+    return { pares, sinEnlace, desconocidos };
+  }
+
+  const api = { celdas, leer, aplicar, clave, hoja, objetos };
   if (typeof module !== 'undefined') module.exports = api; else root.Importar = api;
 })(this);

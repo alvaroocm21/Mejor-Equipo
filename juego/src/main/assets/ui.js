@@ -55,7 +55,36 @@
 
   const boton = (texto, accion, dato, clase, apagado) =>
     `<button class="${clase || ''}" data-a="${accion}" data-d="${dato === undefined ? '' : dato}" ${apagado ? 'disabled' : ''}>${texto}</button>`;
-  const rareza = b => b.media >= 105 ? 'leyenda' : b.media >= 85 ? 'oro' : b.media >= 65 ? 'plata' : 'bronce';
+  /* Los colores de carta, con las medias de la referencia: oro desde 75 y morada desde 90. */
+  const rareza = b => b.media >= 90 ? 'leyenda' : b.media >= 75 && !(b.carta === 'plata' && b.media <= 80) ? 'oro' : b.media >= 70 ? 'plata' : 'bronce';
+  /* Las fotos de los objetos, que pones tú con enlaces. */
+  const FOTOS = 'faunagol.objetos';
+  let fotos = null;
+  const fotosObjetos = () => { if (!fotos) { try { fotos = JSON.parse(localStorage.getItem(FOTOS)) || {}; } catch (x) { fotos = {}; } } return fotos; };
+  const nombreObjeto = k => (M.OBJETOS[k] || {}).nombre || (M.MEDICINAS[k] || [])[0] || '';
+  function fotoObjeto(k, clase) {
+    const url = fotosObjetos()[k];
+    return url && D.imagenValida(url) ? `<img class="${clase}" alt="${esc(nombreObjeto(k))}" title="${esc(nombreObjeto(k))}" src="${esc(url)}">` : '';
+  }
+  /* Lee la hoja (Excel o CSV) con columnas nombre y enlace. */
+  async function ponerFotosObjetos(archivo) {
+    const bytes = new Uint8Array(await new Response(archivo).arrayBuffer());
+    let filas;
+    try {
+      filas = bytes[0] === 0x50 && bytes[1] === 0x4b ? await I.hoja(bytes) : I.celdas(await leerTexto(archivo));
+    } catch (x) { avisar('No se puede leer ese archivo. Guárdalo como .xlsx o .csv.'); return; }
+    const { pares, sinEnlace, desconocidos } = I.objetos(filas, Object.keys(M.OBJETOS).concat(Object.keys(M.MEDICINAS)).map(k => [k, nombreObjeto(k)]));
+    const nuevos = Object.assign({}, fotosObjetos()), mal = [];
+    await Promise.all(pares.map(async ([k, url]) => { if (D.imagenValida(url) && await carga(url)) nuevos[k] = url; else mal.push(nombreObjeto(k)); }));
+    try { localStorage.setItem(FOTOS, JSON.stringify(nuevos)); } catch (x) { avisar('No queda sitio para más imágenes.'); return; }
+    fotos = nuevos;
+    informeObjetos = [`${pares.length - mal.length} foto(s) puestas.`].concat(
+      mal.length ? [`El enlace no abre una imagen: ${mal.join(', ')}.`] : [],
+      desconocidos.length ? [`Nombres que no conozco: ${desconocidos.join(', ')}.`] : [],
+      sinEnlace ? [`${sinEnlace} sin enlace.`] : []);
+    pintar();
+  }
+  let informeObjetos = null;
   const animo = b => b.moral >= 60 ? '◡' : b.moral >= 35 ? '–' : '︵';
   const tono = b => b.moral >= 75 ? 'feliz' : b.moral >= 55 ? 'bien' : b.moral >= 35 ? 'serio' : 'enfadado';
   const HUMOR = { feliz: 'Muy feliz', bien: 'Contento', serio: 'Molesto', enfadado: 'Enfadado' };
@@ -63,7 +92,7 @@
   function carta(b, o) {
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || M.rolDe(b)}</small></div>` +
-      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div><span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo muylargo' : ''}">${esc(b.nombre)}</div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span>${b.objeto && M.OBJETOS[b.objeto] ? fotoObjeto(b.objeto, 'obj') || `<i class="obj" title="${esc(nombreObjeto(b.objeto))}">✦</i>` : ''}</div><span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo muylargo' : ''}">${esc(b.nombre)}</div>` +
       `<div class="precio">${eur(M.valor(b))}</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
@@ -411,11 +440,12 @@
   }
 
   function vistaTienda(e) {
-    const producto = (nombre, efecto, precio, clase, k, tienes) => `<div class="panel fila"><div class="crece"><b>${nombre}</b><div class="suave">${efecto}${tienes ? ` · tienes ${tienes}` : ''}</div></div>` +
+    const producto = (nombre, efecto, precio, clase, k, tienes) => `<div class="panel fila">${fotoObjeto(k, 'foto-objeto')}<div class="crece"><b>${nombre}</b><div class="suave">${efecto}${tienes ? ` · tienes ${tienes}` : ''}</div></div>` +
       boton(eur(precio), 'comprar', clase + ':' + k, 'amarillo', e.dinero < precio) + '</div>';
     return titulo('tienda', 'Tienda') + `<div class="panel"><h2>Probabilidades del sobre</h2>${tablaSobre(e)}<div class="suave">Si quieres otra cosa, pon tu porcentaje de cartas buenas. Déjalo vacío para que sea como arriba.</div><input id="porcentaje" type="number" min="0" max="100" inputmode="numeric" placeholder="Vacío: lo normal" value="${e.suerte === undefined ? '' : e.suerte}">${boton('Guardar', 'suerte', '', 'verde ancho')}</div><div class="panel"><h2>Código secreto</h2><input id="codigo" maxlength="16" placeholder="Escribe un código">${boton('Canjear', 'canjear', '', 'amarillo ancho')}</div>` + mascota(`Tienes <b>${eur(e.dinero)}</b>. Las medicinas y los objetos se usan desde la ficha de cada jugador. A los variocolor ★ las medicinas les hacen el triple.`) +
       '<h2 class="suelto">Medicinas</h2>' + Object.entries(M.MEDICINAS).map(([k, x]) => producto(x[0], x[1], x[2], 'medicina', k, e.medicinas[k])).join('') +
-      '<h2 class="suelto">Objetos</h2>' + Object.entries(M.OBJETOS).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k])).join('') +
+      '<h2 class="suelto">Objetos</h2>' +
+      `<div class="panel"><h2>Fotos de los objetos</h2><div class="suave">Carga la hoja de Excel (o CSV) con las columnas «nombre» y «enlace». Los enlaces tienen que ser https y abrir la imagen; se ven con internet.</div><input id="fotosObjetos" type="file">${informeObjetos ? `<div class="informe">${informeObjetos.map(esc).join('<br>')}</div>` : ''}</div>` + Object.entries(M.OBJETOS).map(([k, x]) => producto(x.nombre, x.efecto, x.precio, 'objeto', k, e.objetos[k])).join('') +
       '<h2 class="suelto">Especiales</h2>' + producto('Piedra lunar', 'Hace evolucionar a un jugador', M.PRECIO_PIEDRA, 'piedra', '', e.piedras) +
       producto('Sobre de 3 cartas', 'De común a leyenda', M.PRECIO_SOBRE, 'sobre', '', e.sobres);
   }
@@ -901,6 +931,7 @@
   }
 
   const NOTAS = [
+    ['95.0', 'Cartas de oro y moradas con las medias de la referencia, y objetos con foto.'],
     ['94.0', 'Asistencias, también las de los partidos ya jugados.'],
     ['93.0', 'Europa con el formato nuevo, Copa del Rey con la segunda, Supercopa a elegir y clasificación a colores.'],
     ['92.0', 'Champions, Europa League y Conference, con 5, 2 y 1 plazas de la liga.'],
@@ -1151,6 +1182,7 @@
       (M.megasDe(b).length > 1 ? M.megasDe(b).map((f, k) => boton((f === M.megaDe(b) ? '✔ ' : '') + esc(f.nombre), 'elegirMega', b.id + ':' + k, 'ancho')).join('') : '') +
       fichaEstadisticas(b) +
       (b.baja ? `<p class="menos">De baja por ${b.baja.motivo}: ${b.baja.n} jornada(s).</p>` : '') +
+      (b.objeto && M.OBJETOS[b.objeto] ? `<p class="fila">${fotoObjeto(b.objeto, 'foto-objeto')}<span>Lleva: <b>${esc(nombreObjeto(b.objeto))}</b></span></p>` : '') +
       (objetos.length ? `<select id="objeto" data-b="${b.id}"><option value="">Sin objeto</option>${objetos.map(k => `<option value="${k}" ${b.objeto === k ? 'selected' : ''}>${M.OBJETOS[k].nombre}</option>`).join('')}</select>` : '') +
       (b.cedido ? `<p class="suave">Cedido por ${esc(mundo.equipos[b.cedido.de].nombre)} hasta final de temporada.</p>` :
         boton(confirmando === 'prestar' + b.id ? '¿Seguro? Toca otra vez' : `Ceder a otro club (+${eur(M.cuotaPrestamo(b))})`, 'prestar', b.id, 'ancho')) +
@@ -1519,6 +1551,7 @@
     if (ev.target.id === 'ajImg' && ev.target.files[0]) { ponerImagen(Number(ev.target.dataset.d), ev.target.files[0]); return; }
     if (ev.target.id === 'ajUrl' && ev.target.value.trim()) { ponerImagen(Number(ev.target.dataset.d), ev.target.value); return; }
     if (ev.target.id === 'enlace' && ev.target.value.trim()) { leerEnlace(ev.target.value).then(url => { if (url && borrador) { borrador.img = url; pintar(); } }); return; }
+    if (ev.target.id === 'fotosObjetos' && ev.target.files[0]) { ponerFotosObjetos(ev.target.files[0]); return; }
     if (ev.target.id === 'importar' && ev.target.files.length) { importar([...ev.target.files]); return; }
     if (ev.target.dataset.tipo && ev.target.files[0]) { ponerIconos([[ev.target.dataset.tipo, ev.target.files[0]]]); return; }
     if (ev.target.id === 'icoVarios' && ev.target.files.length) { iconosPorNombre([...ev.target.files]); return; }
