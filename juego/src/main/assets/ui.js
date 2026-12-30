@@ -859,6 +859,7 @@
   }
 
   const NOTAS = [
+    ['91.0', 'Los partidos que ya habías jugado ahora tienen nota.'],
     ['90.0', 'La plantilla se ve de mayor a menor media.'],
     ['89.0', 'Notas de 0 a 10 según el partido, y cambios en los partidos simulados.'],
     ['88.0', 'Estadísticas de cada jugador y cuadros de copa a la vista desde el principio.'],
@@ -1021,7 +1022,8 @@
     P.parar();
     G.parar();
     const cambiados = M.ajustarRivales(mundo);     // al empezar temporada o al sumarse una cuenta
-    if (M.sortearCopas(mundo) || cambiados) guardar();
+    const atrasadas = M.ponerNotasAtrasadas(mundo);
+    if (M.sortearCopas(mundo) || cambiados || atrasadas) guardar();
     const e = yo === null ? null : mundo.equipos[yo];
     if (e) { M.sobreGratis(e, Date.now()); guardar(); }
     let h;

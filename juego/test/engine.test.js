@@ -868,3 +868,17 @@ test('en los partidos simulados hay cambios, sin tocar tu once', () => {
   assert.ok(e.resumen.notas.every(n => n.nota >= 0 && n.nota <= 10));
   assert.deepStrictEqual(e.titulares, once);
 });
+
+test('los partidos ya jugados sin apuntar reciben nota, una sola vez', () => {
+  const m = M.nuevoMundo(126), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  e.listo = true; M.jugarJornada(m);
+  m.equipos.forEach(q => q.plantilla.forEach(b => { delete b.est; }));      // como una partida de antes,
+  m.resultados.forEach(r => { delete r.cambios; });                          // que tampoco tenía cambios
+  assert.strictEqual(M.ponerNotasAtrasadas(m), true);
+  const con = e.plantilla.filter(b => M.estadisticas(b).pj === 1);
+  assert.strictEqual(con.length, 11);
+  assert.ok(con.every(b => M.estadisticas(b).nota !== null));
+  assert.strictEqual(M.ponerNotasAtrasadas(m), false);
+  delete m.notasAtrasadas; M.ponerNotasAtrasadas(m);                        // lo ya apuntado no se repite
+  assert.ok(e.plantilla.every(b => M.estadisticas(b).pj <= 1));
+});

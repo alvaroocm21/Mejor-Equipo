@@ -1716,9 +1716,10 @@
     return l;
   }
   /* La nota de 0 a 10 sale de lo que ha pasado en el partido mientras estaba en el campo. */
-  function anotarPartido(m, r) {
+  function anotarPartido(m, r, solo) {
     const notas = {};
     [r.local, r.visitante].forEach((id, i) => {
+      if (solo !== undefined && id !== solo) return;
       const e = m.equipos[id], jugaron = participantes(e, r), dif = r.goles[i] - r.goles[1 - i];
       const nivel = jugaron.reduce((s, x) => s + x.b.media, 0) / (jugaron.length || 1);
       notas[id] = jugaron.map(({ b, puesto, de, a }) => {
@@ -1736,6 +1737,19 @@
     });
     return notas;
   }
+  /* Los partidos de liga jugados antes de que se apuntaran las notas. No se guardó quién jugó: se toma el once de ahora. */
+  function ponerNotasAtrasadas(m) {
+    if (m.notasAtrasadas) return false;
+    m.notasAtrasadas = true;
+    nacionales(m).forEach(e => {
+      const jugados = m.resultados.filter(r => r.local === e.id || r.visitante === e.id);
+      // Los más antiguos son los que faltan: los de después ya se apuntaron solos.
+      const faltan = jugados.length - Math.max(0, ...e.plantilla.map(b => b.est ? b.est.pj : 0));
+      jugados.slice(0, Math.max(0, faltan)).forEach(r => anotarPartido(m, r, e.id));
+    });
+    return true;
+  }
+
   /* Lo de esta temporada y lo acumulado desde que se apunta. */
   function estadisticas(b) {
     const s = b.est || { pj: 0, goles: 0, nota: 0, cero: 0, ult: [] }, h = b.hist || { pj: 0, goles: 0, nota: 0 };
@@ -1989,7 +2003,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, sortearCopas, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, sortearCopas, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
