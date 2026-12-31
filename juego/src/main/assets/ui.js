@@ -398,9 +398,9 @@
       tablaEstadisticas(e) +
       (M.prestadosDe(mundo, e).length ? `<div class="panel"><h2>Cedidos fuera</h2><div class="suave">Vuelven al acabar la temporada.</div>${M.prestadosDe(mundo, e).map(x => `<div class="fila linea">${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.en.nombre)}</span></span><b>${x.b.media}</b></div>`).join('')}</div>` : '') +
       `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla a la plantilla. También puedes mandarla a la cantera, cederla o venderla. También puedes guardar a alguien desde su ficha.</div><br>` +
-      `<div class="rejilla">${(e.cofre || []).slice().sort((a, b) => b.media - a.media).map(b => `<div>${boton(carta(b), 'sacar', b.id, 'sinmarco')}${boton('Cantera', 'aCantera', b.id, 'ancho mini')}` +
-        boton(confirmando === 'prestar' + b.id ? '¿Seguro?' : `Ceder ${eur(M.cuotaPrestamo(b))}`, 'prestar', b.id, 'ancho mini') +
-        `${boton(confirmando === 'vender' + b.id ? '¿Seguro?' : `Vender ${eur(M.venta(b))}`, 'vender', b.id, 'rojo ancho mini')}</div>`).join('')}</div></div>`;
+      `<div class="rejilla">${(e.cofre || []).slice().sort((a, b) => b.media - a.media).map(b => `<div>${boton(carta(b), 'sacar', b.id, 'sinmarco')}${boton('Cantera', 'aCantera', b.id, 'ancho peq')}` +
+        boton(confirmando === 'prestar' + b.id ? '¿Seguro?' : `Ceder ${eur(M.cuotaPrestamo(b))}`, 'prestar', b.id, 'ancho peq') +
+        `${boton(confirmando === 'vender' + b.id ? '¿Seguro?' : `Vender ${eur(M.venta(b))}`, 'vender', b.id, 'rojo ancho peq')}</div>`).join('')}</div></div>`;
   }
 
   function vistaEntreno(e) {
