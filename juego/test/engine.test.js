@@ -1134,3 +1134,15 @@ test('con la plantilla llena, el fichaje va al cofre', () => {
   assert.strictEqual(M.pagarClausula(m, e, rival.id, c.id), '');
   assert.ok(e.cofre.includes(c) && e.plantilla.length === 26);
 });
+
+test('el lateral está en su sitio sea defensa o medio', () => {
+  const m = M.nuevoMundo(139), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo, b = e.plantilla[3];
+  for (const puesto of ['DEF', 'MED']) {
+    Object.assign(b, { puesto, rol: 'LI', objeto: '' });
+    assert.strictEqual(M.castigo(b, 'DEF', 'LI'), 0);
+    assert.strictEqual(M.castigo(b, 'MED', 'LI'), 0);
+    assert.strictEqual(M.castigo(b, 'DEF', 'LD'), 3);
+    assert.strictEqual(M.paraPuesto([b], 'MED', 'LI')[0], b);
+  }
+  assert.ok(M.castigo(b, 'MED', 'MC') > 0);
+});

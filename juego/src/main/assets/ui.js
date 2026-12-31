@@ -954,6 +954,7 @@
   }
 
   const NOTAS = [
+    ['107.0', 'Un lateral ya no sale fuera de sitio al cambiar de formación.'],
     ['106.0', 'Plantilla de 26, cantera de 15 y los fichajes van al cofre si no caben.'],
     ['105.0', 'La media del equipo es la de las cartas de tu once.'],
     ['104.0', 'En las ofertas se ve lo que vale el jugador y si es titular.'],

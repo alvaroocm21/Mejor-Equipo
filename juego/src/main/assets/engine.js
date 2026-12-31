@@ -574,7 +574,9 @@
   const comoRol = et => et;
   // En algunas formaciones el carrilero juega de medio.
   const rolDe = b => b.rol && (ROLES[b.puesto].includes(b.rol) || b.puesto === 'MED' && (b.rol === 'LI' || b.rol === 'LD')) ? b.rol : ROLES[b.puesto][b.id % ROLES[b.puesto].length];
-  const castigo = (b, puesto, et) => !puesto || b.objeto === 'orbe' ? 0 : puesto === b.puesto ? (et && comoRol(et) !== rolDe(b) ? 3 : 0) :
+  // El lateral lo es juegue la formación que juegue: en unas cuenta como defensa y en otras como medio.
+  const lateral = r => r === 'LI' || r === 'LD';
+  const castigo = (b, puesto, et) => !puesto || b.objeto === 'orbe' ? 0 : lateral(et) && lateral(rolDe(b)) ? (et === rolDe(b) ? 0 : 3) : puesto === b.puesto ? (et && comoRol(et) !== rolDe(b) ? 3 : 0) :
     puesto === 'POR' || b.puesto === 'POR' ? 20 : Math.abs(LINEA[puesto] - LINEA[b.puesto]) * 5;
   /* Los titulares nacen con la posición del hueco que ocupan. */
   const fijarRoles = e => once(e).forEach(x => { if (x.b.puesto === x.puesto && !x.b.rol) x.b.rol = comoRol(x.et); });
@@ -630,7 +632,7 @@
   const banquillo = e => { const l = e.plantilla.filter(b => !e.titulares.includes(b.id)); return e.ordenManual ? l : l.sort(porMedia); };
   /* Para ponerlos en un puesto: primero los de ese puesto exacto, luego los de la línea y luego el resto. */
   function paraPuesto(lista, puesto, et) {
-    const grupo = b => b.puesto !== puesto ? 2 : castigo(b, puesto, et) ? 1 : 0;
+    const grupo = b => !castigo(b, puesto, et) ? 0 : b.puesto === puesto ? 1 : 2;
     return lista.slice().sort((a, b) => !!a.baja - !!b.baja || grupo(a) - grupo(b) || mediaEn(b, puesto, et) - mediaEn(a, puesto, et));
   }
   /* A mano: el que se arrastra ocupa el sitio de aquel sobre el que se suelta. */
