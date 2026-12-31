@@ -245,10 +245,10 @@ button.tocable { width: 100%; margin: 0; border: 0; border-bottom: 2px solid var
 button.nombre-equipo { display: inline; margin: 0; padding: 4px 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-transform: none; text-shadow: none; text-decoration: underline; }
 button.nombre-equipo.mio { font-weight: 800; }
 .gala-panel .panel { color: var(--tinta); text-align: left; text-shadow: none; }
-.carta .foto > .obj { position: absolute; right: 0; top: 0; width: 38%; height: auto; max-width: 30px; object-fit: contain; background: #fff; border: 2px solid var(--tinta); border-radius: 50%; }
-.carta .foto > i.obj { width: 16px; height: 16px; font: 800 10px/12px Texto; font-style: normal; color: var(--tinta); background: var(--amarillo); }
-.puesto .carta .foto > .obj, .arrastrada .carta .foto > .obj { width: 42%; max-width: 20px; height: auto; border-width: 1px; }
-.puesto .carta .foto > i.obj { width: 12px; height: 12px; font-size: 8px; line-height: 10px; }
+.carta > .obj { position: absolute; left: -10px; bottom: -8px; z-index: 2; width: 30px; height: 30px; object-fit: contain; background: #fff; border: 2px solid var(--tinta); border-radius: 50%; }
+.carta > i.obj { font: 800 14px/26px Texto; font-style: normal; text-align: center; color: var(--tinta); background: var(--amarillo); }
+.puesto .carta > .obj, .arrastrada .carta > .obj { left: -11px; bottom: -11px; width: 22px; height: 22px; border-width: 1px; }
+.puesto .carta > i.obj, .arrastrada .carta > i.obj { font-size: 11px; line-height: 20px; }
 .foto-objeto { width: 40px; height: 40px; object-fit: contain; flex: none; margin-right: 8px; }
 .estante { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
 .panel.articulo { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; margin: 0; padding: 8px 6px; }

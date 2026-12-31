@@ -92,7 +92,7 @@
   function carta(b, o) {
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || M.rolDe(b)}</small></div>` +
-      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span>${b.objeto && M.datoObjeto(b.objeto) ? fotoObjeto(b.objeto, 'obj') || `<i class="obj" title="${esc(nombreObjeto(b.objeto))}">✦</i>` : ''}</div><span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo muylargo' : ''}">${esc(b.nombre)}</div>` +
+      `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div>${b.objeto && M.datoObjeto(b.objeto) ? fotoObjeto(b.objeto, 'obj') || `<i class="obj" title="${esc(nombreObjeto(b.objeto))}">✦</i>` : ''}<span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo muylargo' : ''}">${esc(b.nombre)}</div>` +
       `<div class="precio">${eur(M.valor(b))}</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
@@ -952,6 +952,7 @@
   }
 
   const NOTAS = [
+    ['100.0', 'El objeto se ve fuera de la carta, abajo a la izquierda.'],
     ['99.0', 'Otros clubes hacen ofertas por tus jugadores.'],
     ['98.0', 'La tienda, con el orden y las tarjetas de la referencia.'],
     ['97.0', 'Regate, Orbe Teracristal, megapiedras de pago y objetos que cuentan en los partidos simulados.'],
