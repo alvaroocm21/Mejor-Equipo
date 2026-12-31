@@ -954,6 +954,7 @@
   }
 
   const NOTAS = [
+    ['109.0', 'El Caramelo Raro y el Cristal Z suben la media aunque pase su límite.'],
     ['108.0', 'En los equipos rivales se ve la posición exacta de cada jugador.'],
     ['107.0', 'Un lateral ya no sale fuera de sitio al cambiar de formación.'],
     ['106.0', 'Plantilla de 26, cantera de 15 y los fichajes van al cofre si no caben.'],
@@ -1140,7 +1141,7 @@
     P.parar();
     G.parar();
     const cambiados = M.ajustarRivales(mundo);     // al empezar temporada o al sumarse una cuenta
-    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo), M.cobrarMegapiedras(mundo)].some(Boolean);
+    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo), M.cobrarMegapiedras(mundo), M.devolverCaramelos(mundo)].some(Boolean);
     if (M.sortearCopas(mundo) || cambiados || atrasadas) guardar();
     const e = yo === null ? null : mundo.equipos[yo];
     if (e) { M.sobreGratis(e, Date.now()); guardar(); }

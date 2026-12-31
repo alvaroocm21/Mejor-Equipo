@@ -1146,3 +1146,22 @@ test('el lateral está en su sitio sea defensa o medio', () => {
   }
   assert.ok(M.castigo(b, 'MED', 'MC') > 0);
 });
+
+test('el caramelo sube la media aunque pase el límite de la criatura', () => {
+  const D = require('../src/main/assets/dex.js');
+  const m = M.nuevoMundo(140), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo, b = e.plantilla[2];
+  D.ajustes({ [b.especie]: { min: 40, max: b.media } });
+  const antes = b.media;
+  e.dinero = 1e6; b.variocolor = false;
+  M.comprar(m, e, 'medicina', 'caramelo'); M.comprar(m, e, 'medicina', 'caramelo');
+  M.usarMedicina(e, b.id, 'caramelo');
+  assert.strictEqual(b.media, antes + 1);
+  e.listo = true; M.jugarJornada(m);
+  assert.ok(b.media >= antes - 5 && b.dulces === 1);
+  // El que se gastó antes y no sumó.
+  b.media = antes; delete b.dulces; b.forma = 0; delete m.caramelos;
+  assert.strictEqual(M.devolverCaramelos(m), true);
+  assert.strictEqual(b.media, antes + 1);
+  assert.strictEqual(M.devolverCaramelos(m), false);
+  D.ajustes({});
+});

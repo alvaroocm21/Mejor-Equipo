@@ -131,8 +131,15 @@
   /* El rango de la criatura, desplazado por lo que este jugador ha crecido o perdido con la edad. */
   const rango = b => {
     const a = D.ajuste(b.especie);
-    return a && a.min ? [acotar(a.min + (b.anos || 0), 1, 150), acotar(a.max + (b.anos || 0), 1, 150)] : null;
+    return a && a.min ? [acotar(a.min + (b.anos || 0), 1, 150), acotar(a.max + (b.anos || 0) + (b.dulces || 0), 1, 150)] : null;
   };
+  /* Sube la media aunque pase del límite de su criatura. */
+  function endulzar(b, n) {
+    const antes = b.media;
+    b.media = acotar(b.media + n, 1, 150);
+    b.dulces = (b.dulces || 0) + b.media - antes;
+    b.potencial = Math.max(b.potencial || 0, b.media);
+  }
   const tope = b => { const r = rango(b); return r && r[1] > 125 ? r[1] : 125; };
   /* Al nacer: los muy jóvenes aún no han llegado a su nivel y los veteranos ya lo van perdiendo. */
   const porEdad = edad => edad <= 20 ? -4 : edad <= 22 ? -2 : edad >= 35 ? -4 : edad >= 33 ? -2 : 0;
@@ -427,7 +434,7 @@
   }
 
   function nuevoMundo(semilla) {
-    const m = { version: 7, enMiles: true, sobresRef: true, copas: C.nuevas(), megasDePago: true, turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 7, enMiles: true, sobresRef: true, copas: C.nuevas(), megasDePago: true, caramelos: true, turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.map(q => q.id));
@@ -1588,7 +1595,7 @@
     proteina: ['Proteína', '+3 de ataque', 5000, { atq: 3 }], hierro: ['Hierro', '+3 de defensa', 5000, { def: 3 }],
     carburante: ['Carburante', '+3 de velocidad', 5000, { vel: 3 }], vitamina: ['Más PS', '+3 de estamina', 5000, { est: 3 }],
     zinc: ['Zinc', '+3 de regate', 5000, { reg: 3 }],
-    caramelo: ['Caramelo Raro', '+1 a todo', 10000, { atq: 1, def: 1, vel: 1, est: 1 }],
+    caramelo: ['Caramelo Raro', '+1 de media, aunque pase su límite', 10000, { atq: 1, def: 1, vel: 1, est: 1 }],
     pocion: ['Poción', 'Recupera un 25 % de energía', 3000, { energia: 25 }],
     superpocion: ['Superpoción', 'Recupera un 50 % de energía', 5000, { energia: 50 }],
     hiperpocion: ['Hiperpoción', 'Recupera toda la energía', 9000, { energia: 100 }],
@@ -1704,8 +1711,8 @@
         x.baja.n -= hace.cura;
         if (x.baja.n <= 0) x.baja = null;
       } else if (hace.media) {
-        if (x.media >= tope(x)) return { error: 'No puede subir más.' };
-        x.media = acotar(x.media + hace.media, 1, tope(x)); ceñir(x);
+        if (x.media >= 150) return { error: 'No puede subir más.' };
+        endulzar(x, hace.media); ceñir(x);
       } else if (hace.piedra) {
         if (!tiposDe(x).includes(hace.piedra)) return { error: 'Esa piedra no es de su tipo.' };
         const evolucion = evolucionar(x, true);
@@ -1721,7 +1728,7 @@
     e.medicinas[k]--;
     const veces = b.variocolor ? 3 : 1;
     Object.entries(MEDICINAS[k][3]).forEach(([s, n]) => { b.mas[s] = (b.mas[s] || 0) + n * veces; });
-    if (k === 'caramelo') b.media = acotar(b.media + veces, 1, tope(b));
+    if (k === 'caramelo') endulzar(b, veces);
     ceñir(b);
     return { evolucion: evolucionar(b) };
   }
@@ -1770,6 +1777,17 @@
         if (b) b.objeto = '';
       });
     });
+    return true;
+  }
+
+  /* Caramelos gastados cuando el límite se comía la media. Se reconocen por la estamina: solo ellos la suben de uno en uno. */
+  function devolverCaramelos(m) {
+    if (m.caramelos) return false;
+    m.caramelos = true;
+    m.equipos.filter(e => e.humano).forEach(e => e.plantilla.forEach(b => {
+      const r = rango(b), n = ((b.mas || {}).est || 0) % 3;
+      if (n && r && b.media >= r[1] && !b.dulces) endulzar(b, n);
+    }));
     return true;
   }
 
@@ -2308,7 +2326,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, cobrarMegapiedras, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, llegarOfertas, responderOferta, PLAZO_OFERTA, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, cobrarMegapiedras, devolverCaramelos, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, llegarOfertas, responderOferta, PLAZO_OFERTA, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;
