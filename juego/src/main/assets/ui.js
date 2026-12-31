@@ -293,7 +293,7 @@
     (mundo.traspasos || []).filter(t => t.de === e.id || t.a === e.id).forEach(t => {
       const de = mundo.equipos[t.de], b = de.plantilla.find(x => x.id === t.id);
       if (!b) return;
-      const cabeza = `<div class="fila">${foto(b, 56)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media} · vale ${eur(M.valor(b))}</div></div></div>`;
+      const cabeza = `<div class="fila">${foto(b, 56)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media} · vale ${eur(M.valor(b))}${t.de === e.id ? ' · ' + papelEnOnce(e, b) : ''}</div></div></div>`;
       if (t.de === e.id) {
         const destino = t.a === null ? null : mundo.equipos[t.a];
         h += `<div class="panel"><h2>🚪 Pide el traspaso</h2>${cabeza}<p>${destino ? `Quiere irse al <b>${esc(destino.nombre)}</b>.` : 'Quiere salir, le da igual adónde.'}</p>` +
@@ -311,7 +311,7 @@
       const b = e.plantilla.find(x => x.id === o.id), q = mundo.equipos[o.a];
       if (!b) return;
       const origen = { liga: 'de tu liga', champions: 'de la Champions', fuera: 'de otra liga' }[o.origen];
-      h += `<div class="panel"><h2>💰 Oferta por ${esc(b.nombre)}</h2><div class="fila">${foto(b, 56)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media} · vale ${eur(M.valor(b))}</div></div></div>` +
+      h += `<div class="panel"><h2>💰 Oferta por ${esc(b.nombre)}</h2><div class="fila">${foto(b, 56)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media} · vale ${eur(M.valor(b))} · ${papelEnOnce(e, b)}</div></div></div>` +
         `<p>${escudo(q, 20)} El <b>${esc(q.nombre)}</b> (${origen}) ofrece <b>${eur(o.precio)}</b>.</p><p class="suave">Si no contestas, caduca en ${Math.max(1, M.PLAZO_OFERTA - ((mundo.temporada * 100 + mundo.jornada) - o.desde))} jornada(s).</p>` +
         boton(`Vender (+${eur(o.precio)})`, 'oferta', b.id + ':vender', 'verde ancho', e.plantilla.length <= 11) +
         (o.regateada ? '' : boton('Pedir un 15 % más', 'oferta', b.id + ':pedir', 'amarillo ancho')) +
@@ -954,6 +954,7 @@
   }
 
   const NOTAS = [
+    ['104.0', 'En las ofertas se ve lo que vale el jugador y si es titular.'],
     ['103.0', 'Arreglado: las lesiones y sanciones descuentan desde el primer partido.'],
     ['102.0', 'Se puede vender y ceder a los del cofre.'],
     ['101.0', 'Las plantillas pueden tener hasta 24 jugadores.'],
@@ -1276,11 +1277,17 @@
       boton('Sí, reiniciar todo', 'aplicarReinicio', '', 'rojo ancho') + boton('Cancelar', 'cerrar', '', 'ancho') + '</div>');
   }
 
+  /* De quién se habla: media, puesto, si es titular y lo que vale. */
+  const papelEnOnce = (e, b) => (e.titulares.includes(b.id) ? '<b>Titular</b>' : 'Suplente') + (b.baja ? ` (${b.baja.motivo})` : '');
+  function fichaCorta(e, b, oferta) {
+    return `<div class="fila" style="text-align:left">${foto(b, 56)}<div class="crece"><b>${esc(b.nombre)}</b> <span class="pf">${b.media}</span><div class="suave">${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${papelEnOnce(e, b)}<br>` +
+      `Vale ${eur(M.valor(b))} · sueldo ${eur(M.sueldo(b))}${oferta ? `<br>Ofrecen el ${Math.round(oferta / M.valor(b) * 100)} % de su valor` : ''}</div></div></div>`;
+  }
   function escenaModal(e) {
     const x = H.actual(e);
     if (!x) return false;
     abrirModal(`<div class="panel escena" style="text-align:center">${x.quien ? foto(x.quien, 96) : `<div class="retrato-mascota">${A.icono('mascota', 72)}</div>`}` +
-      `<div><span class="etiqueta">${esc(x.nombre)}</span></div><p>${esc(x.texto)}</p>${x.opciones.map((t, i) => boton(t, 'escena', i, 'ancho')).join('')}</div>`);
+      `<div><span class="etiqueta">${esc(x.nombre)}</span></div><p>${esc(x.texto)}</p>${x.sujeto ? fichaCorta(e, x.sujeto, x.oferta) : ''}${x.opciones.map((t, i) => boton(t, 'escena', i, 'ancho')).join('')}</div>`);
     return true;
   }
 

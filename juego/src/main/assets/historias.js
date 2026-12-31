@@ -94,7 +94,7 @@
 
     adios: { de: 'a', texto: () => 'Llevo mucho tiempo sin jugar. Creo que me marcho del club, míster.',
       opciones: [op('Quédate: te pago una prima (€400K)', 'Vale… me quedo.', { dinero: -400, moral: 35 }), op('Te prometo minutos', 'Le tomo la palabra.', { moral: 15 }), op('Suerte', 'Recoge sus cosas y se va.', { marcha: true })] },
-    oferta: { de: 'Secretaría técnica', texto: c => `${c.rival} ofrece €${c.cantidad}K por ${c.a}. ¿Qué respondemos?`,
+    oferta: { de: 'Secretaría técnica', texto: c => `${c.rival} ofrece ${c.cantidad >= 1000 ? '€' + (c.cantidad / 1000).toFixed(1).replace('.', ',') + 'M' : '€' + c.cantidad + 'K'} por ${c.a}. ¿Qué respondemos?`,
       opciones: [op('Aceptar', 'Traspaso cerrado.', { vender: true }), op('Rechazar', `Le ha gustado que cuente con él.`, { moral: 8 })] },
     anuncio: { de: 'Patrocinador', texto: c => `Queremos a ${c.a} en nuestro anuncio de zumos. Pagamos bien.`,
       opciones: [op('Aceptar (+€400K)', 'Rodaje largo, pero la caja lo agradece.', { dinero: 400, energia: -30 }), op('Mejor que descanse', 'Otra vez será.', { energia: 10 })] },
@@ -117,7 +117,7 @@
         const a = vivo(e, x.ids[0]), b = vivo(e, x.ids[1]), cap = capitan(e);
         const quien = def.de === 'a' ? a : def.de === 'b' ? b : def.de === 'cap' ? cap : null;
         const c = { a: a && a.nombre, b: b && b.nombre, rival: x.rival, cantidad: x.cantidad };
-        return { quien, nombre: quien ? quien.nombre : def.de, texto: def.texto(c), opciones: def.opciones.map(o => o.t) };
+        return { quien, sujeto: a, oferta: x.id === 'oferta' ? x.cantidad : 0, nombre: quien ? quien.nombre : def.de, texto: def.texto(c), opciones: def.opciones.map(o => o.t) };
       }
       e.escenas.shift();
     }
