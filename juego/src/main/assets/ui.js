@@ -954,6 +954,7 @@
   }
 
   const NOTAS = [
+    ['106.0', 'Plantilla de 26, cantera de 15 y los fichajes van al cofre si no caben.'],
     ['105.0', 'La media del equipo es la de las cartas de tu once.'],
     ['104.0', 'En las ofertas se ve lo que vale el jugador y si es titular.'],
     ['103.0', 'Arreglado: las lesiones y sanciones descuentan desde el primer partido.'],
@@ -1284,6 +1285,7 @@
     return `<div class="fila" style="text-align:left">${foto(b, 56)}<div class="crece"><b>${esc(b.nombre)}</b> <span class="pf">${b.media}</span><div class="suave">${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${papelEnOnce(e, b)}<br>` +
       `Vale ${eur(M.valor(b))} · sueldo ${eur(M.sueldo(b))}${oferta ? `<br>Ofrecen el ${Math.round(oferta / M.valor(b) * 100)} % de su valor` : ''}</div></div></div>`;
   }
+  const alCofreSi = (e, antes) => (e.cofre || []).length > antes ? ' La plantilla está llena: va al cofre.' : '';
   function escenaModal(e) {
     const x = H.actual(e);
     if (!x) return false;
@@ -1523,8 +1525,9 @@
       }
       case 'traspaso': case 'llegada': {
         const [quien, como] = d.split(':');
+        const n = (e.cofre || []).length;
         const r = a === 'traspaso' ? M.responderTraspaso(mundo, e, Number(quien), como) : M.ficharTraspaso(mundo, e, Number(quien), como === 'si');
-        if (r.error) error = r.error; else avisar(r.texto);
+        if (r.error) error = r.error; else avisar(r.texto + alCofreSi(e, n));
         break;
       }
       case 'verReinicio': reinicioModal(); return;
@@ -1548,14 +1551,14 @@
         else { visto = quien; rivalModal(e, equipo); }
         return;
       }
-      case 'clausula': { const [de, quien] = d.split(':').map(Number); error = M.pagarClausula(mundo, e, de, quien); if (!error) { cerrarModal(); avisar('¡Cláusula pagada!'); } break; }
+      case 'clausula': { const [de, quien] = d.split(':').map(Number); const n = (e.cofre || []).length; error = M.pagarClausula(mundo, e, de, quien); if (!error) { cerrarModal(); avisar('¡Cláusula pagada!' + alCofreSi(e, n)); } break; }
       case 'leer': {
         const x = e.correo[id];
         x.leido = true;
         abrirModal(`<div class="panel"><h2>${esc(x.asunto)}</h2><div class="suave">De ${esc(x.de)}</div><p>${esc(x.texto)}</p>${boton('Cerrar', 'cerrar', '', 'ancho')}</div>`);
         break;
       }
-      case 'fichar': error = M.fichar(mundo, e, id); if (!error) avisar('¡Fichado!'); break;
+      case 'fichar': { const n = (e.cofre || []).length; error = M.fichar(mundo, e, id); if (!error) avisar('¡Fichado!' + alCofreSi(e, n)); break; }
       case 'vender': error = M.vender(mundo, e, id); cerrarModal(); break;
       case 'borrar': M.borrarPerfil(mundo, d === '' ? yo : id); cerrarSesion(); arriba = true; break;
       case 'reiniciar': mundo = M.nuevoMundo(Date.now() | 0); cerrarSesion(); arriba = true; break;

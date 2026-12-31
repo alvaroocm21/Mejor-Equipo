@@ -105,7 +105,10 @@
     'Sporting Dunas', 'CD Glaciar', 'Olímpico Sauce', 'Juventud Faro',
     'Atlético Encinar', 'Real Cascada', 'CD Alameda', 'Unión Cantera', 'Sporting Brisa', 'Racing Cobre', 'Deportivo Trigal', 'CF Arrecife', 'Olímpico Cierzo', 'Juventud Lucero'];
   const MAX_PERFILES = CLUBES.length;
-  const MAX_PLANTILLA = 24;
+  const MAX_PLANTILLA = 26;
+  /* Con la plantilla llena, los fichajes van al cofre. */
+  const sinSitio = e => e.plantilla.length >= MAX_PLANTILLA && (e.cofre || []).length >= MAX_COFRE;
+  const incorporar = (e, b) => { if (e.plantilla.length < MAX_PLANTILLA) e.plantilla.push(b); else (e.cofre = e.cofre || []).push(b); };
 
   // Aleatorio con semilla guardada en el mundo, para que las pruebas sean repetibles.
   function azar(m) {
@@ -990,11 +993,11 @@
     const i = e.mercado.findIndex(b => b.id === id);
     if (i < 0) return 'Ya no está disponible.';
     const b = e.mercado[i];
-    if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
+    if (sinSitio(e)) return 'Plantilla y cofre llenos: vende a alguien.';
     if (e.dinero < compra(b)) return 'No te llega el dinero.';
     e.dinero -= compra(b);
     apunte(m, e, 'Fichaje de ' + b.nombre, -compra(b));
-    e.plantilla.push(b);
+    incorporar(e, b);
     anotarAlbum(e, b);
     e.mercado.splice(i, 1);
     return '';
@@ -1054,7 +1057,7 @@
     b.potencial = acotar(b.media + entero(m, 18, 38), b.media, 125);
     return b;
   }
-  const MAX_CANTERA = 12;
+  const MAX_CANTERA = 15;
   function bajarACantera(m, e, id) {
     const i = e.plantilla.findIndex(b => b.id === id);
     if (i < 0) return 'No está en tu plantilla.';
@@ -1405,12 +1408,13 @@
     if (!b) return { error: 'Ya no está disponible.' };
     if (!fichar) { m.traspasos.splice(m.traspasos.indexOf(t), 1); return { texto: `Le has dicho que no a ${b.nombre}.` }; }
     if (!t.liberado) return { error: 'Su club todavía no le deja salir.' };
-    if (e.plantilla.length >= MAX_PLANTILLA) return { error: 'Plantilla llena: vende a alguien.' };
+    if (sinSitio(e)) return { error: 'Plantilla y cofre llenos: vende a alguien.' };
     const precio = valor(b), dueno = m.equipos[t.de];
     if (e.dinero < precio) return { error: 'No te llega el dinero.' };
     if (dueno.humano && dueno.plantilla.length <= 11) return { error: 'Su club se quedaría sin once.' };
     m.traspasos.splice(m.traspasos.indexOf(t), 1);
     mover(m, b, dueno, e);
+    if (e.plantilla.length > MAX_PLANTILLA) { e.plantilla.splice(e.plantilla.indexOf(b), 1); (e.cofre = e.cofre || []).push(b); }
     e.dinero -= precio; apunte(m, e, 'Fichaje: ' + b.nombre, -precio);
     if (dueno.humano) { dueno.dinero += precio; apunte(m, dueno, 'Traspaso: ' + b.nombre, precio); carta(dueno, e.nombre, 'Traspaso cerrado', `${b.nombre} ya es nuestro. Os ingresamos ${eur(precio)}.`); }
     b.moral = 90;
@@ -1802,12 +1806,12 @@
       const b = mercado[i];
       const rival = Math.round(valor(b) * (0.75 + azar(m) * 0.45));
       ofertas.sort((x, y) => y.cantidad - x.cantidad);
-      const gana = ofertas[0].cantidad >= rival && m.equipos[ofertas[0].equipo].plantilla.length < MAX_PLANTILLA ? ofertas[0] : null;
+      const gana = ofertas[0].cantidad >= rival && !sinSitio(m.equipos[ofertas[0].equipo]) ? ofertas[0] : null;
       ofertas.forEach(o => {
         const e = m.equipos[o.equipo];
         if (o === gana) {
-          e.plantilla.push(b); anotarAlbum(e, b); apunte(m, e, 'Puja ganada: ' + b.nombre, -o.cantidad);
-          carta(e, 'Mercado', 'Puja ganada', `${b.nombre} es tuyo por ${eur(o.cantidad)}.`);
+          incorporar(e, b); anotarAlbum(e, b); apunte(m, e, 'Puja ganada: ' + b.nombre, -o.cantidad);
+          carta(e, 'Mercado', 'Puja ganada', `${b.nombre} es tuyo por ${eur(o.cantidad)}.${(e.cofre || []).includes(b) ? ' La plantilla está llena: lo tienes en el cofre.' : ''}`);
         } else { e.dinero += o.cantidad; carta(e, 'Mercado', 'Puja perdida', `Otro club se llevó a ${b.nombre}. Recuperas ${eur(o.cantidad)}.`); }
       });
       if (gana) mercado.splice(i, 1);
@@ -1820,7 +1824,7 @@
     if (i < 0 || rival.humano) return 'No se puede.';
     const b = rival.plantilla[i];
     if (b.cedido) return 'Está cedido: su club no puede venderlo.';
-    if (e.plantilla.length >= MAX_PLANTILLA) return 'Plantilla llena: vende a alguien.';
+    if (sinSitio(e)) return 'Plantilla y cofre llenos: vende a alguien.';
     if (e.dinero < clausula(b)) return 'No te llega el dinero.';
     if (e.clausulado === claveJornada(m)) return 'Solo una cláusula por jornada.';
     e.clausulado = claveJornada(m);
@@ -1828,7 +1832,7 @@
     e.dinero -= clausula(b);
     apunte(m, e, 'Cláusula: ' + b.nombre, -clausula(b));
     rival.plantilla.splice(i, 1);
-    e.plantilla.push(b);
+    incorporar(e, b);
     anotarAlbum(e, b);
     rival.plantilla.push(crearBicho(m, b.puesto, b.media - 6));
     autoAlinear(rival);

@@ -1121,3 +1121,16 @@ test('la media del equipo es la de las cartas del once', () => {
   assert.strictEqual(M.fuerza(e).media, cartas());
   assert.ok(M.fuerza(e).ataque < ataque);
 });
+
+test('con la plantilla llena, el fichaje va al cofre', () => {
+  const m = M.nuevoMundo(138), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  assert.strictEqual(M.MAX_PLANTILLA, 26); assert.strictEqual(M.MAX_CANTERA, 15);
+  e.dinero = 1e9;
+  while (e.plantilla.length < 26) e.plantilla.push(Object.assign({}, e.plantilla[12], { id: ++m.ultimoId }));
+  const b = e.mercado[0];
+  assert.strictEqual(M.fichar(m, e, b.id), '');
+  assert.ok(e.cofre.includes(b) && e.plantilla.length === 26);
+  const rival = M.nacionales(m).find(q => !q.humano), c = rival.plantilla[0];
+  assert.strictEqual(M.pagarClausula(m, e, rival.id, c.id), '');
+  assert.ok(e.cofre.includes(c) && e.plantilla.length === 26);
+});
