@@ -550,6 +550,7 @@
     const e = m.equipos[id];
     devolverCesiones(m, false, id);
     m.traspasos = (m.traspasos || []).filter(t => t.de !== id && t.a !== id);
+    m.ofertas = (m.ofertas || []).filter(o => o.de !== id);
     delete e.escudo;
     delete e.mediaPuesta;
     delete e.mercado;
@@ -1411,6 +1412,63 @@
     return { texto: `¡${b.nombre} ya es tuyo!` };
   }
 
+  /* ---- ofertas de otros clubes por tus jugadores ---- */
+  const PLAZO_OFERTA = 3;
+  const ORIGEN = { liga: { de: 0.9, a: 1.15, texto: 'de tu liga' }, champions: { de: 1.1, a: 1.4, texto: 'de la Champions' }, fuera: { de: 1, a: 1.25, texto: 'de otra liga' } };
+  const origenDe = q => !q.extranjero ? 'liga' : C.DE_FUERA.champions.includes(q.nombre) ? 'champions' : 'fuera';
+  /* Un club quiere a un jugador si le mejora ese puesto y está a su alcance: ni le sobra ni le queda enorme. */
+  function loNecesita(q, b) {
+    const suyos = once(q).filter(x => x.puesto === b.puesto).map(x => x.b.media);
+    return suyos.length > 0 && b.media > Math.min(...suyos) && b.media <= nivelDe(q) + 12 && b.media >= nivelDe(q) - 4;
+  }
+  function llegarOfertas(m) {
+    m.ofertas = (m.ofertas || []).filter(o => momento(m) - o.desde < PLAZO_OFERTA && m.equipos[o.de].plantilla.some(b => b.id === o.id));
+    m.equipos.filter(e => e.humano).forEach(e => {
+      // De vez en cuando, y nunca dos a la vez para la misma cuenta.
+      if (m.ofertas.some(o => o.de === e.id) || e.plantilla.length <= 11 || azar(m) >= 0.1) return;
+      const compradores = m.equipos.filter(q => !q.humano && !q.segunda);
+      const tipos = [...new Set(compradores.map(origenDe))], origen = tipos[Math.floor(azar(m) * tipos.length)];
+      const posibles = [];
+      compradores.filter(q => origenDe(q) === origen).forEach(q => e.plantilla.forEach(b => {
+        if (!b.cedido && b.objeto !== 'escama' && !quiereIrse(m, b.id) && loNecesita(q, b)) posibles.push([q, b]);
+      }));
+      if (!posibles.length) return;
+      const [q, b] = posibles[Math.floor(azar(m) * posibles.length)], r = ORIGEN[origen];
+      const precio = Math.max(300, Math.round(valor(b) * (r.de + azar(m) * (r.a - r.de)) / 100) * 100);
+      m.ofertas.push({ id: b.id, de: e.id, a: q.id, precio, origen, desde: momento(m) });
+      carta(e, q.nombre, 'Oferta por ' + b.nombre, `Somos un club ${r.texto} y necesitamos a alguien como ${b.nombre}. Ofrecemos ${eur(precio)}.`);
+    });
+  }
+  /* Contesta el dueño: 'vender', 'pedir' (un 15 % más, una sola vez) o 'no'. */
+  function responderOferta(m, e, id, como) {
+    const o = (m.ofertas || []).find(x => x.id === id && x.de === e.id), b = o && e.plantilla.find(x => x.id === id);
+    if (!b) return { error: 'Esa oferta ya no está.' };
+    const q = m.equipos[o.a], quitar = () => { m.ofertas.splice(m.ofertas.indexOf(o), 1); };
+    if (como === 'no') { quitar(); return { texto: `Has rechazado la oferta del ${q.nombre}.` }; }
+    if (como === 'pedir') {
+      if (o.regateada) return { error: 'Ya has pedido más.' };
+      o.regateada = true;
+      const nuevo = Math.round(o.precio * 1.15 / 100) * 100;
+      // Cuanto más por encima de su valor, menos probable que traguen.
+      if (azar(m) < (nuevo <= valor(b) * 1.25 ? 0.7 : nuevo <= valor(b) * 1.45 ? 0.45 : 0.2)) { o.precio = nuevo; return { texto: `El ${q.nombre} sube a ${eur(nuevo)}.` }; }
+      quitar();
+      return { texto: `Al ${q.nombre} le parece demasiado y retira la oferta.` };
+    }
+    if (e.plantilla.length <= 11) return { error: 'Necesitas al menos 11.' };
+    if (b.cedido) return { error: 'Está cedido: no es tuyo.' };
+    quitar();
+    if (b.objeto) { e.objetos[b.objeto] = (e.objetos[b.objeto] || 0) + 1; b.objeto = ''; }
+    delete b.tera; if (e.teraDe === b.id) delete e.teraDe;
+    m.traspasos = (m.traspasos || []).filter(t => t.id !== b.id);
+    // El comprador deja libre al peor de ese puesto para hacerle sitio.
+    const sale = q.plantilla.filter(x => x.puesto === b.puesto && !x.cedido).sort((x, y) => x.media - y.media)[0];
+    if (sale && q.plantilla.length >= 16) q.plantilla.splice(q.plantilla.indexOf(sale), 1);
+    mover(m, b, e, q);
+    e.dinero += o.precio; apunte(m, e, 'Traspaso: ' + b.nombre, o.precio);
+    m.noticias.unshift(`El ${q.nombre} ficha a ${b.nombre} (${e.nombre}) por ${eur(o.precio)}.`);
+    return { texto: `${b.nombre} se va al ${q.nombre} por ${eur(o.precio)}.` };
+  }
+
   /* ---- el nivel de los clubes de la máquina ----
      Uno pelea el título, otro el 4.º puesto, otro el 8.º y dos la permanencia, medidos contra tus cuentas.
      «sitio» es cuántas cuentas deberían quedar por delante; «aparte», lo mínimo que se separa de la cuenta
@@ -2103,6 +2161,7 @@
       m.jornada++;
       renovarMercado(m);
       pedirTraspasos(m);
+      llegarOfertas(m);
       m.turnos = C.programar(m);
     }
     // Si quedan copas a medias al acabar la liga (partidas empezadas), se juegan antes de cerrar la temporada.
@@ -2238,7 +2297,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, cobrarMegapiedras, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, cobrarMegapiedras, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, llegarOfertas, responderOferta, PLAZO_OFERTA, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

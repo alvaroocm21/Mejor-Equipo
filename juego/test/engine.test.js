@@ -1051,3 +1051,32 @@ test('Orbe Teracristal y regate', () => {
   const r = M.atributos(b)[3]; M.usarMedicina(e, b.id, 'zinc');
   assert.ok(M.atributos(b)[3] > r);
 });
+
+test('ofertas: llegan de vez en cuando, de clubes que necesitan al jugador y a un precio razonable', () => {
+  const m = M.nuevoMundo(134);
+  const cuentas = ['A', 'B', 'C', 'D', 'E', 'F'].map(n => M.crearPerfil(m, n, '#000000', '').equipo);
+  M.ajustarRivales(m); M.sortearCopas(m);
+  const vistas = [], origenes = new Set();
+  for (let i = 0; i < 300; i++) {
+    m.jornada = i % 30; m.temporada = 1 + Math.floor(i / 30);
+    M.llegarOfertas(m);
+    m.ofertas.filter(o => !vistas.includes(o)).forEach(o => {
+      vistas.push(o); origenes.add(o.origen);
+      const b = m.equipos[o.de].plantilla.find(x => x.id === o.id), q = m.equipos[o.a];
+      assert.ok(!q.humano && !q.segunda);
+      assert.ok(o.precio >= M.valor(b) * 0.88 && o.precio <= Math.max(300, M.valor(b) * 1.42), o.precio / M.valor(b));
+      assert.ok(M.once(q).some(x => x.puesto === b.puesto && x.b.media < b.media));
+    });
+    assert.ok(cuentas.every(e => m.ofertas.filter(o => o.de === e.id).length <= 1));
+  }
+  const porCuenta = vistas.length / cuentas.length / 300;
+  assert.ok(porCuenta > 0.03 && porCuenta < 0.11, 'ofertas por cuenta y jornada: ' + porCuenta);
+  assert.strictEqual(origenes.size, 3);
+  while (!m.ofertas.length) M.llegarOfertas(m);
+  const o = m.ofertas[0], e = m.equipos[o.de], q = m.equipos[o.a], antes = e.dinero, b = e.plantilla.find(x => x.id === o.id);
+  assert.ok(!M.responderOferta(m, e, o.id, 'vender').error);
+  assert.strictEqual(e.dinero, antes + o.precio);
+  assert.ok(q.plantilla.includes(b) && !e.plantilla.includes(b));
+  assert.strictEqual(M.once(e).length, 11);
+  assert.ok(M.responderOferta(m, e, o.id, 'no').error);
+});

@@ -307,6 +307,16 @@
           boton('No, gracias', 'llegada', b.id + ':no', 'ancho') + '</div>';
       }
     });
+    (mundo.ofertas || []).filter(o => o.de === e.id).forEach(o => {
+      const b = e.plantilla.find(x => x.id === o.id), q = mundo.equipos[o.a];
+      if (!b) return;
+      const origen = { liga: 'de tu liga', champions: 'de la Champions', fuera: 'de otra liga' }[o.origen];
+      h += `<div class="panel"><h2>💰 Oferta por ${esc(b.nombre)}</h2><div class="fila">${foto(b, 56)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${b.puesto} · ${b.media} · vale ${eur(M.valor(b))}</div></div></div>` +
+        `<p>${escudo(q, 20)} El <b>${esc(q.nombre)}</b> (${origen}) ofrece <b>${eur(o.precio)}</b>.</p><p class="suave">Si no contestas, caduca en ${Math.max(1, M.PLAZO_OFERTA - ((mundo.temporada * 100 + mundo.jornada) - o.desde))} jornada(s).</p>` +
+        boton(`Vender (+${eur(o.precio)})`, 'oferta', b.id + ':vender', 'verde ancho', e.plantilla.length <= 11) +
+        (o.regateada ? '' : boton('Pedir un 15 % más', 'oferta', b.id + ':pedir', 'amarillo ancho')) +
+        boton('Rechazar', 'oferta', b.id + ':no', 'rojo ancho') + '</div>';
+    });
     const pide = e.pide && e.plantilla.find(b => b.id === e.pide.id);
     if (pide) h += `<div class="panel"><h2>💶 ${esc(pide.nombre)} pide una subida</h2><p>Quiere un ${e.pide.pct} % más: de ${eur(M.sueldo(pide))} a ${eur(Math.round(M.sueldo(pide) * (1 + e.pide.pct / 100)))} por jornada. Si no contestas antes del próximo partido de liga, lo toma como un no.</p>` +
       boton('Aceptar', 'subida', 'si', 'verde ancho') + boton('Ofrecerle la mitad', 'subida', 'medio', 'ancho') + boton('Negarse', 'subida', 'no', 'rojo ancho') + '</div>';
@@ -942,6 +952,7 @@
   }
 
   const NOTAS = [
+    ['99.0', 'Otros clubes hacen ofertas por tus jugadores.'],
     ['98.0', 'La tienda, con el orden y las tarjetas de la referencia.'],
     ['97.0', 'Regate, Orbe Teracristal, megapiedras de pago y objetos que cuentan en los partidos simulados.'],
     ['96.0', 'Los objetos de la referencia y muchos más, consumibles y megapiedras.'],
@@ -1490,6 +1501,12 @@
       case 'subida': { const r = M.responderSubida(mundo, e, d); if (r.error) error = r.error; else avisar(r.texto); break; }
       case 'cesion': { const [de, quien] = d.split(':').map(Number); error = M.pedirCesion(mundo, e, de, quien); if (!error) { cerrarModal(); avisar('¡Cedido hasta final de temporada!'); } break; }
       case 'prestar': { const r = M.prestar(mundo, e, id); if (r.error) error = r.error; else { cerrarModal(); avisar(`Cedido al ${r.destino.nombre}. Cobras ${eur(r.cuota)}.`); } break; }
+      case 'oferta': {
+        const [quien, como] = d.split(':');
+        const r = M.responderOferta(mundo, e, Number(quien), como);
+        if (r.error) error = r.error; else avisar(r.texto);
+        break;
+      }
       case 'traspaso': case 'llegada': {
         const [quien, como] = d.split(':');
         const r = a === 'traspaso' ? M.responderTraspaso(mundo, e, Number(quien), como) : M.ficharTraspaso(mundo, e, Number(quien), como === 'si');
