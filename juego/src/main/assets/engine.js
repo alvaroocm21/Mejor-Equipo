@@ -643,7 +643,8 @@
     const t = TACTICAS[e.tactica];
     const suma = { POR: 0, DEF: 0, MED: 0, DEL: 0 };
     let base = 0;
-    once(e).forEach(({ b, puesto, et }) => { suma[puesto] += rendimiento(enMega(b), puesto, et) * empuje(b, puesto); base += rendimiento(b, puesto, et); });
+    // La media que se enseña es la de las cartas del once; la energía, la moral y la química cuentan en ataque y defensa.
+    once(e).forEach(({ b, puesto, et }) => { suma[puesto] += rendimiento(enMega(b), puesto, et) * empuje(b, puesto); base += mediaEn(b, puesto, et); });
     const n = puesto => huecos(e).filter(h => h.puesto === puesto).length;
     const por = suma.POR, def = suma.DEF / n('DEF'), med = suma.MED / n('MED'), del = suma.DEL / n('DEL');
     // Cada titular con megaevolución empuja al equipo, igual que en los partidos jugados.
@@ -652,7 +653,7 @@
     return {
       ataque: (del * 0.65 + med * 0.35 + mas) * (1 + (n('DEL') - 2.5) * 0.04) * q * t.ataque,
       defensa: (def * 0.45 + por * 0.35 + med * 0.2 + mas) * (1 + (n('DEF') - 3.5) * 0.04) * q * t.defensa,
-      media: Math.round(base / huecos(e).length + nivelQuimica(e) / 100 * 3)
+      media: Math.round(base / (once(e).length || 1))
     };
   }
 

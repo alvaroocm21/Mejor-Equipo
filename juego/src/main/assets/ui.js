@@ -954,6 +954,7 @@
   }
 
   const NOTAS = [
+    ['105.0', 'La media del equipo es la de las cartas de tu once.'],
     ['104.0', 'En las ofertas se ve lo que vale el jugador y si es titular.'],
     ['103.0', 'Arreglado: las lesiones y sanciones descuentan desde el primer partido.'],
     ['102.0', 'Se puede vender y ceder a los del cofre.'],

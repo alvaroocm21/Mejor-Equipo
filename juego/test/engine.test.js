@@ -369,10 +369,8 @@ test('plantilla con la media pedida, en la misma liga', () => {
   assert.strictEqual(M.ponerMedia(m, a, 90), '');
   assert.strictEqual(M.ponerMedia(m, b, 55), '');
   assert.ok(a.plantilla.some(x => x.media > 90) && a.plantilla.some(x => x.media < 90) && a.plantilla.some(x => x.media === 90));
-  // La media del equipo lleva además hasta 3 puntos de química.
-  assert.ok(Math.abs(M.fuerza(a).media - M.nivelQuimica(a) / 100 * 3 - 90) <= 1);
-  // La media del equipo lleva además hasta 3 puntos de química.
-  assert.ok(Math.abs(M.fuerza(b).media - M.nivelQuimica(b) / 100 * 3 - 55) <= 1);
+  assert.ok(Math.abs(M.fuerza(a).media - 90) <= 1);
+  assert.ok(Math.abs(M.fuerza(b).media - 55) <= 1);
   assert.strictEqual(a.plantilla.length, 16);
   assert.ok(m.calendario.some(j => j.some(p => p.includes(a.id) && p.includes(b.id))));
   assert.ok(M.ponerMedia(m, a, 500));
@@ -1112,4 +1110,14 @@ test('bajas: cada partido descuenta uno, desde el primero que se pierde', () => 
     });
   }
   assert.ok(comprobadas >= 3, 'bajas comprobadas: ' + comprobadas);
+});
+
+test('la media del equipo es la de las cartas del once', () => {
+  const m = M.nuevoMundo(137), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const cartas = () => Math.round(M.once(e).reduce((s, x) => s + M.mediaEn(x.b, x.puesto, x.et), 0) / 11);
+  assert.strictEqual(M.fuerza(e).media, cartas());
+  const ataque = M.fuerza(e).ataque;
+  e.plantilla.forEach(b => { b.energia = 20; b.moral = 10; });
+  assert.strictEqual(M.fuerza(e).media, cartas());
+  assert.ok(M.fuerza(e).ataque < ataque);
 });
