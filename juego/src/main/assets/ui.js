@@ -952,6 +952,7 @@
   }
 
   const NOTAS = [
+    ['101.0', 'Las plantillas pueden tener hasta 24 jugadores.'],
     ['100.0', 'El objeto se ve fuera de la carta, abajo a la izquierda.'],
     ['99.0', 'Otros clubes hacen ofertas por tus jugadores.'],
     ['98.0', 'La tienda, con el orden y las tarjetas de la referencia.'],

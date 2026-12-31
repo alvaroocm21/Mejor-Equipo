@@ -105,7 +105,7 @@
     'Sporting Dunas', 'CD Glaciar', 'Olímpico Sauce', 'Juventud Faro',
     'Atlético Encinar', 'Real Cascada', 'CD Alameda', 'Unión Cantera', 'Sporting Brisa', 'Racing Cobre', 'Deportivo Trigal', 'CF Arrecife', 'Olímpico Cierzo', 'Juventud Lucero'];
   const MAX_PERFILES = CLUBES.length;
-  const MAX_PLANTILLA = 22;
+  const MAX_PLANTILLA = 24;
 
   // Aleatorio con semilla guardada en el mundo, para que las pruebas sean repetibles.
   function azar(m) {
