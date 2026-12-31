@@ -2096,7 +2096,7 @@
           if (ev) { anotarAlbum(e, b); if (e.humano) carta(e, b.nombre, 'Evolución', ev); }
         });
         const formas = formaTrasPartido(m, e, dif, r.cronica.filter(g => g.equipo === e.id).map(g => g.id), (r.cambios || []).map(c => c.entra));
-        if (!e.humano) return;
+        if (!e.humano) { e.plantilla.forEach(b => { if (b.baja && --b.baja.n <= 0) delete b.baja; }); return; }
         H.trasPartido(m, e, dif, dado, valor);
         recomponer(e);                        // alguien puede haberse ido del club
         if (!copa) pedirSubida(m, e);

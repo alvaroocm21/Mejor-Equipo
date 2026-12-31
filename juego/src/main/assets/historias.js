@@ -187,9 +187,9 @@
       } else suelto();
       if (azar() < 0.35) suelto();
     }
-    // Las bajas anteriores descuentan una jornada y puede aparecer una nueva.
-    e.plantilla.forEach(b => { if (b.baja && !b.baja.nueva && --b.baja.n <= 0) delete b.baja; });
-    e.plantilla.forEach(b => { if (b.baja) delete b.baja.nueva; });
+    // Cada partido del club descuenta uno a sus bajas, también a las de los guardados en el cofre.
+    // Las nuevas se apuntan después (en el relato), así que el primero que se pierde ya cuenta.
+    e.plantilla.concat(e.cofre || []).forEach(b => { if (b.baja && --b.baja.n <= 0) delete b.baja; });
   }
 
   /* Encola una escena fuera del guion normal. */
@@ -213,7 +213,7 @@
       else if (que < 0.75) pon('DUELO', elige([`${a.nombre} se marcha de ${d.nombre}.`, `${d.nombre} le roba la cartera a ${a.nombre}.`]));
       else if (que < 0.9) { st.faltas[o]++; pon('FALTA', `Falta de ${d.nombre} sobre ${a.nombre}.`); }
       else if (que < 0.985 || !equipos[o].humano) { st.faltas[o]++; st.amarillas[o]++; pon('AMARILLA', `Tarjeta amarilla para ${d.nombre}.`); }
-      else if (d.objeto !== 'tarjetaroja' && disponibles(equipos[o]) > 11 && !st.rojas[o]) { st.faltas[o]++; st.rojas[o]++; d.baja = { motivo: 'sanción', n: 1, nueva: true }; pon('ROJA', `¡Roja directa a ${d.nombre}! Se pierde el próximo partido.`); }
+      else if (d.objeto !== 'tarjetaroja' && disponibles(equipos[o]) > 11 && !st.rojas[o]) { st.faltas[o]++; st.rojas[o]++; d.baja = { motivo: 'sanción', n: 1 }; pon('ROJA', `¡Roja directa a ${d.nombre}! Se pierde el próximo partido.`); }
     }
     // Cada titular puede lesionarse: más si llega cansado o es veterano. Como mucho una por equipo y partido.
     equipos.forEach(e => {
@@ -222,7 +222,7 @@
         if (disponibles(e) <= 11) return;
         if (b.baja || b.objeto === 'espinilleras') continue;
         if (azar() >= 0.015 * (b.energia < 30 ? 3 : b.energia < 55 ? 1.8 : 1) * (b.edad >= 32 ? 1.6 : 1)) continue;
-        b.baja = { motivo: 'lesión', n: 1 + Math.floor(azar() * (b.edad >= 32 ? 5 : 4)), nueva: true };
+        b.baja = { motivo: 'lesión', n: 1 + Math.floor(azar() * (b.edad >= 32 ? 5 : 4)) };
         const texto = `${b.nombre} se retira lesionado. Baja de ${b.baja.n} jornada(s).`;
         lineas.push({ min: 10 + Math.floor(azar() * 75), tipo: 'LESIÓN', texto });
         (e.avisos = e.avisos || []).push('🚑 ' + texto);

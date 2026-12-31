@@ -954,6 +954,7 @@
   }
 
   const NOTAS = [
+    ['103.0', 'Arreglado: las lesiones y sanciones descuentan desde el primer partido.'],
     ['102.0', 'Se puede vender y ceder a los del cofre.'],
     ['101.0', 'Las plantillas pueden tener hasta 24 jugadores.'],
     ['100.0', 'El objeto se ve fuera de la carta, abajo a la izquierda.'],

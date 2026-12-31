@@ -1095,3 +1095,21 @@ test('cofre: se puede vender y ceder sin sacar a nadie', () => {
   M.devolverCesiones(m, true);
   assert.ok(e.cofre.includes(b) && !e.plantilla.includes(b) && !b.cedido);
 });
+
+test('bajas: cada partido descuenta uno, desde el primero que se pierde', () => {
+  const m = M.nuevoMundo(136), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const vistas = new Map();
+  let comprobadas = 0;
+  for (let i = 0; i < 120 && comprobadas < 5; i++) {
+    const antes = new Map(e.plantilla.filter(b => b.baja).map(b => [b, b.baja.n]));
+    e.listo = true;
+    const jornada = m.jornada, temporada = m.temporada;
+    if (!M.jugarJornada(m) || (m.jornada === jornada && m.temporada === temporada && !m.resultados.length)) continue;
+    antes.forEach((n, b) => {
+      if (!e.plantilla.includes(b) || m.temporada !== temporada || m.jornada === jornada) return;
+      assert.strictEqual(b.baja ? b.baja.n : 0, n - 1);
+      comprobadas++;
+    });
+  }
+  assert.ok(comprobadas >= 3, 'bajas comprobadas: ' + comprobadas);
+});
