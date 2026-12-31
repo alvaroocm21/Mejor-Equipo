@@ -999,12 +999,13 @@
     return '';
   }
 
+  const delCofreDe = (e, id) => (e.cofre || []).find(b => b.id === id);
   function vender(m, e, id) {
-    const i = e.plantilla.findIndex(b => b.id === id);
+    const guardado = delCofreDe(e, id), lista = guardado ? e.cofre : e.plantilla, i = lista.findIndex(b => b.id === id);
     if (i < 0) return 'No está en tu plantilla.';
-    if (e.plantilla.length <= 11) return 'Necesitas al menos 11.';
-    if (e.plantilla[i].cedido) return 'Está cedido: no es tuyo.';
-    const [b] = e.plantilla.splice(i, 1);
+    if (!guardado && e.plantilla.length <= 11) return 'Necesitas al menos 11.';
+    if (lista[i].cedido) return 'Está cedido: no es tuyo.';
+    const [b] = lista.splice(i, 1);
     delete b.pacto; delete b.hablado; delete b.tera;
     if (e.teraDe === b.id) delete e.teraDe;
     if (esMega(b.objeto)) { e.objetos[b.objeto] = (e.objetos[b.objeto] || 0) + 1; b.objeto = ''; }
@@ -1269,18 +1270,19 @@
   }
   /* Prestar un jugador tuyo a un club de la máquina: no cobra de ti y vuelve más hecho. */
   function prestar(m, e, id) {
-    const b = e.plantilla.find(x => x.id === id);
+    const guardado = delCofreDe(e, id), b = guardado || e.plantilla.find(x => x.id === id);
     if (!b) return { error: 'No está en tu plantilla.' };
     if (b.cedido) return { error: 'Está cedido: no es tuyo.' };
-    if (e.plantilla.length <= 11) return { error: 'Necesitas al menos 11.' };
+    if (!guardado && e.plantilla.length <= 11) return { error: 'Necesitas al menos 11.' };
     if (prestadosDe(m, e).length >= MAX_CESIONES) return { error: 'Ya tienes tres jugadores cedidos.' };
     const destinos = nacionales(m).filter(q => !q.humano && q.plantilla.length < MAX_PLANTILLA);
     if (!destinos.length) return { error: 'Nadie lo quiere ahora.' };
     const destino = destinos[Math.floor(azar(m) * destinos.length)], cuota = cuotaPrestamo(b);
-    e.plantilla.splice(e.plantilla.indexOf(b), 1);
+    const lista = guardado ? e.cofre : e.plantilla;
+    lista.splice(lista.indexOf(b), 1);
     if (e.titulares.includes(b.id)) recomponer(e);
     delete b.pacto; delete b.hablado;
-    b.cedido = { de: e.id };
+    b.cedido = guardado ? { de: e.id, cofre: true } : { de: e.id };
     destino.plantilla.push(b);
     autoAlinear(destino);
     e.dinero += cuota;
@@ -1295,8 +1297,10 @@
       const dueno = m.equipos[b.cedido.de];
       q.plantilla.splice(q.plantilla.indexOf(b), 1);
       if (q.titulares.includes(b.id)) recomponer(q);
+      // Quien salió del cofre vuelve a él, si queda sitio.
+      const alCofreOtraVez = b.cedido.cofre && (dueno.cofre || []).length < MAX_COFRE;
       delete b.cedido; delete b.pacto; delete b.hablado;
-      dueno.plantilla.push(b);
+      (alCofreOtraVez ? (dueno.cofre = dueno.cofre || []) : dueno.plantilla).push(b);
       if (!dueno.humano) { autoAlinear(dueno); return; }
       if (!mejora) return;
       const antes = b.media;

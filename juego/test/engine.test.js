@@ -1080,3 +1080,18 @@ test('ofertas: llegan de vez en cuando, de clubes que necesitan al jugador y a u
   assert.strictEqual(M.once(e).length, 11);
   assert.ok(M.responderOferta(m, e, o.id, 'no').error);
 });
+
+test('cofre: se puede vender y ceder sin sacar a nadie', () => {
+  const m = M.nuevoMundo(135), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const [a, b] = e.plantilla.filter(x => !e.titulares.includes(x.id));
+  assert.strictEqual(M.alCofre(e, a.id), ''); assert.strictEqual(M.alCofre(e, b.id), '');
+  const n = e.plantilla.length, dinero = e.dinero;
+  assert.ok(!M.vender(m, e, a.id));
+  assert.strictEqual(e.dinero, dinero + M.venta(a));
+  assert.ok(!e.cofre.includes(a) && e.plantilla.length === n);
+  const r = M.prestar(m, e, b.id);
+  assert.ok(!r.error, r.error);
+  assert.ok(r.destino.plantilla.includes(b) && !e.cofre.includes(b));
+  M.devolverCesiones(m, true);
+  assert.ok(e.cofre.includes(b) && !e.plantilla.includes(b) && !b.cedido);
+});

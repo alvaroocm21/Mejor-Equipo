@@ -397,8 +397,10 @@
       `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${M.PAPELES[M.papelDe(e, b)].nombre}<br>cobra ${eur(M.sueldo(b))}${b.cedido ? '<br>cedido' : ''}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
       tablaEstadisticas(e) +
       (M.prestadosDe(mundo, e).length ? `<div class="panel"><h2>Cedidos fuera</h2><div class="suave">Vuelven al acabar la temporada.</div>${M.prestadosDe(mundo, e).map(x => `<div class="fila linea">${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.en.nombre)}</span></span><b>${x.b.media}</b></div>`).join('')}</div>` : '') +
-      `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla a la plantilla, o mándala a la cantera para que entrene y juegue. También puedes guardar a alguien desde su ficha.</div><br>` +
-      `<div class="rejilla">${(e.cofre || []).slice().sort((a, b) => b.media - a.media).map(b => `<div>${boton(carta(b), 'sacar', b.id, 'sinmarco')}${boton('A la cantera', 'aCantera', b.id, 'ancho')}</div>`).join('')}</div></div>`;
+      `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla a la plantilla. También puedes mandarla a la cantera, cederla o venderla. También puedes guardar a alguien desde su ficha.</div><br>` +
+      `<div class="rejilla">${(e.cofre || []).slice().sort((a, b) => b.media - a.media).map(b => `<div>${boton(carta(b), 'sacar', b.id, 'sinmarco')}${boton('Cantera', 'aCantera', b.id, 'ancho mini')}` +
+        boton(confirmando === 'prestar' + b.id ? '¿Seguro?' : `Ceder ${eur(M.cuotaPrestamo(b))}`, 'prestar', b.id, 'ancho mini') +
+        `${boton(confirmando === 'vender' + b.id ? '¿Seguro?' : `Vender ${eur(M.venta(b))}`, 'vender', b.id, 'rojo ancho mini')}</div>`).join('')}</div></div>`;
   }
 
   function vistaEntreno(e) {
@@ -952,6 +954,7 @@
   }
 
   const NOTAS = [
+    ['102.0', 'Se puede vender y ceder a los del cofre.'],
     ['101.0', 'Las plantillas pueden tener hasta 24 jugadores.'],
     ['100.0', 'El objeto se ve fuera de la carta, abajo a la izquierda.'],
     ['99.0', 'Otros clubes hacen ofertas por tus jugadores.'],
