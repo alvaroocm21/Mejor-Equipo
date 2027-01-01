@@ -989,6 +989,7 @@
   }
 
   const NOTAS = [
+    ['117.0', 'Al jugar Champions u otra copa, en los resultados sale su clasificación o su cuadro, no la de liga.'],
     ['116.0', 'Los roles ya no se ponen a mano: cada jugador tiene su ego, pide un rol y lo negocias con él.'],
     ['115.0', 'Al jugar tu partido se actualizan al momento la clasificación, tu mercado, pujas, cantera, ofertas y copas.'],
     ['114.0', 'Los partidos simulados antes de actualizar ya muestran su dinero y sus notas, y junto a Ver partido está Ver estadísticas.'],
@@ -1179,7 +1180,20 @@
         ((x.notas || []).length ? `<div class="suave">Notas: ${x.notas.map(n => `${esc(n.nombre)} <b>${nota(n.nota)}</b>${n.goles ? ' ⚽'.repeat(n.goles) : ''}${n.asist ? ' 👟'.repeat(n.asist) : ''}`).join(' · ')}</div>` : '') +
         (x.aMano ? '<div class="suave">Jugado por ti: 30 % más de taquilla.</div>' : '') + (x.regalo ? `<div>🎁 Regalo: <b>${x.regalo}</b></div>` : '') + '</div>';
     }).join('');
-    return h.replace('</h1>', '</h1>' + resumenes) + tabla() + boton('Continuar', 'salir', '', 'amarillo ancho');
+    return h.replace('</h1>', '</h1>' + resumenes) + clasificacionJugada() + boton('Continuar', 'salir', '', 'amarillo ancho');
+  }
+
+  /* Debajo de los resultados, la clasificación o el cuadro de lo que se acaba de jugar: si era Champions, la de la Champions. */
+  function clasificacionJugada() {
+    const juega = (r, id) => r.local === id || r.visitante === id;
+    const mios = ultima.some(r => juega(r, yo)) ? ultima.filter(r => juega(r, yo)) : ultima.filter(r => mundo.equipos[r.local].humano || mundo.equipos[r.visitante].humano);
+    const copas = [...new Set(mios.filter(r => r.copa).map(r => r.copa))];
+    if (!copas.length) return tabla();
+    return copas.map(k => {
+      const c = alDiaCopa(mundo.copas.find(x => x.id === k)), deLiga = c && mios.some(r => r.copa === k && r.liga);
+      if (!c) return '';
+      return `<div class="gala-panel"><span class="rotulo">${C.COPAS[k].nombre}</span>${deLiga ? faseDeLiga(c, yo) : window.Gala.cuadro(mundo, c, yo)}</div>`;
+    }).join('');
   }
 
   function vistaPartido() {
