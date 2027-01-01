@@ -319,6 +319,9 @@
         (o.regateada ? '' : boton('Pedir un 15 % más', 'oferta', b.id + ':pedir', 'amarillo ancho')) +
         boton('Rechazar', 'oferta', b.id + ':no', 'rojo ancho') + '</div>';
     });
+    const exige = e.exige && e.plantilla.find(b => b.id === e.exige.id);
+    if (exige) h += `<div class="panel"><h2>🗣 ${esc(exige.nombre)} quiere hablar de su rol</h2><div class="fila">${foto(exige, 56)}<div class="crece"><b>${esc(exige.nombre)}</b><div class="suave">${M.rolDe(exige)} · ${exige.media} · ego ${egoTexto(exige)}</div></div></div>` +
+      `<p>Pide ser <b>${M.PAPELES[M.exigencia(e, exige).papel].nombre}</b>.</p>${boton('Negociar', 'rol', exige.id, 'amarillo ancho')}</div>`;
     const pide = e.pide && e.plantilla.find(b => b.id === e.pide.id);
     if (pide) h += `<div class="panel"><h2>💶 ${esc(pide.nombre)} pide una subida</h2><p>Quiere un ${e.pide.pct} % más: de ${eur(M.sueldo(pide))} a ${eur(Math.round(M.sueldo(pide) * (1 + e.pide.pct / 100)))} por jornada. Si no contestas antes del próximo partido de liga, lo toma como un no.</p>` +
       boton('Aceptar', 'subida', 'si', 'verde ancho') + boton('Ofrecerle la mitad', 'subida', 'medio', 'ancho') + boton('Negarse', 'subida', 'no', 'rojo ancho') + '</div>';
@@ -396,7 +399,7 @@
   function vistaPlantilla(e) {
     const lista = e.plantilla.slice().sort((a, b) => b.media - a.media);
     return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div><br>` +
-      `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${M.PAPELES[M.papelDe(e, b)].nombre}<br>cobra ${eur(M.sueldo(b))}${b.cedido ? '<br>cedido' : ''}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
+      `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${b.papel ? M.PAPELES[b.papel].nombre : 'Pide ' + M.PAPELES[M.papelDe(e, b)].nombre}<br>cobra ${eur(M.sueldo(b))}${b.cedido ? '<br>cedido' : ''}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
       tablaEstadisticas(e) +
       (M.prestadosDe(mundo, e).length ? `<div class="panel"><h2>Cedidos fuera</h2><div class="suave">Vuelven al acabar la temporada.</div>${M.prestadosDe(mundo, e).map(x => `<div class="fila linea">${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.en.nombre)}</span></span><b>${x.b.media}</b></div>`).join('')}</div>` : '') +
       `<div class="panel"><h2>Cofre ${(e.cofre || []).length}/${M.MAX_COFRE}</h2><div class="suave">No juegan ni cobran. Toca una carta para sacarla a la plantilla. También puedes mandarla a la cantera, cederla o venderla. También puedes guardar a alguien desde su ficha.</div><br>` +
@@ -986,6 +989,7 @@
   }
 
   const NOTAS = [
+    ['116.0', 'Los roles ya no se ponen a mano: cada jugador tiene su ego, pide un rol y lo negocias con él.'],
     ['115.0', 'Al jugar tu partido se actualizan al momento la clasificación, tu mercado, pujas, cantera, ofertas y copas.'],
     ['114.0', 'Los partidos simulados antes de actualizar ya muestran su dinero y sus notas, y junto a Ver partido está Ver estadísticas.'],
     ['113.0', 'Europa separada de las copas, estadísticas por competición y el descanso sin partido recupera como un partido.'],
@@ -1195,7 +1199,7 @@
     P.parar();
     G.parar();
     const cambiados = M.ajustarRivales(mundo);     // al empezar temporada o al sumarse una cuenta
-    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo), M.cobrarMegapiedras(mundo), M.devolverCaramelos(mundo), M.ponerStatsAtrasadas(mundo), M.asentarPendientes(mundo)].some(Boolean);
+    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo), M.cobrarMegapiedras(mundo), M.devolverCaramelos(mundo), M.ponerStatsAtrasadas(mundo), M.olvidarRolesAMano(mundo), M.asentarPendientes(mundo)].some(Boolean);
     if (M.sortearCopas(mundo) || cambiados || atrasadas) guardar();
     const e = yo === null ? null : mundo.equipos[yo];
     if (e) { M.sobreGratis(e, Date.now()); guardar(); }
@@ -1252,6 +1256,24 @@
       l.map(({ b, s }) => `<tr><td class="nom-t">${boton(esc(b.nombre), 'ficha', b.id, 'nombre-equipo')}</td><td>${b.media}</td><td>${s.pj}</td><td>${s.goles}</td><td>${s.asis}</td><td>${nota(s.nota)}</td></tr>`).join('') + '</table></div>';
   }
 
+  const egoTexto = b => `${'★'.repeat(M.egoDe(b))}${'☆'.repeat(5 - M.egoDe(b))} ${M.EGOS[M.egoDe(b)]}`;
+  function bloqueRol(e, b) {
+    const x = M.exigencia(e, b), nombre = k => M.PAPELES[k].nombre, puede = M.puedeHablarRol(mundo, b);
+    return `<p>Ego: <b>${egoTexto(b)}</b><br>Pide ser <b>${nombre(x.papel)}</b> <span class="suave">(${x.motivos.join(', ')})</span><br>` +
+      (b.papel ? `Pactado: <b>${nombre(b.papel)}</b>. Espera ${M.PAPELES[b.papel].espera}.` : '<span class="menos">Todavía no habéis pactado su rol.</span>') + '</p>' +
+      boton(puede ? 'Negociar su rol' : 'Rol: ya habéis hablado hace poco', 'rol', b.id, 'amarillo ancho', !puede);
+  }
+  function rolModal(e, b) {
+    const x = M.exigencia(e, b);
+    const ganas = p => p >= 1 ? 'seguro' : p >= 0.6 ? 'probable' : p >= 0.3 ? 'difícil' : 'casi imposible';
+    abrirModal(`<div class="panel"><h2>Rol de ${esc(b.nombre)}</h2><p>Ego: <b>${egoTexto(b)}</b><br>Pide ser <b>${M.PAPELES[x.papel].nombre}</b>: ${x.motivos.join(', ')}.</p>` +
+      Object.entries(M.PAPELES).filter(([k]) => k !== 'promesa' || b.edad <= 21).map(([k, p]) => {
+        const sin = M.ganasDeRol(e, b, k), con = M.ganasDeRol(e, b, k, true);
+        return boton(`${p.nombre} <small>· ${ganas(sin)}</small>`, 'pactar', `${b.id}:${k}`, 'ancho') +
+          (sin < 1 ? boton(`${p.nombre} + 10 % de sueldo <small>· ${ganas(con)}</small>`, 'pactar', `${b.id}:${k}:s`, 'ancho') : '');
+      }).join('') + boton('Cerrar', 'cerrar', '', 'verde ancho') + '</div>');
+  }
+
   function fichaModal(e, b) {
     const [atq, def, vel, reg] = M.atributos(b);
     const esp = D.especie(b.especie), sig = D.especie(esp.a);
@@ -1265,8 +1287,7 @@
       boton(M.puedeHablar(mundo, b) ? 'Negociar sueldo' : 'Sueldo: ya habéis hablado hace poco', 'negociar', b.id, 'amarillo ancho', !M.puedeHablar(mundo, b)) +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') + (b.cedido ? '' : boton('Bajar a la cantera', 'bajar', b.id, 'ancho')) +
       (e.prismas ? `<select id="prisma" data-b="${b.id}"><option value="">Usar prisma: cambiar de tipo…</option>${Object.entries(M.TIPOS).map(([k, t]) => `<option value="${k}">${t.nombre}</option>`).join('')}</select>` : '') +
-      `<p>Su papel en el equipo: <b>${M.PAPELES[M.papelDe(e, b)].nombre}</b>. Espera ${M.PAPELES[M.papelDe(e, b)].espera}.</p>` +
-      `<select id="papel" data-b="${b.id}"><option value="">Automático (${M.PAPELES[M.papelNatural(e, b)].nombre})</option>${Object.entries(M.PAPELES).map(([k, p]) => `<option value="${k}" ${b.papel === k ? 'selected' : ''}>${p.nombre}</option>`).join('')}</select>` +
+      bloqueRol(e, b) +
       `<label class="casilla"><input id="comodin" type="checkbox" data-b="${b.id}" ${M.esComodin(b) ? 'checked' : ''}> Comodín: tiene química con todos</label>` +
       `<div class="humor"><p>Ánimo: <b>${HUMOR[tono(b)]}</b> (${b.moral}/100)</p>${M.animoDe(e, b).razones.map(([t, n]) => `<div class="${n < 0 ? 'menos' : 'mas'}">${t} (${n > 0 ? '+' : ''}${n} por partido)</div>`).join('')}</div>` +
       (M.rango(b) ? `<p class="suave">Rango a su edad: ${M.rango(b).join('–')}</p>` : '') +
@@ -1574,6 +1595,11 @@
       case 'pujar': error = M.pujar(mundo, e, id, Number(valorDe('puja' + d))); if (!error) avisar('Puja enviada.'); break;
       case 'especie': especieModal(e, id); return;
       case 'rival': visto = 0; rivalModal(e, mundo.equipos[id]); return;
+      case 'rol': rolModal(e, e.plantilla.find(x => x.id === id)); return;
+      case 'pactar': {
+        const [quien, k, s] = d.split(':'), r = M.negociarRol(mundo, e, Number(quien), k, !!s);
+        cerrarModal(); if (r.error) error = r.error; else avisar(r.texto); break;
+      }
       case 'negociar': sueldoModal(e, e.plantilla.find(x => x.id === id)); return;
       case 'ofrecer': {
         const [quien, tipo] = d.split(':'), r = M.negociar(mundo, e, Number(quien), tipo);
@@ -1682,7 +1708,6 @@
       localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); D.ajustes(ajustes);
       fichaModal(e, b2);
     }
-    else if (t.id === 'papel') { const b2 = e.plantilla.find(x => x.id === Number(t.dataset.b)); M.darPapel(e, b2, t.value); fichaModal(e, b2); }
     else if (t.id === 'tera') { const id = Number(t.dataset.b); if (t.value) M.darTera(e, id, t.value); else M.quitarTera(e); fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else if (t.id === 'objeto') { const id = Number(t.dataset.b); M.equipar(e, id, t.value); fichaModal(e, e.plantilla.find(x => x.id === id)); }
     else return;

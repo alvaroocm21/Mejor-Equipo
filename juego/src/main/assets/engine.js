@@ -434,7 +434,7 @@
   }
 
   function nuevoMundo(semilla) {
-    const m = { version: 7, enMiles: true, sobresRef: true, copas: C.nuevas(), megasDePago: true, caramelos: true, statsComp: true, turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 7, enMiles: true, sobresRef: true, copas: C.nuevas(), megasDePago: true, rolesPactados: true, caramelos: true, statsComp: true, turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.map(q => q.id));
@@ -722,7 +722,76 @@
     const puesto = e.plantilla.slice().sort((x, y) => y.media - x.media || x.id - y.id).findIndex(x => x.id === b.id);
     return puesto < 3 ? 'estrella' : puesto < 11 ? 'titular' : b.edad <= 21 ? 'promesa' : puesto < 15 ? 'rotacion' : 'suplente';
   }
-  const papelDe = (e, b) => PAPELES[b.papel] ? b.papel : papelNatural(e, b);
+  const papelDe = (e, b) => PAPELES[b.papel] ? b.papel : exigencia(e, b).papel;
+
+  /* ---- el ego y lo que exige cada uno ---- */
+  const EGOS = ['', 'Muy humilde', 'Humilde', 'Normal', 'Ambicioso', 'Estrella caprichosa'];
+  // Va con cada jugador: sale de su número, así no cambia nunca.
+  const egoDe = b => { const n = (Math.imul(b.id + 7, 2654435761) >>> 8) % 100; return n < 12 ? 1 : n < 37 ? 2 : n < 67 ? 3 : n < 88 ? 4 : 5; };
+  const ORDEN_ROL = ['estrella', 'titular', 'rotacion', 'suplente'];
+  const altura = k => ORDEN_ROL.indexOf(k === 'promesa' ? 'suplente' : k);
+  /* El rol que pide: según lo bueno que es en tu plantilla, los que hay en su puesto, su edad y su ego. */
+  function exigencia(e, b) {
+    const ego = egoDe(b), natural = papelNatural(e, b), motivos = [];
+    const mejores = e.plantilla.filter(x => x !== b && x.puesto === b.puesto && x.media > b.media).length;
+    const sitios = huecos(e).filter(h => h.puesto === b.puesto).length;
+    let n = altura(natural);
+    motivos.push(natural === 'estrella' ? 'es de los tres mejores de la plantilla' : natural === 'titular' ? 'está entre los once mejores' : 'hay once mejores que él');
+    if (!mejores) { motivos.push('es el mejor en su puesto'); if (n > 1) n = 1; }
+    else if (mejores >= sitios) { motivos.push(`tiene ${mejores} por delante en su puesto`); if (ego <= 3) n++; }
+    else motivos.push(`en su puesto hay sitio para él`);
+    if (ego >= 4) { n--; motivos.push('tiene mucho ego'); }
+    if (ego === 1) { n++; motivos.push('no le importa esperar'); }
+    if (b.edad >= 33 && ego <= 3) { n++; motivos.push('ya es veterano'); }
+    n = acotar(n, 0, 3);
+    const papel = n === 3 && b.edad <= 21 ? 'promesa' : ORDEN_ROL[n];
+    return { papel, ego, motivos };
+  }
+  const puedeHablarRol = (m, b) => !b.hablaRol || momento(m) - b.hablaRol >= 3;
+  /* Las posibilidades de que acepte ese rol. Lo que pide o más, siempre. */
+  function ganasDeRol(e, b, k, conSubida) {
+    const x = exigencia(e, b), baja = altura(k) - altura(x.papel);
+    if (baja <= 0) return 1;
+    return acotar(0.75 - 0.3 * (baja - 1) - 0.14 * (x.ego - 3) + (b.moral - 60) / 200 + (conSubida ? 0.25 : 0), 0.03, 0.95);
+  }
+  function negociarRol(m, e, id, k, conSubida) {
+    const b = e.plantilla.find(x => x.id === id);
+    if (!b || !PAPELES[k]) return { error: 'No está en tu plantilla.' };
+    if (!puedeHablarRol(m, b)) return { error: 'Ya habéis hablado hace poco.' };
+    const x = exigencia(e, b), baja = altura(k) - altura(x.papel), p = ganasDeRol(e, b, k, conSubida);
+    b.hablaRol = momento(m);
+    if (e.exige && e.exige.id === id) delete e.exige;
+    if (azar(m) < p) {
+      b.papel = k;
+      delete b.rechazos;
+      if (conSubida && baja > 0) pactar(b, 1.1);
+      b.moral = acotar(b.moral + (baja < 0 ? 8 : baja === 0 ? 4 : conSubida ? 0 : -3 * baja), 0, 100);
+      return { acepta: true, texto: `«Trato hecho, míster». ${b.nombre} queda como ${PAPELES[k].nombre.toLowerCase()}${conSubida && baja > 0 ? ` y pasa a cobrar ${eur(sueldo(b))}` : ''}.` };
+    }
+    b.moral = acotar(b.moral - 6 * baja - 2 * Math.max(0, x.ego - 3), 0, 100);
+    b.rechazos = (b.rechazos || 0) + 1;
+    if (x.ego >= 4 && b.rechazos >= 2 && !quiereIrse(m, b.id) && !b.cedido) {
+      abrirTraspaso(m, b, e, null);
+      return { acepta: false, texto: `«Así no sigo aquí». ${b.nombre} pide el traspaso.` };
+    }
+    return { acepta: false, texto: `«Ni hablar, quiero ser ${PAPELES[x.papel].nombre.toLowerCase()}». ${b.nombre} se va molesto.` };
+  }
+  /* Tras un partido de liga, a veces alguien viene a hablar de su rol. */
+  function pedirRol(m, e) {
+    if (e.exige && e.plantilla.some(b => b.id === e.exige.id)) return;
+    delete e.exige;
+    const candidatos = e.plantilla.filter(b => !b.cedido && puedeHablarRol(m, b) && (!b.papel || altura(exigencia(e, b).papel) < altura(b.papel)))
+      .sort((a, b) => egoDe(b) * b.media - egoDe(a) * a.media);
+    if (!candidatos.length || azar(m) >= 0.4) return;
+    e.exige = { id: candidatos[Math.floor(azar(m) * Math.min(3, candidatos.length))].id };
+  }
+  /* Los roles puestos a mano dejan de valer: ahora se pactan. */
+  function olvidarRolesAMano(m) {
+    if (m.rolesPactados) return false;
+    m.rolesPactados = true;
+    m.equipos.forEach(e => e.plantilla.concat(e.cofre || [], e.cantera || []).forEach(b => { delete b.papel; }));
+    return true;
+  }
   /* Se lo comunicas: si le bajas de categoría, le duele en el momento. */
   function darPapel(e, b, k) {
     const orden = Object.keys(PAPELES), antes = orden.indexOf(papelDe(e, b));
@@ -1333,7 +1402,7 @@
   function mover(m, b, de, a) {
     de.plantilla.splice(de.plantilla.indexOf(b), 1);
     if (!de.humano || de.titulares.includes(b.id)) recomponer(de);
-    delete b.pacto; delete b.hablado; delete b.papel;
+    delete b.pacto; delete b.hablado; delete b.papel; delete b.hablaRol; delete b.rechazos;
     a.plantilla.push(b);
     if (a.humano) anotarAlbum(a, b); else autoAlinear(a);
   }
@@ -2168,7 +2237,7 @@
         if (!e.humano) { e.plantilla.forEach(b => { if (b.baja && --b.baja.n <= 0) delete b.baja; }); return; }
         H.trasPartido(m, e, dif, dado, valor);
         recomponer(e);                        // alguien puede haberse ido del club
-        if (!copa) pedirSubida(m, e);
+        if (!copa) { pedirSubida(m, e); pedirRol(m, e); }
         const rival = m.equipos[i ? r.local : r.visitante];
         e.aficion = acotar(e.aficion + (dif > 0 ? 5 : dif < 0 ? -4 : 1), 0, 100);
         const taquilla = Math.round(taquillaDe(e, e.estadio.gradas, i === 0) * (r.aMano ? 1.3 : 1));
@@ -2427,7 +2496,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, simularMio, asentarPendientes, datosDe, lideres, ponerStatsAtrasadas, cobrarMegapiedras, devolverCaramelos, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, llegarOfertas, responderOferta, PLAZO_OFERTA, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, EGOS, egoDe, exigencia, ganasDeRol, negociarRol, puedeHablarRol, pedirRol, olvidarRolesAMano, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, simularMio, asentarPendientes, datosDe, lideres, ponerStatsAtrasadas, cobrarMegapiedras, devolverCaramelos, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, llegarOfertas, responderOferta, PLAZO_OFERTA, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

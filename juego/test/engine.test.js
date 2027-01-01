@@ -478,7 +478,7 @@ test('el papel en la plantilla decide cuánto le molesta no jugar', () => {
   M.darPapel(e, suplente, 'rotacion');
   assert.strictEqual(suplente.moral, moral - 8);
   M.darPapel(e, suplente, '');
-  assert.strictEqual(M.papelDe(e, suplente), M.papelNatural(e, suplente));
+  assert.strictEqual(M.papelDe(e, suplente), M.exigencia(e, suplente).papel);
   assert.strictEqual(e.plantilla.filter(b => M.papelNatural(e, b) === 'estrella').length, 3);
 });
 
@@ -1273,4 +1273,24 @@ test('al jugar se actualiza solo lo de los dos equipos del partido, y el cierre 
   cuentas.forEach(q => { q.listo = true; });
   assert.ok(M.jugarJornada(m));
   assert.strictEqual(ids(e), despues);
+});
+
+test('roles pactados: el ego manda lo que piden, aceptar lo pedido es seguro y negarse puede acabar en traspaso', () => {
+  const m = M.nuevoMundo(146), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  const egos = new Set(m.equipos.flatMap(q => q.plantilla.map(M.egoDe)));
+  assert.strictEqual(egos.size, 5);
+  const b = e.plantilla.slice().sort((x, y) => y.media - x.media)[0], pide = M.exigencia(e, b).papel;
+  assert.strictEqual(M.ganasDeRol(e, b, pide), 1);
+  assert.strictEqual(M.ganasDeRol(e, b, 'estrella'), 1);
+  assert.ok(M.ganasDeRol(e, b, 'suplente') < M.ganasDeRol(e, b, 'suplente', true));
+  assert.ok(M.negociarRol(m, e, b.id, pide).acepta && b.papel === pide);
+  assert.ok(M.negociarRol(m, e, b.id, pide).error);
+  const ego = e.plantilla.find(x => M.egoDe(x) >= 4 && x !== b) || (b.id && M.egoDe(b) >= 4 ? b : null);
+  if (ego) {
+    let traspaso = false;
+    for (let i = 0; i < 80 && !traspaso; i++) { m.jornada += 3; ego.moral = 20; M.negociarRol(m, e, ego.id, 'suplente'); traspaso = (m.traspasos || []).some(x => x.id === ego.id); }
+    assert.ok(traspaso);
+  }
+  for (let i = 0; i < 60 && !e.exige; i++) { m.jornada++; M.pedirRol(m, e); }
+  assert.ok(e.exige);
 });
