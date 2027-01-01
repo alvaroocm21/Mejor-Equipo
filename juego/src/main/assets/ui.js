@@ -331,7 +331,7 @@
       `<b class="pf">VS</b><div class="crece marcador">${escudo(r, 48)}<br>${esc(r.nombre)}<div class="suave">media ${M.fuerza(r).media}</div>${boton('Ver jugadores', 'rival', r.id)}</div></div>` +
       `<select id="tactica">${Object.entries(M.TACTICAS).map(([k, t]) => `<option value="${k}" ${k === e.tactica ? 'selected' : ''}>Táctica ${t.nombre.toLowerCase()}</option>`).join('')}</select>` +
       (M.partidoJugado(mundo, e.id)
-        ? `<p class="marcador">Jugado: ${resumen(M.partidoJugado(mundo, e.id))}</p><div class="suave">La jornada se cierra cuando jueguen las demás cuentas. Faltan: ${sinJugar().map(q => esc(q.nombre)).join(', ') || 'ninguna'}.</div>`
+        ? `<p class="marcador">Jugado: ${resumen(M.partidoJugado(mundo, e.id))}</p><div class="suave">El siguiente partido, cuando jueguen las demás cuentas. Faltan: ${sinJugar().map(q => esc(q.nombre)).join(', ') || 'ninguna'}.</div>${boton('Ver notas, dinero y resumen', 'verResumen', '', 'amarillo ancho')}`
         : boton('⚽ Jugar el partido', 'previa', '', 'amarillo ancho') +
           boton(e.listo ? `✅ Esperando a ${esc(r.nombre)} (tocar para cancelar)` : r.humano && !r.listo ? `Simular (cuando ${esc(r.nombre)} también quiera)` : '⏩ Simular el partido', 'listo', '', 'verde ancho')) + '</div>';
     const posicion = M.clasificacion(mundo).findIndex(f => f.id === e.id) + 1;
@@ -956,6 +956,7 @@
   }
 
   const NOTAS = [
+    ['112.0', 'Al jugar un partido salen al momento las notas, el dinero y el resumen.'],
     ['111.0', 'La barra de energía enseña el máximo y se pone naranja o roja según el cansancio.'],
     ['110.0', 'Los partidos se simulan al momento y los equipos de la máquina también se cansan, se lesionan y ven rojas.'],
     ['109.0', 'El Caramelo Raro y el Cristal Z suben la media aunque pase su límite.'],
@@ -1111,6 +1112,13 @@
     return !!ultima;
   }
 
+  function verPartidos(r) {
+    if (!r) return false;
+    ultima = [r];
+    pantalla = 'resultados';
+    return true;
+  }
+
   function vistaResultados() {
     let h = titulo('partido', 'Resultados');
     const nombre = id => esc(mundo.equipos[id].nombre);
@@ -1125,7 +1133,7 @@
         (r.relato ? boton('Minuto a minuto', 'relato', i, 'ancho') : '') + boton('▶ Ver partido', 'ver', i, 'verde ancho');
       h += '</div>';
     });
-    const resumenes = mundo.equipos.filter(e => e.humano && e.resumen).map(e => {
+    const resumenes = mundo.equipos.filter(e => e.humano && e.resumen && ultima.some(r => r.local === e.id || r.visitante === e.id)).map(e => {
       const x = e.resumen;
       return `<div class="panel">${x.copa ? `<b>🏆 ${x.copa}</b>` : ''}<h2>${esc(e.nombre)}: ${x.dif > 0 ? '¡Victoria!' : x.dif < 0 ? 'Derrota' : 'Empate'} ${x.marcador}</h2>` +
         x.movimientos.map(([c, n]) => `<div class="fila linea"><span class="crece">${esc(c)}</span><b class="${n < 0 ? 'menos' : 'mas'}">${n > 0 ? '+' : ''}${eur(n)}</b></div>`).join('') +
@@ -1369,7 +1377,7 @@
       case 'jugarMio': cerrarModal(); enJuego = { id: yo, rival: M.rivalDe(mundo, yo).rival }; pantalla = 'jugando'; arriba = true; break;
       case 'acabar':
         if (enJuego.evento) { premio(E.resolver(mundo, e, enJuego.evento, enJuego.final.goles)); pantalla = 'eventos'; }
-        else { M.registrarPartido(mundo, enJuego.id, enJuego.final.goles, enJuego.final.cronica); pantalla = 'inicio'; cerrarSiTodos(); }
+        else { const r = M.registrarPartido(mundo, enJuego.id, enJuego.final.goles, enJuego.final.cronica); pantalla = 'inicio'; if (!cerrarSiTodos()) verPartidos(r); }
         arriba = true; break;
       case 'simularEvento': { const r = E.simular(mundo, e, d); if (r.error) error = r.error; else premio(r, r.goles); break; }
       case 'jugarEvento': {
@@ -1470,11 +1478,11 @@
       case 'abrir': if (valorDe('pinEntrar') === mundo.equipos[id].pin) { abrirSesion(id); arriba = true; } else error = 'PIN incorrecto.'; break;
       case 'salir': cerrarSesion(); arriba = true; break;
       case 'ir': pantalla = d; sub = ''; arriba = true; break;
+      case 'verResumen': verPartidos(M.partidoJugado(mundo, e.id)); arriba = true; break;
       case 'listo': {
         if (e.listo) { e.listo = false; break; }
         const r = M.simularMio(mundo, e.id);
-        if (cerrarSiTodos()) arriba = true;
-        else if (r) avisar('Partido jugado: ' + r.goles.join(' - '));
+        if (cerrarSiTodos() || verPartidos(r)) arriba = true;
         break;
       }
       case 'evento': M.resolverEvento(mundo, e, id); break;

@@ -130,26 +130,30 @@
   const juega = (ronda, id) => ronda.copa === id || !!(ronda.comps && ronda.comps.includes(id));
 
   /* Apunta los resultados, decide quién pasa (con penaltis si hace falta) y devuelve los campeones nuevos. */
+  /* Lo que se sabe de un partido de copa en cuanto se juega: su ronda y, si es eliminatoria, quién pasa. `i` es su cruce. */
+  function decidir(m, r, i, azar) {
+    if (r.copa) return;
+    const c = m.copas.find(x => x.id === compDe(m.ronda, i));
+    const fase = m.ronda.fases ? m.ronda.fases[c.id] : m.ronda.fase;
+    r.copa = c.id;
+    r.comp = `${COPAS[c.id].nombre} · ${fase}`;
+    if (c.liga && c.ronda < c.liga.length) { r.liga = true; return; }
+    let [a, b] = r.goles;
+    if (a === b) {
+      a = 3 + Math.floor(azar() * 3);
+      // Las Gafas Elección dan algo de ventaja en la tanda.
+      const gafas = id => { const q = m.equipos[id]; return q.plantilla.filter(x => x.objeto === 'lente' && q.titulares.includes(x.id)).length; };
+      b = a + (azar() < 0.5 + 0.05 * (gafas(r.local) - gafas(r.visitante)) ? -1 : 1);
+      r.penaltis = [a, b];
+    }
+    r.pasa = a > b ? r.local : r.visitante;
+  }
   function avanzar(m, partidos, azar) {
     const campeones = [];
     m.copas.filter(c => juega(m.ronda, c.id)).forEach(c => {
       const suyos = partidos.filter((r, i) => compDe(m.ronda, i) === c.id);
       const fase = m.ronda.fases ? m.ronda.fases[c.id] : m.ronda.fase, deLiga = !!(c.liga && c.ronda < c.liga.length);
-      const pasan = suyos.map(r => {
-        r.copa = c.id;
-        r.comp = `${COPAS[c.id].nombre} · ${fase}`;
-        if (deLiga) { r.liga = true; return null; }
-        let [a, b] = r.goles;
-        if (a === b) {
-          a = 3 + Math.floor(azar() * 3);
-          // Las Gafas Elección dan algo de ventaja en la tanda.
-          const gafas = id => { const q = m.equipos[id]; return q.plantilla.filter(x => x.objeto === 'lente' && q.titulares.includes(x.id)).length; };
-          b = a + (azar() < 0.5 + 0.05 * (gafas(r.local) - gafas(r.visitante)) ? -1 : 1);
-          r.penaltis = [a, b];
-        }
-        r.pasa = a > b ? r.local : r.visitante;
-        return r.pasa;
-      });
+      const pasan = suyos.map(r => { decidir(m, r, partidos.indexOf(r), azar); return deLiga ? null : r.pasa; });
       c.partidos.push(...suyos.map(r => Object.assign({ fase, local: r.local, visitante: r.visitante, goles: r.goles, penaltis: r.penaltis }, deLiga ? { liga: true } : {})));
       c.ronda++;
       if (deLiga) {
@@ -170,6 +174,6 @@
     return campeones;
   }
 
-  const api = { COPAS, EUROPA, ELIMINATORIAS, EXTRANJEROS, SEGUNDA, PLAZAS, DE_FUERA, nuevas, programar, avanzar, sortear, plazas, supercopa, siguiente, clasificacion, faseDe, compDe, juega };
+  const api = { COPAS, EUROPA, ELIMINATORIAS, EXTRANJEROS, SEGUNDA, PLAZAS, DE_FUERA, nuevas, programar, avanzar, decidir, sortear, plazas, supercopa, siguiente, clasificacion, faseDe, compDe, juega };
   if (typeof module !== 'undefined') module.exports = api; else root.Copas = api;
 })(this);

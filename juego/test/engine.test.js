@@ -1182,10 +1182,9 @@ test('simular: al momento, y la jornada no se repite hasta que jueguen todas las
       else {
         assert.ok(r && M.partidoJugado(m, e.id) === r);
         assert.strictEqual(M.simularMio(m, e.id), null);          // no se repite
+        // Notas, dinero y resumen, al momento.
+        assert.ok(e.resumen && e.resumen.notas.length >= 11 && e.resumen.movimientos.length && r.relato);
         vistos++;
-        // Cambiar el once después no cambia quién se cansa.
-        const fuera = e.plantilla.find(b => !r.onces[e.id].includes(b.id) && !b.baja);
-        if (fuera) e.titulares[5] = fuera.id;
       }
     });
     assert.strictEqual(clave(), antes);
@@ -1198,4 +1197,22 @@ test('simular: al momento, y la jornada no se repite hasta que jueguen todas las
   let lesiones = 0;
   for (let i = 0; i < 20; i++) { cuentas.forEach(e => { e.listo = true; }); M.jugarJornada(m); lesiones += maquina.filter(q => q.plantilla.some(b => b.baja)).length; }
   assert.ok(lesiones > 0);
+});
+
+test('cada partido se anota una sola vez, y en copa el título se da al momento', () => {
+  const m = M.nuevoMundo(142), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  let copas = 0;
+  for (let i = 0; i < 60 && m.temporada === 1; i++) {
+    M.sortearCopas(m);
+    const juega = M.enTurno(m, e.id), copa = m.ronda, pj = () => e.plantilla.reduce((s, b) => s + (b.est ? b.est.pj : 0), 0), antes = pj();
+    if (!juega) { e.listo = true; assert.ok(M.jugarJornada(m)); continue; }
+    const r = M.simularMio(m, e.id);
+    assert.ok(r && e.resumen && r.asentado);
+    if (copa) { copas++; assert.ok(r.copa && (r.liga || r.pasa !== undefined)); }
+    const anotados = pj();
+    assert.ok(anotados > antes);
+    M.jugarJornada(m);
+    if (m.temporada === 1) assert.strictEqual(pj(), anotados);
+  }
+  assert.ok(copas > 0);
 });

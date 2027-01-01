@@ -1884,7 +1884,6 @@
 
   const partidoJugado = (m, id) => (m.jugados || []).find(r => r.local === id || r.visitante === id);
 
-  const apuntarOnces = (m, r) => { r.onces = { [r.local]: m.equipos[r.local].titulares.slice(), [r.visitante]: m.equipos[r.visitante].titulares.slice() }; };
   /* Simula ya el partido de una cuenta. Contra otra cuenta hace falta que las dos lo hayan pedido; la máquina siempre está lista.
      Devuelve el partido, o null si hay que esperar. La jornada se anota cuando están jugados todos los de las cuentas. */
   function simularMio(m, id) {
@@ -1896,8 +1895,8 @@
     limpiarTera(m);
     if (!q.humano) { megaDeLaMaquina(q); autoAlinear(q); q.tactica = 'equilibrada'; }
     const r = simularPartido(m, m.equipos[casa ? id : rival], m.equipos[casa ? rival : id]);
-    apuntarOnces(m, r);
     (m.jugados = m.jugados || []).push(r);
+    asentar(m, r, cruces(m).findIndex(p => p.includes(id)));
     return r;
   }
 
@@ -1912,10 +1911,10 @@
       const b = m.equipos[g.lado ? rival : id].plantilla.find(x => x.id === g.id);
       if (b) b.goles++;
     });
-    apuntarOnces(m, r);
     (m.jugados = m.jugados || []).push(r);
     m.equipos[id].listo = true;
     r.aMano = true;
+    asentar(m, r, cruces(m).findIndex(p => p.includes(id)));
     return r;
   }
 
@@ -2087,43 +2086,20 @@
       total: { pj: h.pj + s.pj, goles: h.goles + b.goles, asis: (h.asis || 0) + (b.asis || 0), nota: media(h.nota + s.nota, h.pj + s.pj) } };
   }
 
-  function jugarJornada(m) {
-    if (!todosListos(m)) return null;
-    m.equipos.forEach(e => { if (e.humano && (!e.objetivo || e.objetivo.temporada !== m.temporada)) e.objetivo = { temporada: m.temporada, puesto: esperado(m, e) }; });
-    sortearCopas(m);
-    ponerAsistenciasAtrasadas(m);
-    const copa = m.ronda;
-    if (!copa) resolverPujas(m);
-    cobrarMegapiedras(m);
-    m.equipos.filter(e => !e.humano).forEach(e => {
-      megaDeLaMaquina(e);
-      autoAlinear(e);
-      e.tactica = 'equilibrada';
-    });
-    limpiarTera(m);
-    const jugados = m.jugados || [];
-    const partidos = cruces(m).map(([a, b]) =>
-      jugados.find(r => r.local === a && r.visitante === b) || simularPartido(m, m.equipos[a], m.equipos[b]));
-    m.jugados = [];
-    const despues = new Map();
-    partidos.forEach(r => Object.entries(r.onces || {}).forEach(([id, l]) => { const q = m.equipos[id]; despues.set(q, q.titulares); q.titulares = l.slice(); }));
-    m.reloj = (m.reloj || 0) + 1;
-    const dado = () => azar(m);
-    const notas = new Map();
-    partidos.forEach(r => asistir(m, r));
-    partidos.forEach(r => Object.entries(anotarPartido(m, r)).forEach(([id, l]) => notas.set(Number(id), l)));    // antes de lesiones y cansancio: con el once que ha jugado
-    const campeones = copa ? C.avanzar(m, partidos, dado) : [];
-    if (copa) m.copas.filter(c => C.juega(copa, c.id)).forEach(c => {
-      c.goleadores = c.goleadores || {};
-      partidos.filter(r => r.copa === c.id).forEach(r => r.cronica.forEach(g => { c.goleadores[g.id] = (c.goleadores[g.id] || 0) + 1; }));
-      if (c.campeon !== null) c.once = onceDeCopa(m, c);
-    });
-    // Quien no juega este turno descansa.
-    const juegan = new Set([].concat(...cruces(m)));
-    m.equipos.forEach(e => { if (!juegan.has(e.id)) e.plantilla.forEach(b => { b.energia = Math.min(100, b.energia + 15); }); });
-    partidos.forEach(r => {
-      if (!copa) m.resultados.push(r);
-      [r.local, r.visitante].forEach((id, i) => {
+  /* Todo lo que trae un partido para los dos clubes: notas, cansancio, lesiones, dinero y resumen. */
+  function asentar(m, r, i) {
+    const copa = m.ronda, dado = () => azar(m);
+    let final = false;
+    if (copa) {
+      C.decidir(m, r, i, dado);
+      const c = m.copas.find(x => x.id === r.copa);
+      final = !r.liga && !c.directos && c.vivos.length === 2;
+    }
+    m.equipos.forEach(q => { if (q.humano && (q.id === r.local || q.id === r.visitante) && (!q.objetivo || q.objetivo.temporada !== m.temporada)) q.objetivo = { temporada: m.temporada, puesto: esperado(m, q) }; });
+    asistir(m, r);
+    const notas = new Map(Object.entries(anotarPartido(m, r)).map(([id, l]) => [Number(id), l]));    // antes de lesiones y cansancio
+    if (!copa) m.resultados.push(r);
+    [r.local, r.visitante].forEach((id, i) => {
         const e = m.equipos[id], dif = r.goles[i] - r.goles[1 - i];
         const titulares = new Set(e.titulares);
         // Parte del partido que ha jugado cada uno, contando los cambios.
@@ -2155,7 +2131,7 @@
         const nomina = e.plantilla.reduce((s, b) => s + sueldo(b), 0);
         const tele = copa ? 0 : reparto(m, e);
         const datos = copa && C.COPAS[r.copa], fase = copa && (copa.fases ? copa.fases[r.copa] : copa.fase);
-        const gana = copa && (r.liga ? dif > 0 : r.pasa === e.id), titulo = campeones.some(x => x.id === r.copa && x.equipo === e.id);
+        const gana = copa && (r.liga ? dif > 0 : r.pasa === e.id), titulo = final && r.pasa === e.id;
         const premio = !copa ? 0 : gana ? (titulo ? datos.titulo : datos.ronda) : r.liga && !dif ? Math.round(datos.ronda / 3) : 0;
         // En las copas no se pagan sueldos; se cobra por pasar de ronda.
         const movimientos = copa
@@ -2196,15 +2172,47 @@
           e.evento = { tipo: entero(m, 0, EVENTOS.length - 1), ids: [a.id, b.id] };
         }
       });
+    const eq = [m.equipos[r.local], m.equipos[r.visitante]];
+    const relato = H.relato(m, r, eq, dado);  // también reparte lesiones y rojas, a la máquina igual que a ti
+    if (eq.some(x => x.humano)) r.relato = relato;
+    else delete r.cambios;                   // para que la partida no engorde
+    r.asentado = true;
+  }
+
+  function jugarJornada(m) {
+    if (!todosListos(m)) return null;
+    m.equipos.forEach(e => { if (e.humano && (!e.objetivo || e.objetivo.temporada !== m.temporada)) e.objetivo = { temporada: m.temporada, puesto: esperado(m, e) }; });
+    sortearCopas(m);
+    ponerAsistenciasAtrasadas(m);
+    const copa = m.ronda;
+    if (!copa) resolverPujas(m);
+    cobrarMegapiedras(m);
+    m.equipos.filter(e => !e.humano).forEach(e => {
+      megaDeLaMaquina(e);
+      autoAlinear(e);
+      e.tactica = 'equilibrada';
     });
-    partidos.forEach(r => {
-      const eq = [m.equipos[r.local], m.equipos[r.visitante]];
-      const relato = H.relato(m, r, eq, dado);  // también reparte lesiones y rojas, a la máquina igual que a ti
-      if (eq.some(x => x.humano)) r.relato = relato;
-      else delete r.cambios;                   // para que la partida no engorde
-      delete r.onces;
+    limpiarTera(m);
+    const jugados = m.jugados || [];
+    const partidos = cruces(m).map(([a, b]) =>
+      jugados.find(r => r.local === a && r.visitante === b) || simularPartido(m, m.equipos[a], m.equipos[b]));
+    m.jugados = [];
+    m.reloj = (m.reloj || 0) + 1;
+    const dado = () => azar(m);
+    const notas = new Map();
+    const emparejados = cruces(m);
+    // Los de las cuentas ya están anotados; faltan los que juega la máquina entre sí.
+    partidos.forEach((r, i) => { if (!r.asentado) asentar(m, r, i); delete r.asentado; });
+    const campeones = copa ? C.avanzar(m, partidos, dado) : [];
+    if (copa) m.copas.filter(c => C.juega(copa, c.id)).forEach(c => {
+      c.goleadores = c.goleadores || {};
+      partidos.filter(r => r.copa === c.id).forEach(r => r.cronica.forEach(g => { c.goleadores[g.id] = (c.goleadores[g.id] || 0) + 1; }));
+      if (c.campeon !== null) c.once = onceDeCopa(m, c);
     });
-    despues.forEach((l, q) => { q.titulares = l; if (q.humano) recomponer(q); });
+    m.equipos.forEach(q => { if (!emparejados.some(p => p.includes(q.id))) delete q.resumen; });
+    // Quien no juega este turno descansa.
+    const juegan = new Set([].concat(...cruces(m)));
+    m.equipos.forEach(e => { if (!juegan.has(e.id)) e.plantilla.forEach(b => { b.energia = Math.min(100, b.energia + 15); }); });
     m.equipos.forEach(e => { e.listo = false; });
     if (copa) {
       campeones.forEach(x => m.noticias.unshift(`¡${m.equipos[x.equipo].nombre} gana la ${C.COPAS[x.id].nombre}!`));
