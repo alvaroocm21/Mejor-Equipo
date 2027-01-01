@@ -47,7 +47,9 @@ nav button.activo { background: var(--amarillo); color: var(--tinta); border-col
 .carta .foto { position: relative; } .carta .foto > img { width: 100%; }
 .carta .nom { flex: none; font: 800 10px/1.3 Texto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .carta .precio { font: 700 10px Pixel; background: rgba(0,0,0,.14); }
-.carta .energia { height: 3px; background: #2fae45; margin-top: 2px; }
+.energia { height: 6px; background: #fff; border: 1px solid var(--tinta); margin-top: 2px; }
+.energia u { display: block; height: 100%; background: #2fae45; }
+.energia.naranja u { background: #ff9418; } .energia.roja u { background: #dc2b2b; }
 .carta .cara { position: absolute; right: -6px; top: 58%; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--tinta); background: var(--amarillo); font: 800 9px/12px Texto; }
 .carta .cap { position: absolute; top: -9px; left: 40%; background: var(--amarillo); border: 2px solid var(--tinta); font: 700 10px Pixel; padding: 0 4px; }
 .puesto .carta .precio, .puesto .carta .cara { display: none; }
@@ -256,3 +258,4 @@ button.nombre-equipo.mio { font-weight: 800; }
 .foto-tienda { width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; flex: none; }
 .foto-tienda.hueco { display: flex; align-items: center; justify-content: center; font-size: 34px; border: 2px dashed var(--tinta); border-radius: 50%; }
 button.peq { font-size: 12px; padding: 6px 1px; margin-top: 5px; line-height: 14px; text-align: center; justify-content: center; }
+.carta > .obj ~ .energia { margin-left: 13px; }

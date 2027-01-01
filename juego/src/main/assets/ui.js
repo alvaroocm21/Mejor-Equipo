@@ -89,11 +89,13 @@
   const tono = b => b.moral >= 75 ? 'feliz' : b.moral >= 55 ? 'bien' : b.moral >= 35 ? 'serio' : 'enfadado';
   const HUMOR = { feliz: 'Muy feliz', bien: 'Contento', serio: 'Molesto', enfadado: 'Enfadado' };
 
+  /* La barra entera es el máximo; se pone naranja a la mitad y roja cuando queda un cuarto. */
+  const barraEnergia = b => `<div class="energia${b.energia <= 25 ? ' roja' : b.energia <= 50 ? ' naranja' : ''}" title="Energía ${b.energia} de 100"><u style="width:${b.energia}%"></u></div>`;
   function carta(b, o) {
     o = o || {};
     return `<div class="carta ${rareza(b)}">${b.variocolor ? '<span class="vario">★</span>' : ''}${o.capitan ? '<span class="cap">C</span>' : ''}<div class="cab"><span${o.media < b.media ? ' class="fuera"' : ''}>${o.media || b.media}</span><small>${o.et || M.rolDe(b)}</small></div>` +
       `<div class="foto"><img alt="" src="${A.criatura(b)}"><span class="tipos">${M.tiposDe(b).map(A.tipo).join('')}</span></div>${b.objeto && M.datoObjeto(b.objeto) ? fotoObjeto(b.objeto, 'obj') || `<i class="obj" title="${esc(nombreObjeto(b.objeto))}">✦</i>` : ''}<span class="cara ${tono(b)}">${animo(b)}</span>${b.forma ? `<span class="racha ${b.forma > 0 ? 'sube' : 'baja-forma'}">${b.forma > 0 ? '▲' : '▼'}${Math.abs(b.forma)}</span>` : ''}<div class="nom${b.nombre.length > 10 ? ' largo muylargo' : ''}">${esc(b.nombre)}</div>` +
-      `<div class="precio">${eur(M.valor(b))}</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}<div class="energia" style="width:${b.energia}%"></div></div>`;
+      `<div class="precio">${eur(M.valor(b))}</div>${b.baja ? `<span class="baja">${b.baja.motivo === 'lesión' ? '✚' : '⛔'} ${b.baja.n}</span>` : ''}${barraEnergia(b)}</div>`;
   }
   const mejorDe = e => e.plantilla.reduce((a, b) => b.media > a.media ? b : a);
 
@@ -954,6 +956,7 @@
   }
 
   const NOTAS = [
+    ['111.0', 'La barra de energía enseña el máximo y se pone naranja o roja según el cansancio.'],
     ['110.0', 'Los partidos se simulan al momento y los equipos de la máquina también se cansan, se lesionan y ven rojas.'],
     ['109.0', 'El Caramelo Raro y el Cristal Z suben la media aunque pase su límite.'],
     ['108.0', 'En los equipos rivales se ve la posición exacta de cada jugador.'],
@@ -1216,7 +1219,7 @@
     const susMegas = M.megasDe(b).map((f, k) => M.claveMega(b.especie, k));
     const objetos = susMegas.concat(Object.keys(M.OBJETOS)).filter(k => e.objetos[k] || b.objeto === k);
     abrirModal(`<div class="panel"><div class="revelar">${carta(b)}</div><h2>${esc(b.nombre)}${b.variocolor ? ' ★' : ''}</h2>` +
-      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles · ${b.asis || 0} asistencias<br>ATQ ${atq} · DEF ${def} · VEL ${vel} · REG ${reg}<br>Energía ${b.energia} · Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))} por jornada${b.pacto && b.pacto !== 1 ? ` (${b.pacto > 1 ? '+' : ''}${Math.round((b.pacto - 1) * 100)} %)` : ''}` +
+      `<div>${nombreTipo(b)} · ${M.PUESTOS[b.puesto]} (${M.rolDe(b)}) · ${b.edad} años · ${b.goles} goles · ${b.asis || 0} asistencias<br>ATQ ${atq} · DEF ${def} · VEL ${vel} · REG ${reg}<br>Energía ${b.energia}/100 ${barraEnergia(b)}Moral ${b.moral} · Sueldo ${eur(M.sueldo(b))} por jornada${b.pacto && b.pacto !== 1 ? ` (${b.pacto > 1 ? '+' : ''}${Math.round((b.pacto - 1) * 100)} %)` : ''}` +
       (sig ? `<br>Evoluciona ${esp.ramas ? 'al azar a ' : 'a '}${(esp.ramas || [sig.id]).map(id => e.album.includes(id) ? D.especie(id).nombre : '???').join(', ')} al llegar a ${[...new Set(M.umbrales(b.especie))].join('–')}` : '') + '</div>' +
       boton(M.puedeHablar(mundo, b) ? 'Negociar sueldo' : 'Sueldo: ya habéis hablado hace poco', 'negociar', b.id, 'amarillo ancho', !M.puedeHablar(mundo, b)) +
       `<input id="apodo" maxlength="16" value="${esc(b.nombre)}">` + boton('Cambiar nombre', 'apodo', b.id, 'ancho') + boton('Valoración y precio', 'ajustar', b.especie, 'ancho') + boton('Guardar en el cofre', 'alCofre', b.id, 'ancho') + (b.cedido ? '' : boton('Bajar a la cantera', 'bajar', b.id, 'ancho')) +
