@@ -1255,3 +1255,22 @@ test('un partido jugado sin anotar (versión anterior) se anota una sola vez', (
   assert.ok(e.resumen !== viejo && e.resumen.marcador === '2 - 0' && e.dinero !== dinero && m.jugados[0].relato);
   assert.strictEqual(M.asentarPendientes(m), false);
 });
+
+test('al jugar se actualiza solo lo de los dos equipos del partido, y el cierre no lo repite', () => {
+  const m = M.nuevoMundo(145);
+  const cuentas = ['A', 'B', 'C', 'D'].map(n => M.crearPerfil(m, n, '#000000', '').equipo);
+  M.sortearCopas(m);
+  while (m.ronda) { cuentas.forEach(e => { e.listo = true; }); M.jugarJornada(m); M.sortearCopas(m); }
+  const e = cuentas[0], rival = M.rivalDe(m, e.id).rival, otra = cuentas.find(q => q !== e && q.id !== rival);
+  if (m.equipos[rival].humano) m.equipos[rival].listo = true;
+  const ids = q => q.mercado.map(b => b.id).join(), mio = ids(e), suyo = ids(otra), dinero = otra.dinero;
+  assert.ok(M.simularMio(m, e.id));
+  assert.ok(ids(e) !== mio && M.clasificacion(m).find(f => f.id === e.id).pj === m.jornada + 1);
+  assert.strictEqual(ids(otra), suyo);
+  assert.strictEqual(otra.dinero, dinero);
+  assert.strictEqual(M.clasificacion(m).find(f => f.id === otra.id).pj, m.jornada);
+  const despues = ids(e);
+  cuentas.forEach(q => { q.listo = true; });
+  assert.ok(M.jugarJornada(m));
+  assert.strictEqual(ids(e), despues);
+});

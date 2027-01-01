@@ -314,7 +314,7 @@
       if (!b) return;
       const origen = { liga: 'de tu liga', champions: 'de la Champions', fuera: 'de otra liga' }[o.origen];
       h += `<div class="panel"><h2>💰 Oferta por ${esc(b.nombre)}</h2><div class="fila">${foto(b, 56)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${M.rolDe(b)} · ${b.media} · vale ${eur(M.valor(b))} · ${papelEnOnce(e, b)}</div></div></div>` +
-        `<p>${escudo(q, 20)} El <b>${esc(q.nombre)}</b> (${origen}) ofrece <b>${eur(o.precio)}</b>.</p><p class="suave">Si no contestas, caduca en ${Math.max(1, M.PLAZO_OFERTA - ((mundo.temporada * 100 + mundo.jornada) - o.desde))} jornada(s).</p>` +
+        `<p>${escudo(q, 20)} El <b>${esc(q.nombre)}</b> (${origen}) ofrece <b>${eur(o.precio)}</b>.</p><p class="suave">Si no contestas, caduca en ${Math.min(M.PLAZO_OFERTA, Math.max(1, M.PLAZO_OFERTA - ((mundo.temporada * 100 + mundo.jornada) - o.desde)))} jornada(s).</p>` +
         boton(`Vender (+${eur(o.precio)})`, 'oferta', b.id + ':vender', 'verde ancho', e.plantilla.length <= 11) +
         (o.regateada ? '' : boton('Pedir un 15 % más', 'oferta', b.id + ':pedir', 'amarillo ancho')) +
         boton('Rechazar', 'oferta', b.id + ':no', 'rojo ancho') + '</div>';
@@ -432,7 +432,7 @@
         `<div class="fila linea">${foto(b, 40)}<div class="crece"><b>${esc(b.nombre)}</b><div class="suave">${M.rolDe(b)} · ${b.media}</div></div>` +
         boton(confirmando === 'vender' + b.id ? '¿Seguro?' : eur(M.venta(b)), 'vender', b.id, 'rojo') + '</div>').join('')}</div>`;
     }
-    if (t === 'puja') h += '<p class="panel suave">Puja a ciegas: al jugarse la jornada se lo lleva la oferta más alta. Si pierdes, recuperas el dinero.</p>';
+    if (t === 'puja') h += '<p class="panel suave">Puja a ciegas: se resuelve al jugar tu partido de liga. Si pierdes, recuperas el dinero.</p>';
     return h + (e.mercado || []).map(b => {
       const n = cuantos(b.puesto) < falta[b.puesto], [atq, def, vel, reg] = M.atributos(b);
       const puja = mundo.pujas.find(p => p.equipo === e.id && p.id === b.id);
@@ -524,6 +524,18 @@
     return panel('⚽ Goleadores', 'goles') + panel('👟 Asistencias', 'asis') + panel('🧤 Porterías a cero', 'cero') + panel('🟨 Amarillas', 'am') + panel('🟥 Rojas', 'ro') +
       boton('Ver estadísticas de los jugadores', 'statsDe', k, 'amarillo ancho');
   }
+  /* La competición con lo que ya se ha jugado de la ronda en curso. */
+  function alDiaCopa(c) {
+    const hechos = (mundo.jugados || []).filter(r => r.copa === c.id);
+    if (!hechos.length) return c;
+    const sig = C.siguiente(c), liga = hechos[0].liga;
+    const fase = mundo.ronda.fases ? mundo.ronda.fases[c.id] : mundo.ronda.fase;
+    const cruces = liga ? hechos.map(r => [r.local, r.visitante]) : sig.cruces;
+    return Object.assign({}, c, { partidos: c.partidos.concat(cruces.map(([local, visitante]) => {
+      const r = hechos.find(x => x.local === local && x.visitante === visitante);
+      return Object.assign({ fase, local, visitante }, r ? { goles: r.goles, penaltis: r.penaltis } : {}, liga ? { liga: true } : {});
+    })) });
+  }
   function competicion(e, c) {
     const x = C.COPAS[c.id], europea = !!C.PLAZAS[c.id];
     const fechas = europea ? (mundo.calendario.length > 18 ? C.EUROPA.largas : C.EUROPA.fechas).slice(-(x.liga + 5)) : fechasDe(x);
@@ -531,7 +543,7 @@
       c.id === 'rey' ? 'Juegan todos los equipos de la liga y los de segunda.' : 'Cuatro equipos: semifinales y final.';
     return `<div class="gala-panel"><span class="rotulo">${x.nombre}</span>` +
       `<p>Tras las jornadas ${fechas.join(', ')} · ${eur(x.ronda)} por ${europea ? 'victoria' : 'ronda'}, ${eur(x.titulo)} al campeón</p><p>${texto}</p>` +
-      (c.liga ? faseDeLiga(c, e.id) : '') + (c.liga && c.ronda < c.liga.length ? '' : window.Gala.cuadro(mundo, c, e.id)) + '</div>' + podios(c.id);
+      (c.liga ? faseDeLiga(alDiaCopa(c), e.id) : '') + (c.liga && c.ronda < c.liga.length ? '' : window.Gala.cuadro(mundo, alDiaCopa(c), e.id)) + '</div>' + podios(c.id);
   }
   /* Una pestaña por competición; de entrada, la que juega tu club. */
   function porCompeticion(e, lista) {
@@ -944,14 +956,14 @@
     let h;
     if (pestana === 'tabla') h = tabla();
     else if (pestana === 'resultados') {
-      h = mundo.calendario.slice(0, mundo.jornada).map((j, k) => `<div class="panel"><h2>Jornada ${k + 1}</h2>${j.map(([a, b]) => {
+      h = mundo.calendario.slice(0, mundo.jornada + 1).map((j, k) => { const filas = j.map(([a, b]) => {
         const r = mundo.resultados.find(x => x.local === a && x.visitante === b);
         return r ? `<div class="fila linea"><span class="crece">${nombre(a)} - ${nombre(b)}</span><b>${r.goles[0]} - ${r.goles[1]}</b></div>` : '';
-      }).join('')}</div>`).reverse().join('') || '<div class="panel suave">Todavía no se ha jugado nada.</div>';
+      }).join(''); return filas ? `<div class="panel"><h2>Jornada ${k + 1}</h2>${filas}</div>` : ''; }).reverse().join('') || '<div class="panel suave">Todavía no se ha jugado nada.</div>';
     } else {
       h = mundo.calendario.map((j, k) => {
         const [a, b] = j.find(x => x.includes(e.id));
-        const r = k < mundo.jornada ? mundo.resultados.filter(r => r.local === a && r.visitante === b).pop() : null;
+        const r = k <= mundo.jornada ? mundo.resultados.filter(r => r.local === a && r.visitante === b).pop() : null;
         const copas = [C.COPAS.rey, C.COPAS.supercopa].filter(c => fechasDe(c).includes(k + 1)).map(c => c.nombre)
           .concat((mundo.calendario.length > 18 ? C.EUROPA.largas : C.EUROPA.fechas).includes(k + 1) ? ['Europa'] : [])
           .map(n => `<div class="suave">🏆 Después: ${n}</div>`).join('');
@@ -974,6 +986,7 @@
   }
 
   const NOTAS = [
+    ['115.0', 'Al jugar tu partido se actualizan al momento la clasificación, tu mercado, pujas, cantera, ofertas y copas.'],
     ['114.0', 'Los partidos simulados antes de actualizar ya muestran su dinero y sus notas, y junto a Ver partido está Ver estadísticas.'],
     ['113.0', 'Europa separada de las copas, estadísticas por competición y el descanso sin partido recupera como un partido.'],
     ['112.0', 'Al jugar un partido salen al momento las notas, el dinero y el resumen.'],

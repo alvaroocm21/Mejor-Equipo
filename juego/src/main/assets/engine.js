@@ -1348,8 +1348,9 @@
   }
   const elegible = (m, b) => !b.cedido && b.objeto !== 'escama' && !quiereIrse(m, b.id);
   /* Tras cada jornada de liga: caducan las viejas y puede llegar alguna nueva. */
-  function pedirTraspasos(m) {
-    m.traspasos = (m.traspasos || []).filter(t => {
+  function pedirTraspasos(m, quienes) {
+    m.traspasos = m.traspasos || [];
+    if (!quienes || !quienes.length) m.traspasos = m.traspasos.filter(t => {
       const b = jugadorDe(m, t);
       if (!b || b.cedido) return false;
       if (momento(m) - t.desde < PLAZO_TRASPASO) return true;
@@ -1357,7 +1358,7 @@
       return false;
     });
     const suerte = l => l[Math.floor(azar(m) * l.length)];
-    nacionales(m).filter(e => e.humano).forEach(e => {
+    (quienes || nacionales(m).filter(e => e.humano)).forEach(e => {
       // Uno de los tuyos pide salir: casi siempre porque está a disgusto, a veces porque se le queda pequeño el club.
       if (!m.traspasos.some(t => t.de === e.id) && e.plantilla.length > 11) {
         const mios = e.plantilla.filter(b => elegible(m, b));
@@ -1439,9 +1440,10 @@
     const suyos = once(q).filter(x => x.puesto === b.puesto).map(x => x.b.media);
     return suyos.length > 0 && b.media > Math.min(...suyos) && b.media <= nivelDe(q) + 12 && b.media >= nivelDe(q) - 4;
   }
-  function llegarOfertas(m) {
-    m.ofertas = (m.ofertas || []).filter(o => momento(m) - o.desde < PLAZO_OFERTA && m.equipos[o.de].plantilla.some(b => b.id === o.id));
-    m.equipos.filter(e => e.humano).forEach(e => {
+  function llegarOfertas(m, quienes) {
+    m.ofertas = m.ofertas || [];
+    if (!quienes || !quienes.length) m.ofertas = m.ofertas.filter(o => momento(m) - o.desde < PLAZO_OFERTA && m.equipos[o.de].plantilla.some(b => b.id === o.id));
+    (quienes || m.equipos.filter(e => e.humano)).forEach(e => {
       // De vez en cuando, y nunca dos a la vez para la misma cuenta.
       if (m.ofertas.some(o => o.de === e.id) || e.plantilla.length <= 11 || azar(m) >= 0.1) return;
       const compradores = m.equipos.filter(q => !q.humano && !q.segunda);
@@ -1817,9 +1819,10 @@
     m.pujas.push({ equipo: e.id, id, cantidad });
     return '';
   }
-  function resolverPujas(m) {
+  function resolverPujas(m, quienes) {
     const porBicho = {};
-    m.pujas.forEach(p => { (porBicho[p.id] = porBicho[p.id] || []).push(p); });
+    const toca = p => !quienes || quienes.some(q => q.id === p.equipo);
+    m.pujas.filter(toca).forEach(p => { (porBicho[p.id] = porBicho[p.id] || []).push(p); });
     Object.entries(porBicho).forEach(([id, ofertas]) => {
       const mercado = m.equipos[ofertas[0].equipo].mercado, i = mercado.findIndex(b => b.id === Number(id));
       if (i < 0) return;
@@ -1836,7 +1839,7 @@
       });
       if (gana) mercado.splice(i, 1);
     });
-    m.pujas = [];
+    m.pujas = m.pujas.filter(p => !toca(p));
   }
   const clausula = b => Math.round(valor(b) * 1.2);
   function pagarClausula(m, e, deId, id) {
@@ -2116,6 +2119,21 @@
       total: { pj: h.pj + s.pj, goles: h.goles + b.goles, asis: (h.asis || 0) + (b.asis || 0), nota: media(h.nota + s.nota, h.pj + s.pj) } };
   }
 
+  /* Lo que le toca a una cuenta al jugar su partido de liga: pujas, cantera, mercado, peticiones y ofertas. */
+  function ponerAlDia(m, e) {
+    if (e.alDia === momento(m)) return false;
+    e.alDia = momento(m);
+    resolverPujas(m, [e]);
+    jornadaFilial(m, e);
+    e.mercado = mercadoNuevo(m);
+    const antes = new Set((m.traspasos || []).concat(m.ofertas || []));
+    pedirTraspasos(m, [e]);
+    llegarOfertas(m, [e]);
+    // El plazo cuenta desde que se cierra esta jornada.
+    m.traspasos.concat(m.ofertas).forEach(x => { if (!antes.has(x)) x.desde = momento(m) + 1; });
+    return true;
+  }
+
   /* Todo lo que trae un partido para los dos clubes: notas, cansancio, lesiones, dinero y resumen. */
   function asentar(m, r, i) {
     const copa = m.ronda, dado = () => azar(m);
@@ -2212,6 +2230,7 @@
     });
     if (eq.some(x => x.humano)) r.relato = relato;
     else delete r.cambios;                   // para que la partida no engorde
+    if (!copa) eq.filter(q => q.humano).forEach(q => ponerAlDia(m, q));
     r.asentado = true;
   }
 
@@ -2222,7 +2241,9 @@
       delete r.onces;
       asentar(m, r, cruces(m).findIndex(p => p.includes(r.local)));
     });
-    return pendientes.length > 0;
+    let puestos = 0;
+    if (!m.ronda) (m.jugados || []).forEach(r => [r.local, r.visitante].forEach(id => { if (m.equipos[id].humano && ponerAlDia(m, m.equipos[id])) puestos++; }));
+    return pendientes.length + puestos > 0;
   }
 
   function jugarJornada(m) {
@@ -2231,7 +2252,6 @@
     sortearCopas(m);
     ponerAsistenciasAtrasadas(m);
     const copa = m.ronda;
-    if (!copa) resolverPujas(m);
     cobrarMegapiedras(m);
     m.equipos.filter(e => !e.humano).forEach(e => {
       megaDeLaMaquina(e);
@@ -2266,11 +2286,11 @@
     if (copa) {
       campeones.forEach(x => m.noticias.unshift(`¡${m.equipos[x.equipo].nombre} gana la ${C.COPAS[x.id].nombre}!`));
     } else {
-      m.equipos.filter(q => q.humano).forEach(q => jornadaFilial(m, q));
+      m.equipos.filter(q => q.humano).forEach(q => ponerAlDia(m, q));    // quien no lo tuviera ya
       m.jornada++;
-      renovarMercado(m);
-      pedirTraspasos(m);
-      llegarOfertas(m);
+      delete m.mercado;
+      pedirTraspasos(m, []);
+      llegarOfertas(m, []);
       m.turnos = C.programar(m);
     }
     // Si quedan copas a medias al acabar la liga (partidas empezadas), se juegan antes de cerrar la temporada.
