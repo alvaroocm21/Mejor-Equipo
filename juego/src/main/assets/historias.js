@@ -212,12 +212,11 @@
       else if (que < 0.52) { st.corners[l]++; pon('CÓRNER', `Córner para ${equipos[l].nombre}. Lo saca ${a.nombre}.`); }
       else if (que < 0.75) pon('DUELO', elige([`${a.nombre} se marcha de ${d.nombre}.`, `${d.nombre} le roba la cartera a ${a.nombre}.`]));
       else if (que < 0.9) { st.faltas[o]++; pon('FALTA', `Falta de ${d.nombre} sobre ${a.nombre}.`); }
-      else if (que < 0.985 || !equipos[o].humano) { st.faltas[o]++; st.amarillas[o]++; pon('AMARILLA', `Tarjeta amarilla para ${d.nombre}.`); }
+      else if (que < 0.985) { st.faltas[o]++; st.amarillas[o]++; pon('AMARILLA', `Tarjeta amarilla para ${d.nombre}.`); }
       else if (d.objeto !== 'tarjetaroja' && disponibles(equipos[o]) > 11 && !st.rojas[o]) { st.faltas[o]++; st.rojas[o]++; d.baja = { motivo: 'sanción', n: 1 }; pon('ROJA', `¡Roja directa a ${d.nombre}! Se pierde el próximo partido.`); }
     }
     // Cada titular puede lesionarse: más si llega cansado o es veterano. Como mucho una por equipo y partido.
     equipos.forEach(e => {
-      if (!e.humano) return;
       for (const b of e.plantilla.filter(x => e.titulares.includes(x.id))) {
         if (disponibles(e) <= 11) return;
         if (b.baja || b.objeto === 'espinilleras') continue;
@@ -225,8 +224,8 @@
         b.baja = { motivo: 'lesión', n: 1 + Math.floor(azar() * (b.edad >= 32 ? 5 : 4)) };
         const texto = `${b.nombre} se retira lesionado. Baja de ${b.baja.n} jornada(s).`;
         lineas.push({ min: 10 + Math.floor(azar() * 75), tipo: 'LESIÓN', texto });
-        (e.avisos = e.avisos || []).push('🚑 ' + texto);
-        if (e.correo) e.correo.unshift({ de: 'El médico', asunto: 'Lesión de ' + b.nombre, texto: texto + ' Puedes curarlo antes con las medicinas de la tienda o dejar que descanse.', leido: false });
+        if (e.humano) (e.avisos = e.avisos || []).push('🚑 ' + texto);
+        if (e.humano && e.correo) e.correo.unshift({ de: 'El médico', asunto: 'Lesión de ' + b.nombre, texto: texto + ' Puedes curarlo antes con las medicinas de la tienda o dejar que descanse.', leido: false });
         return;
       }
     });

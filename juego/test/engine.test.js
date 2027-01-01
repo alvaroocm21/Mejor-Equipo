@@ -1165,3 +1165,37 @@ test('el caramelo sube la media aunque pase el límite de la criatura', () => {
   assert.strictEqual(M.devolverCaramelos(m), false);
   D.ajustes({});
 });
+
+test('simular: al momento, y la jornada no se repite hasta que jueguen todas las cuentas', () => {
+  const m = M.nuevoMundo(141);
+  const cuentas = ['A', 'B', 'C'].map(n => M.crearPerfil(m, n, '#000000', '').equipo);
+  let vistos = 0;
+  for (let i = 0; i < 25; i++) {
+    const clave = () => m.temporada + ':' + m.jornada + ':' + m.reloj;
+    const antes = clave();
+    M.sortearCopas(m);
+    const juegan = cuentas.filter(e => M.enTurno(m, e.id));
+    juegan.forEach(e => {
+      if (M.partidoJugado(m, e.id)) return;
+      const rival = m.equipos[M.rivalDe(m, e.id).rival], r = M.simularMio(m, e.id);
+      if (rival.humano && !rival.listo) assert.strictEqual(r, null);
+      else {
+        assert.ok(r && M.partidoJugado(m, e.id) === r);
+        assert.strictEqual(M.simularMio(m, e.id), null);          // no se repite
+        vistos++;
+        // Cambiar el once después no cambia quién se cansa.
+        const fuera = e.plantilla.find(b => !r.onces[e.id].includes(b.id) && !b.baja);
+        if (fuera) e.titulares[5] = fuera.id;
+      }
+    });
+    assert.strictEqual(clave(), antes);
+    assert.ok(M.todosListos(m));
+    assert.ok(M.jugarJornada(m));
+  }
+  assert.ok(vistos > 20);
+  const maquina = M.nacionales(m).filter(q => !q.humano);
+  assert.ok(maquina.some(q => q.plantilla.some(b => b.energia < 90)));
+  let lesiones = 0;
+  for (let i = 0; i < 20; i++) { cuentas.forEach(e => { e.listo = true; }); M.jugarJornada(m); lesiones += maquina.filter(q => q.plantilla.some(b => b.baja)).length; }
+  assert.ok(lesiones > 0);
+});
