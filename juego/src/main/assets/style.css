@@ -259,3 +259,6 @@ button.nombre-equipo.mio { font-weight: 800; }
 .foto-tienda.hueco { display: flex; align-items: center; justify-content: center; font-size: 34px; border: 2px dashed var(--tinta); border-radius: 50%; }
 button.peq { font-size: 12px; padding: 6px 1px; margin-top: 5px; line-height: 14px; text-align: center; justify-content: center; }
 .carta > .obj ~ .energia { margin-left: 13px; }
+.stats { padding: 8px 4px; } .stats table.clasi th, .stats table.clasi td { padding: 4px 2px; text-align: center; }
+.stats table.clasi .nom-t { text-align: left; } .stats table.clasi td.orden { font-weight: 800; background: rgba(255,208,74,.35); }
+.stats table.clasi button.puesto-orden { text-decoration: underline; }

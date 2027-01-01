@@ -199,6 +199,7 @@
 
   /* Minuto a minuto y estadísticas de un partido, coherentes con sus goles. */
   function relato(m, r, equipos, azar) {
+    const tarjetas = [];
     const elige = l => l[Math.floor(azar() * l.length)];
     const lineas = r.cronica.map(g => ({ min: g.minuto, tipo: 'GOL', texto: `¡Gol de ${g.autor}!${g.nAsist ? ' Asistencia de ' + g.nAsist + '.' : ''} (${equipos[g.equipo === r.local ? 0 : 1].nombre})` }));
     const st = { tiros: [r.goles[0], r.goles[1]], puerta: [r.goles[0], r.goles[1]], corners: [0, 0], faltas: [0, 0], amarillas: [0, 0], rojas: [0, 0] };
@@ -212,8 +213,8 @@
       else if (que < 0.52) { st.corners[l]++; pon('CÓRNER', `Córner para ${equipos[l].nombre}. Lo saca ${a.nombre}.`); }
       else if (que < 0.75) pon('DUELO', elige([`${a.nombre} se marcha de ${d.nombre}.`, `${d.nombre} le roba la cartera a ${a.nombre}.`]));
       else if (que < 0.9) { st.faltas[o]++; pon('FALTA', `Falta de ${d.nombre} sobre ${a.nombre}.`); }
-      else if (que < 0.985) { st.faltas[o]++; st.amarillas[o]++; pon('AMARILLA', `Tarjeta amarilla para ${d.nombre}.`); }
-      else if (d.objeto !== 'tarjetaroja' && disponibles(equipos[o]) > 11 && !st.rojas[o]) { st.faltas[o]++; st.rojas[o]++; d.baja = { motivo: 'sanción', n: 1 }; pon('ROJA', `¡Roja directa a ${d.nombre}! Se pierde el próximo partido.`); }
+      else if (que < 0.985) { st.faltas[o]++; st.amarillas[o]++; tarjetas.push({ id: d.id }); pon('AMARILLA', `Tarjeta amarilla para ${d.nombre}.`); }
+      else if (d.objeto !== 'tarjetaroja' && disponibles(equipos[o]) > 11 && !st.rojas[o]) { st.faltas[o]++; st.rojas[o]++; d.baja = { motivo: 'sanción', n: 1 }; tarjetas.push({ id: d.id, roja: true }); pon('ROJA', `¡Roja directa a ${d.nombre}! Se pierde el próximo partido.`); }
     }
     // Cada titular puede lesionarse: más si llega cansado o es veterano. Como mucho una por equipo y partido.
     equipos.forEach(e => {
@@ -232,7 +233,7 @@
     const posesion = Math.round(50 + (azar() - 0.5) * 24);
     lineas.sort((a, b) => a.min - b.min);
     lineas.push({ min: 90, tipo: 'FINAL', texto: `¡Final del partido! ${r.goles[0]} - ${r.goles[1]}.` });
-    return { lineas, stats: Object.assign({ posesion: [posesion, 100 - posesion] }, st) };
+    return { lineas, tarjetas, stats: Object.assign({ posesion: [posesion, 100 - posesion] }, st) };
   }
 
   const api = { ESCENAS, avisar, actual, resolver, trasPartido, relato };

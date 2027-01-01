@@ -56,7 +56,7 @@
   const boton = (texto, accion, dato, clase, apagado) =>
     `<button class="${clase || ''}" data-a="${accion}" data-d="${dato === undefined ? '' : dato}" ${apagado ? 'disabled' : ''}>${texto}</button>`;
   /* Los colores de carta, con las medias de la referencia: oro desde 75 y morada desde 90. */
-  const rareza = b => b.media >= 90 ? 'leyenda' : b.media >= 75 && !(b.carta === 'plata' && b.media <= 80) ? 'oro' : b.media >= 70 ? 'plata' : 'bronce';
+  const rareza = b => b.media >= 90 ? 'leyenda' : b.media >= 75 ? 'oro' : b.media >= 70 ? 'plata' : 'bronce';
   /* Las fotos de los objetos, que pones tú con enlaces. */
   const FOTOS = 'faunagol.objetos';
   let fotos = null;
@@ -448,7 +448,7 @@
   function tablaSobre(e) {
     if (e.suerte !== undefined) return `<p>Ahora: <b>${e.suerte} %</b> de cartas buenas (puesto por ti).</p>`;
     const p = M.probabilidadesSobre(mundo), pc = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' %';
-    return [['comun', 'Común', '40–70'], ['inicial', 'Buena', '70–90'], ['epico', 'Épica', '80–90'], ['leyenda', 'Leyenda', '105–125']]
+    return [['comun', 'Común', '40–70'], ['inicial', 'Buena', '70–80'], ['epico', 'Épica', '75–80'], ['leyenda', 'Leyenda', '90–99']]
       .map(([k, n, medias]) => `<div class="fila linea"><span class="crece">${n} <span class="suave">media ${medias}</span></span><b>${pc(p[k])}</b></div>`).join('') +
       '<div class="suave">Por carta; cada sobre trae 3. Mejora según avanzan las jornadas y las temporadas.</div>';
   }
@@ -503,20 +503,6 @@
       `<div class="panel"><h2>Movimientos</h2>${e.libro.map(x => `<div class="fila linea"><span class="suave">${x.t}</span><span class="crece">${esc(x.concepto)}</span><b class="${x.cantidad < 0 ? 'menos' : 'mas'}">${x.cantidad > 0 ? '+' : ''}${eur(x.cantidad)}</b></div>`).join('') || '<div class="suave">Todavía no hay movimientos.</div>'}</div>`;
   }
 
-  /* Quién de la liga juega en Europa y la Supercopa esta temporada. */
-  const clubesDeLiga = () => mundo.equipos.filter(q => !q.extranjero).slice().sort((a, b) => b.humano - a.humano || a.nombre.localeCompare(b.nombre));
-  const selector = (dato, id) => `<select ${dato}>${clubesDeLiga().map(q => `<option value="${q.id}" ${q.id === id ? 'selected' : ''}>${q.humano ? '★ ' : ''}${esc(q.nombre)} · ${M.fuerza(q).media}</option>`).join('')}</select>`;
-  function panelEuropa() {
-    const p = M.plazasEuropa(mundo), fija = M.europaEmpezada(mundo);
-    return '<div class="panel"><h2>Quién juega en Europa</h2><div class="suave">' + (fija ? 'Ya ha empezado: no se puede cambiar hasta la temporada que viene.' : 'Elige antes de que empiece. A partir de la temporada que viene entran por clasificación: del 1.º al 5.º, 6.º y 7.º, y 8.º.') + '</div>' +
-      Object.keys(C.PLAZAS).map(k => `<label>${C.COPAS[k].nombre}</label>` + p[k].map((id, i) => fija ? `<div class="linea">${esc(mundo.equipos[id].nombre)}</div>` : selector(`data-plaza="${k}:${i}"`, id)).join('')).join('') + '</div>';
-  }
-  function panelSupercopa() {
-    if (mundo.ultimaTabla || M.supercopaEmpezada(mundo)) return '';
-    return '<div class="panel"><h2>Quién juega la Supercopa</h2><div class="suave">Solo esta primera temporada: después entran el 1.º y el 2.º de liga y los finalistas de la Copa del Rey.</div>' +
-      M.plazasSupercopa(mundo).map((id, i) => selector(`data-super="${i}"`, id)).join('') + '</div>';
-  }
-
   /* La fase de liga de una competición europea: tus partidos y la clasificación. */
   let tablaAbierta = '';
   function faseDeLiga(c, yo) {
@@ -527,23 +513,55 @@
     }).join('') + '</div>';
     const todo = tablaAbierta === c.id;
     const filas = t.map((x, i) => ({ x, i })).filter(f => todo || f.i < 8 || f.x.id === yo);
-    return mios + `<div class="panel"><div class="suave">Del 1.º al 8.º, a octavos (azul) · del 9.º al 24.º, al play-off (naranja).</div><table class="clasi"><tr><th>#</th><th class="nom-t">Club</th><th>PJ</th><th>DG</th><th>Pts</th></tr>` +
-      filas.map(({ x, i }) => `<tr class="${x.id === yo ? 'mia' : ''}" style="--club:${esc(mundo.equipos[x.id].color)}"><td><i class="pos ${i < 8 ? 'z-ch' : i < 24 ? 'z-eu' : 'z-de'}">${i + 1}</i></td><td class="nom-t">${escudo(mundo.equipos[x.id], 14)} ${nom(x.id)}</td><td>${x.pj}</td><td>${x.gf - x.gc}</td><td><b>${x.pts}</b></td></tr>`).join('') +
+    return mios + `<div class="panel"><div class="suave">Del 1.º al 8.º, a octavos (azul) · del 9.º al 24.º, al play-off (naranja).</div><table class="clasi"><tr><th>#</th><th class="nom-t">Club</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr>` +
+      filas.map(({ x, i }) => `<tr class="${x.id === yo ? 'mia' : ''}" style="--club:${esc(mundo.equipos[x.id].color)}"><td><i class="pos ${i < 8 ? 'z-ch' : i < 24 ? 'z-eu' : 'z-de'}">${i + 1}</i></td><td class="nom-t">${escudo(mundo.equipos[x.id], 14)} ${nom(x.id)}</td><td>${x.pj}</td><td>${x.g}</td><td>${x.emp}</td><td>${x.p}</td><td>${x.gf}</td><td>${x.gc}</td><td>${x.gf - x.gc}</td><td><b>${x.pts}</b></td></tr>`).join('') +
       '</table>' + boton(todo ? 'Ver menos' : 'Ver los 36', 'tablaEuropa', c.id, 'ancho') + '</div>';
   }
 
+  /* Los mejores de una competición. */
+  function podios(k) {
+    const panel = (t, dato) => `<div class="panel"><h2>${t}</h2>${M.lideres(mundo, k, dato, 5).map((x, i) => `<div class="fila linea"><span>${i + 1}.</span>${foto(x.b, 28)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.e.nombre)}</span></span><b>${x.v}</b></div>`).join('') || '<div class="suave">Todavía nadie.</div>'}</div>`;
+    return panel('⚽ Goleadores', 'goles') + panel('👟 Asistencias', 'asis') + panel('🧤 Porterías a cero', 'cero') + panel('🟨 Amarillas', 'am') + panel('🟥 Rojas', 'ro') +
+      boton('Ver estadísticas de los jugadores', 'statsDe', k, 'amarillo ancho');
+  }
+  function competicion(e, c) {
+    const x = C.COPAS[c.id], europea = !!C.PLAZAS[c.id];
+    const fechas = europea ? (mundo.calendario.length > 18 ? C.EUROPA.largas : C.EUROPA.fechas).slice(-(x.liga + 5)) : fechasDe(x);
+    const texto = europea ? `Fase de liga de ${x.liga} jornadas y eliminatorias. ${C.PLAZAS[c.id]} de tu liga y ${36 - C.PLAZAS[c.id]} clubes extranjeros.` :
+      c.id === 'rey' ? 'Juegan todos los equipos de la liga y los de segunda.' : 'Cuatro equipos: semifinales y final.';
+    return `<div class="gala-panel"><span class="rotulo">${x.nombre}</span>` +
+      `<p>Tras las jornadas ${fechas.join(', ')} · ${eur(x.ronda)} por ${europea ? 'victoria' : 'ronda'}, ${eur(x.titulo)} al campeón</p><p>${texto}</p>` +
+      (c.liga ? faseDeLiga(c, e.id) : '') + (c.liga && c.ronda < c.liga.length ? '' : window.Gala.cuadro(mundo, c, e.id)) + '</div>' + podios(c.id);
+  }
+  /* Una pestaña por competición; de entrada, la que juega tu club. */
+  function porCompeticion(e, lista) {
+    const juego = c => (c.equipos || []).includes(e.id) || (c.vivos || []).includes(e.id);
+    const c = lista.find(x => x.id === sub) || lista.find(juego) || lista[0];
+    if (!c) return '<div class="panel suave">Todavía no se ha sorteado.</div>';
+    return `<div class="pestanas">${lista.map(x => boton(C.COPAS[x.id].nombre, 'sub', x.id, x === c ? 'amarillo' : '')).join('')}</div>` + competicion(e, c);
+  }
+  const vistaEuropa = e => titulo('liga', 'Europa') + porCompeticion(e, mundo.copas.filter(c => C.PLAZAS[c.id]));
+
   function vistaCopas(e) {
-    return titulo('liga', 'Copas') + panelEuropa() + panelSupercopa() + mundo.copas.map(c => {
-      const x = C.COPAS[c.id], europea = !!C.PLAZAS[c.id];
-      const fechas = europea ? (mundo.calendario.length > 18 ? C.EUROPA.largas : C.EUROPA.fechas).slice(-(x.liga + 5)) : fechasDe(x);
-      const texto = europea ? `Fase de liga de ${x.liga} jornadas y eliminatorias. ${C.PLAZAS[c.id]} de tu liga y ${36 - C.PLAZAS[c.id]} clubes extranjeros.` :
-        c.id === 'rey' ? 'Juegan todos los equipos de la liga y los de segunda.' : 'Cuatro equipos: semifinales y final.';
-      return `<div class="gala-panel"><span class="rotulo">${x.nombre}</span>` +
-        `<p>Tras las jornadas ${fechas.join(', ')} · ${eur(x.ronda)} por ${europea ? 'victoria' : 'ronda'}, ${eur(x.titulo)} al campeón</p><p>${texto}</p>` +
-        (c.liga ? faseDeLiga(c, e.id) : '') + (c.liga && c.ronda < c.liga.length ? '' : window.Gala.cuadro(mundo, c, e.id)) + '</div>';
-    }).join('') +
+    return titulo('liga', 'Copas') + porCompeticion(e, mundo.copas.filter(c => !C.PLAZAS[c.id])) +
       `<div class="panel"><h2>Tu vitrina</h2>${(e.copas || []).map(t => `<div>🏆 ${t.nombre} · temporada ${t.temporada}</div>`).join('') || '<div class="suave">Todavía vacía.</div>'}</div>` +
       ((mundo.premios || []).length ? `<div class="panel"><h2>Gala de premios</h2>${mundo.premios.map(p => `<div class="linea">T${p.temporada}: Balón de Oro ${esc(p.balon)} · Bota de Oro ${esc(p.bota)} (${p.goles})${p.nominados ? `<div class="suave">Nominados: ${p.nominados.map(x => esc(x.nombre)).join(', ')}</div>` : ''}${p.once ? `<div class="suave">Once ideal: ${p.once.map(x => esc(x.nombre)).join(', ')}</div>` : ''}</div>`).join('')}</div>` : '');
+  }
+
+  /* Estadísticas de los jugadores de un club, en una competición o en todas. */
+  let statsComp = 'todo', statsClub = null, statsOrden = 'nota';
+  const COLUMNAS = [['media', 'Med'], ['nota', 'Nota'], ['pj', 'PJ'], ['goles', '⚽'], ['asis', '👟'], ['am', '🟨'], ['ro', '🟥'], ['enc', 'GC'], ['cero', 'P0']];
+  function vistaStats(e) {
+    const club = mundo.equipos[statsClub] || e;
+    const comps = [['todo', 'Todo'], ['liga', 'Liga']].concat(Object.entries(C.COPAS).map(([k, x]) => [k, x.nombre]));
+    const filas = club.plantilla.map(b => ({ b, d: Object.assign(M.datosDe(b, statsComp), { media: b.media }) }))
+      .sort((x, y) => (y.d[statsOrden] || 0) - (x.d[statsOrden] || 0) || y.b.media - x.b.media);
+    return titulo('finanzas', 'Estadísticas') +
+      `<div class="pestanas">${comps.map(([k, t]) => boton(t, 'statsComp', k, k === statsComp ? 'amarillo' : '')).join('')}</div>` +
+      `<select id="statsClub">${mundo.equipos.slice().sort((a, b) => (b === e) - (a === e) || b.humano - a.humano || a.nombre.localeCompare(b.nombre)).map(q => `<option value="${q.id}" ${q === club ? 'selected' : ''}>${q === e ? '★ ' : ''}${esc(q.nombre)}</option>`).join('')}</select>` +
+      `<div class="panel stats"><table class="clasi"><tr><th class="nom-t">Jugador</th>${COLUMNAS.map(([k, t]) => `<th><button class="enlace ${k === statsOrden ? 'puesto-orden' : ''}" data-a="statsOrden" data-d="${k}">${t}</button></th>`).join('')}</tr>` +
+      filas.map(({ b, d }) => `<tr><td class="nom-t">${esc(b.nombre)} <span class="suave">${M.rolDe(b)}</span></td>${COLUMNAS.map(([k]) => `<td${k === statsOrden ? ' class="orden"' : ''}>${k === 'nota' ? (d.nota === null ? '–' : String(d.nota).replace('.', ',')) : d[k]}</td>`).join('')}</tr>`).join('') +
+      '</table><div class="suave">Toca una columna para ordenar. Nota: media de sus partidos · GC: goles encajados estando en el campo · P0: porterías a cero (porteros y defensas).</div></div>';
   }
 
   function premio(r, goles) {
@@ -956,6 +974,7 @@
   }
 
   const NOTAS = [
+    ['113.0', 'Europa separada de las copas, estadísticas por competición y el descanso sin partido recupera como un partido.'],
     ['112.0', 'Al jugar un partido salen al momento las notas, el dinero y el resumen.'],
     ['111.0', 'La barra de energía enseña el máximo y se pone naranja o roja según el cansancio.'],
     ['110.0', 'Los partidos se simulan al momento y los equipos de la máquina también se cansan, se lesionan y ven rojas.'],
@@ -1153,7 +1172,7 @@
 
   const VISTAS = {
     inicio: ['Inicio', vistaInicio], formacion: ['Formación', vistaFormacion], plantilla: ['Plantilla', vistaPlantilla], entreno: ['Entreno', vistaEntreno],
-    calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], copas: ['Copas', vistaCopas], eventos: ['Eventos', vistaEventos], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
+    calendario: ['Calendario', vistaCalendario], liga: ['Liga', vistaLiga], europa: ['Europa', vistaEuropa], copas: ['Copas', vistaCopas], estadisticas: ['Estadísticas', vistaStats], eventos: ['Eventos', vistaEventos], mercado: ['Mercado', vistaMercado], tienda: ['Tienda', vistaTienda],
     estadio: ['Estadio', vistaEstadio], finanzas: ['Finanzas', vistaFinanzas], cantera: ['Cantera', vistaCantera], album: ['Álbum', vistaAlbum],
     redes: ['Redes', vistaRedes], correo: ['Correo', vistaCorreo], novedades: ['Novedades', vistaNovedades], editor: ['Editor', vistaEditor]
   };
@@ -1162,7 +1181,7 @@
     P.parar();
     G.parar();
     const cambiados = M.ajustarRivales(mundo);     // al empezar temporada o al sumarse una cuenta
-    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo), M.cobrarMegapiedras(mundo), M.devolverCaramelos(mundo)].some(Boolean);
+    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo), M.cobrarMegapiedras(mundo), M.devolverCaramelos(mundo), M.ponerStatsAtrasadas(mundo)].some(Boolean);
     if (M.sortearCopas(mundo) || cambiados || atrasadas) guardar();
     const e = yo === null ? null : mundo.equipos[yo];
     if (e) { M.sobreGratis(e, Date.now()); guardar(); }
@@ -1175,7 +1194,7 @@
     else {
       const sinLeer = e.correo.filter(x => !x.leido).length;
       h = cabecera(e) + VISTAS[pantalla][1](e) + guia(e) + '<nav>' + Object.entries(VISTAS).map(([k, [t]]) =>
-        boton(A.icono({ editor: 'album', copas: 'liga', eventos: 'liga', novedades: 'correo' }[k] || k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
+        boton(A.icono({ editor: 'album', europa: 'liga', estadisticas: 'finanzas', copas: 'liga', eventos: 'liga', novedades: 'correo' }[k] || k, 30) + t + (k === 'correo' && sinLeer ? `<i class="globito">${sinLeer}</i>` : ''), 'ir', k, k === pantalla ? 'activo' : '')).join('') + '</nav>';
     }
     const nav = app.querySelector('nav'), desliz = nav ? nav.scrollLeft : 0;
     app.innerHTML = h;
@@ -1344,7 +1363,7 @@
       '</div>' + boton('Cerrar', 'cerrar', '', 'ancho') + '</div>');
   }
 
-  const abrirSesion = id => { yo = id; pantalla = 'inicio'; entrando = null; sub = ''; };
+  const abrirSesion = id => { yo = id; pantalla = 'inicio'; entrando = null; sub = ''; statsClub = null; };
   const cerrarSesion = () => { yo = null; pantalla = 'cuentas'; entrando = null; };
   const valorDe = id => document.getElementById(id).value;
 
@@ -1495,6 +1514,9 @@
         break;
       }
       case 'sub': sub = d; break;
+      case 'statsComp': statsComp = d; break;
+      case 'statsOrden': statsOrden = d; break;
+      case 'statsDe': statsComp = d; statsClub = e.id; pantalla = 'estadisticas'; arriba = true; break;
       case 'guardarAjuste': error = guardarAjuste(id); if (!error) avisar('Guardado.'); break;
       case 'quitarAjuste': { const antes = D.especie(id).tipo; delete ajustes[id]; localStorage.setItem(AJUSTES, JSON.stringify(ajustes)); D.ajustes(ajustes); M.aplicarAjuste(mundo, id, antes); break; }
       case 'ajustar': ajustando = id; cerrarModal(); pantalla = 'editor'; arriba = true; break;
@@ -1609,19 +1631,6 @@
     if (campo && campo !== 'img' && borrador) borrador[campo] = campo === 'a' ? Number(ev.target.value) : ev.target.value;
   });
   document.addEventListener('change', ev => {
-    if (ev.target.dataset && ev.target.dataset.plaza) {
-      const [comp, i] = ev.target.dataset.plaza.split(':');
-      const mal = M.ponerPlaza(mundo, comp, Number(i), Number(ev.target.value));
-      if (mal) avisar(mal); else guardar();
-      pintar();
-      return;
-    }
-    if (ev.target.dataset && ev.target.dataset.super !== undefined) {
-      const mal = M.ponerSupercopa(mundo, Number(ev.target.dataset.super), Number(ev.target.value));
-      if (mal) avisar(mal); else guardar();
-      pintar();
-      return;
-    }
     if (ev.target.id === 'copia' && ev.target.files[0]) {
       const lector = new FileReader();
       lector.onload = () => {
@@ -1651,6 +1660,7 @@
     else if (t.id === 'capitan') e.capitan = Number(t.value);
     else if (t.id === 'stat') entrenoStat = t.value;
     else if (t.id === 'granRival') e.rival = Number(t.value);
+    else if (t.id === 'statsClub') statsClub = Number(t.value);
     else if (t.id === 'comodin') {
       // Vale para la especie entera: todos los que tengas de ella, en cualquier cuenta.
       const b2 = e.plantilla.find(x => x.id === Number(t.dataset.b));

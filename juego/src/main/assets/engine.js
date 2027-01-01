@@ -434,7 +434,7 @@
   }
 
   function nuevoMundo(semilla) {
-    const m = { version: 7, enMiles: true, sobresRef: true, copas: C.nuevas(), megasDePago: true, caramelos: true, turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
+    const m = { version: 7, enMiles: true, sobresRef: true, copas: C.nuevas(), megasDePago: true, caramelos: true, statsComp: true, turnos: [], ronda: null, noticias: [], pujas: [], semilla: semilla | 0, ultimoId: 0, temporada: 1, jornada: 0, equipos: [],
       calendario: [], resultados: [], historial: [] };
     CLUBES.forEach(n => m.equipos.push(crearEquipo(m, n, entero(m, 50, 60))));
     m.calendario = crearCalendario(m.equipos.map(q => q.id));
@@ -2058,7 +2058,10 @@
         const inspiracion = ((b.id * 37 + ((m.reloj || 0) + 1) * 101) % 31 - 15) / 10;   // no gasta el azar de la partida
         const juego = Math.sign(dif) + acotar(dif, -3, 3) * 0.3 + (atras ? (encajados ? -0.6 * encajados : min >= 60 ? 1.5 : 0.5) : 0) + (b.media - nivel) / 12 + inspiracion;
         const nota = Math.round(acotar(5.5 + juego * (0.4 + 0.6 * min / 90) + goles * 1.7 + asist * 0.8, 0, 10) * 10) / 10;
-        s.pj++; s.goles += goles; s.nota += nota; if (atras && !encajados && min >= 60) s.cero++;
+        const cero = atras && !encajados && min >= 60 ? 1 : 0;
+        s.pj++; s.goles += goles; s.nota += nota; s.cero += cero; s.enc = (s.enc || 0) + encajados;
+        const t = deComp(b, r.copa || 'liga');
+        t.pj++; t.goles += goles; t.asis += asist; t.nota += nota; t.cero += cero; t.enc += encajados;
         s.ult = [nota].concat(s.ult).slice(0, 5);
         return { nombre: b.nombre, nota, goles, asist, min };
       });
@@ -2079,6 +2082,33 @@
   }
 
   /* Lo de esta temporada y lo acumulado desde que se apunta. */
+  const VACIA = () => ({ pj: 0, goles: 0, asis: 0, nota: 0, cero: 0, enc: 0, am: 0, ro: 0 });
+  const deComp = (b, k) => (b.comp = b.comp || {})[k] || (b.comp[k] = VACIA());
+  /* Lo de esta temporada en una competición ('todo' las junta). */
+  function datosDe(b, k) {
+    const s = !k || k === 'todo' ? Object.assign(VACIA(), b.est, { goles: b.goles || 0, asis: b.asis || 0 }) : Object.assign(VACIA(), (b.comp || {})[k]);
+    return Object.assign(s, { nota: s.pj ? Math.round(s.nota / s.pj * 10) / 10 : null });
+  }
+  /* Los primeros de una competición en un dato, contando todos los clubes. */
+  function lideres(m, k, dato, n) {
+    const l = [];
+    m.equipos.forEach(e => e.plantilla.forEach(b => { const v = datosDe(b, k)[dato]; if (v) l.push({ b, e, v }); }));
+    return l.sort((x, y) => y.v - x.v || y.b.media - x.b.media || x.b.id - y.b.id).slice(0, n || 10);
+  }
+  /* Goles y asistencias por competición de lo jugado antes de apuntarlos aparte. */
+  function ponerStatsAtrasadas(m) {
+    if (m.statsComp) return false;
+    m.statsComp = true;
+    const quien = new Map();
+    m.equipos.forEach(e => e.plantilla.forEach(b => quien.set(b.id, b)));
+    m.resultados.forEach(r => r.cronica.forEach(g => {
+      if (quien.has(g.id)) deComp(quien.get(g.id), 'liga').goles++;
+      if (quien.has(g.asist)) deComp(quien.get(g.asist), 'liga').asis++;
+    }));
+    (m.copas || []).forEach(c => Object.entries(c.goleadores || {}).forEach(([id, n]) => { const b = quien.get(Number(id)); if (b) deComp(b, c.id).goles = n; }));
+    return true;
+  }
+
   function estadisticas(b) {
     const s = b.est || { pj: 0, goles: 0, nota: 0, cero: 0, ult: [] }, h = b.hist || { pj: 0, goles: 0, nota: 0 };
     const media = (suma, n) => n ? Math.round(suma / n * 10) / 10 : null;
@@ -2174,6 +2204,12 @@
       });
     const eq = [m.equipos[r.local], m.equipos[r.visitante]];
     const relato = H.relato(m, r, eq, dado);  // también reparte lesiones y rojas, a la máquina igual que a ti
+    (relato.tarjetas || []).forEach(t => {
+      const b = eq[0].plantilla.concat(eq[1].plantilla).find(x => x.id === t.id);
+      if (!b) return;
+      const k = t.roja ? 'ro' : 'am';
+      [b.est || (b.est = { pj: 0, goles: 0, nota: 0, cero: 0, ult: [] }), deComp(b, r.copa || 'liga')].forEach(s => { s[k] = (s[k] || 0) + 1; });
+    });
     if (eq.some(x => x.humano)) r.relato = relato;
     else delete r.cambios;                   // para que la partida no engorde
     r.asentado = true;
@@ -2212,7 +2248,10 @@
     m.equipos.forEach(q => { if (!emparejados.some(p => p.includes(q.id))) delete q.resumen; });
     // Quien no juega este turno descansa.
     const juegan = new Set([].concat(...cruces(m)));
-    m.equipos.forEach(e => { if (!juegan.has(e.id)) e.plantilla.forEach(b => { b.energia = Math.min(100, b.energia + 15); }); });
+    m.equipos.forEach(e => { if (!juegan.has(e.id)) e.plantilla.forEach(b => {
+      b.energia = Math.min(100, b.energia + 38 + (e.estadio ? e.estadio.instalaciones * 2 : 0));
+      if (b.baja && b.baja.motivo === 'lesión' && --b.baja.n <= 0) delete b.baja;       // las sanciones se cumplen jugando
+    }); });
     m.equipos.forEach(e => { e.listo = false; });
     if (copa) {
       campeones.forEach(x => m.noticias.unshift(`¡${m.equipos[x.equipo].nombre} gana la ${C.COPAS[x.id].nombre}!`));
@@ -2334,6 +2373,7 @@
         const titular = e.titulares.includes(b.id);
         b.edad++;
         if (b.est) { const h = b.hist || { pj: 0, goles: 0, nota: 0 }; b.hist = { pj: h.pj + b.est.pj, goles: h.goles + b.goles, asis: (h.asis || 0) + (b.asis || 0), nota: h.nota + b.est.nota }; delete b.est; }
+        delete b.comp;
         b.asis = 0;
         cambiarForma(b, -(b.forma || 0));
         b.goles = 0;
@@ -2357,7 +2397,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, simularMio, cobrarMegapiedras, devolverCaramelos, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, llegarOfertas, responderOferta, PLAZO_OFERTA, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, simularMio, datosDe, lideres, ponerStatsAtrasadas, cobrarMegapiedras, devolverCaramelos, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, llegarOfertas, responderOferta, PLAZO_OFERTA, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

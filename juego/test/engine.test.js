@@ -1216,3 +1216,26 @@ test('cada partido se anota una sola vez, y en copa el título se da al momento'
   }
   assert.ok(copas > 0);
 });
+
+test('estadísticas por competición, tarjetas, y descanso completo para quien no juega', () => {
+  const m = M.nuevoMundo(143), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  let descansos = 0;
+  for (let i = 0; i < 40 && m.temporada === 1; i++) {
+    M.sortearCopas(m);
+    if (!M.enTurno(m, e.id)) {
+      e.plantilla.forEach(b => { b.energia = 20; });
+      e.plantilla[0].baja = { motivo: 'lesión', n: 3 };
+      e.plantilla[1].baja = { motivo: 'sanción', n: 1 };
+      e.listo = true; M.jugarJornada(m); descansos++;
+      assert.ok(e.plantilla.every(b => b.energia === 58 + e.estadio.instalaciones * 2));
+      assert.strictEqual(e.plantilla[0].baja.n, 2);
+      assert.strictEqual(e.plantilla[1].baja.n, 1);
+      delete e.plantilla[0].baja; delete e.plantilla[1].baja;
+    } else { e.listo = true; M.jugarJornada(m); }
+  }
+  assert.ok(descansos > 0);
+  if (m.temporada !== 1) return;
+  const b = M.lideres(m, 'liga', 'pj', 1)[0].b;
+  assert.ok(M.datosDe(b, 'liga').pj > 0 && M.datosDe(b, 'todo').pj >= M.datosDe(b, 'liga').pj);
+  assert.ok(M.lideres(m, 'todo', 'am').length && M.lideres(m, 'champions', 'goles').length && M.lideres(m, 'liga', 'enc').length);
+});
