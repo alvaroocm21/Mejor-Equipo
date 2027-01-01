@@ -2215,6 +2215,16 @@
     r.asentado = true;
   }
 
+  /* Partidos ya jugados que se quedaron sin anotar (de antes de anotarse al momento). */
+  function asentarPendientes(m) {
+    const pendientes = (m.jugados || []).filter(r => !r.asentado);
+    pendientes.forEach(r => {
+      delete r.onces;
+      asentar(m, r, cruces(m).findIndex(p => p.includes(r.local)));
+    });
+    return pendientes.length > 0;
+  }
+
   function jugarJornada(m) {
     if (!todosListos(m)) return null;
     m.equipos.forEach(e => { if (e.humano && (!e.objetivo || e.objetivo.temporada !== m.temporada)) e.objetivo = { temporada: m.temporada, puesto: esperado(m, e) }; });
@@ -2397,7 +2407,7 @@
 
   const api = { TIPOS, PUESTOS, FORMACIONES, huecos, vecinos, quimica, nivelQuimica, extraQuimica, seEntienden, cambiarFormacion, atributos, crearEspecial, hacerGrande, renombrarClub, autoAlinear, simularPartido, METAS, metaLikes, cobrarMeta, cambiarForma, entrenarLinea, alCofre, delCofre, canjear, CODIGOS, MAX_COFRE, claveJornada, abrirSobre, sobreGratis, decidirCarta, triturado, migrar, TACTICAS, EVENTOS, MAX_PERFILES, nacionales, empezarLiga20, MAX_PLANTILLA, nuevoMundo, crearPerfil, borrarPerfil,
     autoAlinear, ponerTitular, once, fuerza, valor, sueldo, fichar, vender, entrenar, simularEntrenos, enVenta, evolucionar, crearBicho,
-    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, simularMio, datosDe, lideres, ponerStatsAtrasadas, cobrarMegapiedras, devolverCaramelos, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, llegarOfertas, responderOferta, PLAZO_OFERTA, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
+    aplicarAjuste, usarPrisma, anadirPropia, ficharPropias, soloPropias, tiposDe, ponerMedia, rango, PAPELES, papelDe, papelNatural, darPapel, animoDe, ponerNotasAtrasadas, ponerAsistenciasAtrasadas, simularMio, asentarPendientes, datosDe, lideres, ponerStatsAtrasadas, cobrarMegapiedras, devolverCaramelos, darTera, quitarTera, PRECIO_TERA, datoObjeto, nombreMega, claveMega, esMega, todasLasMegas, PRECIO_MEGAPIEDRA, asistentes, sortearCopas, plazasEuropa, ponerPlaza, europaEmpezada, plazasSupercopa, ponerSupercopa, supercopaEmpezada, estadisticas, banquillo, paraPuesto, ajustarRivales, umbrales, moverReserva, reiniciarTodo, mediaPedida, probabilidadesSobre, llegarOfertas, responderOferta, PLAZO_OFERTA, pedirTraspasos, abrirTraspaso, responderTraspaso, ficharTraspaso, quiereIrse, pedirCesion, prestar, devolverCesiones, prestadosDe, cedible, cuotaCesion, cuotaPrestamo, sueldoNormal, negociar, responderSubida, pedirSubida, puedeHablar, ganasDeAceptar, esComodin, eur, venta, compra, empezarCon, objetivoDe, premioObjetivo, castigo, rolDe, fijarRoles, mediaEn, cumplirAnos, esperado, reparto, hayMegas, megaDe, megasDe, renombrar, AREAS, NIVEL_MAX, MEDICINAS, OBJETOS, objetoDe, PRECIO_PIEDRA, PRECIO_SOBRE, nivelEstadio, fase, aforo, patrocinador, costeArea, mejorarEstadio,
     comprar, usarMedicina, usarPiedra, equipar, pujar, clausula, pagarClausula, subirJuvenil, bajarACantera, cofreACantera, echarDeCantera, MAX_CANTERA, goleadores, claveJornada, clasificacion,
     todosListos, enTurno, rivalDe, partidoJugado, registrarPartido, jugarJornada, resolverEvento, textoEvento };
   if (typeof module !== 'undefined') module.exports = api; else root.Motor = api;

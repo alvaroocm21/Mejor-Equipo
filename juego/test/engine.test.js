@@ -1239,3 +1239,19 @@ test('estadísticas por competición, tarjetas, y descanso completo para quien n
   assert.ok(M.datosDe(b, 'liga').pj > 0 && M.datosDe(b, 'todo').pj >= M.datosDe(b, 'liga').pj);
   assert.ok(M.lideres(m, 'todo', 'am').length && M.lideres(m, 'champions', 'goles').length && M.lideres(m, 'liga', 'enc').length);
 });
+
+test('un partido jugado sin anotar (versión anterior) se anota una sola vez', () => {
+  const m = M.nuevoMundo(144), e = M.crearPerfil(m, 'Uno', '#000000', '').equipo;
+  M.crearPerfil(m, 'Dos', '#ffffff', '');
+  e.listo = true; M.jugarJornada(m);
+  m.equipos.forEach(q => { q.listo = false; });
+  M.sortearCopas(m);
+  const rival = M.rivalDe(m, e.id).rival;
+  const viejo = { dif: 0, marcador: 'viejo', rival: '', movimientos: [], total: 0, notas: [] };
+  e.resumen = viejo; e.listo = true;
+  (m.jugados = []).push({ local: e.id, visitante: rival, goles: [2, 0], cronica: [], cambios: [], onces: {} });
+  const dinero = e.dinero;
+  assert.strictEqual(M.asentarPendientes(m), true);
+  assert.ok(e.resumen !== viejo && e.resumen.marcador === '2 - 0' && e.dinero !== dinero && m.jugados[0].relato);
+  assert.strictEqual(M.asentarPendientes(m), false);
+});

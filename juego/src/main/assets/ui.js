@@ -974,6 +974,7 @@
   }
 
   const NOTAS = [
+    ['114.0', 'Los partidos simulados antes de actualizar ya muestran su dinero y sus notas, y junto a Ver partido está Ver estadísticas.'],
     ['113.0', 'Europa separada de las copas, estadísticas por competición y el descanso sin partido recupera como un partido.'],
     ['112.0', 'Al jugar un partido salen al momento las notas, el dinero y el resumen.'],
     ['111.0', 'La barra de energía enseña el máximo y se pone naranja o roja según el cansancio.'],
@@ -1149,7 +1150,7 @@
         (r.penaltis ? `<div class="marcador suave">Penaltis ${r.penaltis[0]} - ${r.penaltis[1]} · pasa ${nombre(r.pasa)}</div>` : '');
       if (mio) h += r.cronica.map(g => [g.minuto, `⚽ ${esc(g.autor)} (${nombre(g.equipo)})${g.nAsist ? ` · 👟 ${esc(g.nAsist)}` : ''}`]).concat((r.cambios || []).map(c => [c.minuto, `🔁 Entra ${esc(c.nEntra)} por ${esc(c.nSale)} (${nombre(c.equipo)})`]))
         .sort((a, b) => a[0] - b[0]).map(([min, t]) => `<div class="suave">${min}' ${t}</div>`).join('') +
-        (r.relato ? boton('Minuto a minuto', 'relato', i, 'ancho') : '') + boton('▶ Ver partido', 'ver', i, 'verde ancho');
+        (r.relato ? boton('📊 Ver estadísticas', 'relato', i, 'amarillo ancho') : '') + boton('▶ Ver partido', 'ver', i, 'verde ancho');
       h += '</div>';
     });
     const resumenes = mundo.equipos.filter(e => e.humano && e.resumen && ultima.some(r => r.local === e.id || r.visitante === e.id)).map(e => {
@@ -1181,7 +1182,7 @@
     P.parar();
     G.parar();
     const cambiados = M.ajustarRivales(mundo);     // al empezar temporada o al sumarse una cuenta
-    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo), M.cobrarMegapiedras(mundo), M.devolverCaramelos(mundo), M.ponerStatsAtrasadas(mundo)].some(Boolean);
+    const atrasadas = [M.ponerNotasAtrasadas(mundo), M.ponerAsistenciasAtrasadas(mundo), M.cobrarMegapiedras(mundo), M.devolverCaramelos(mundo), M.ponerStatsAtrasadas(mundo), M.asentarPendientes(mundo)].some(Boolean);
     if (M.sortearCopas(mundo) || cambiados || atrasadas) guardar();
     const e = yo === null ? null : mundo.equipos[yo];
     if (e) { M.sobreGratis(e, Date.now()); guardar(); }
