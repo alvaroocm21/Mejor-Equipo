@@ -1294,3 +1294,16 @@ test('roles pactados: el ego manda lo que piden, aceptar lo pedido es seguro y n
   for (let i = 0; i < 60 && !e.exige; i++) { m.jornada++; M.pedirRol(m, e); }
   assert.ok(e.exige);
 });
+
+test('todos acaban con rol aunque no cedan, y cada cuenta recibe sus sucesos en partidos distintos', () => {
+  const m = M.nuevoMundo(147);
+  const cuentas = ['A', 'B', 'C', 'D', 'E', 'F'].map(n => M.crearPerfil(m, n, '#000000', '').equipo);
+  const e = cuentas[0];
+  e.plantilla.forEach(b => assert.ok(!M.negociarRol(m, e, b.id, 'suplente').error && b.papel));
+  assert.ok(e.plantilla.every(b => b.papel === 'suplente' || b.papel === M.exigencia(e, b).papel));
+  for (let i = 0; i < 6; i++) { M.sortearCopas(m); cuentas.forEach(q => { q.listo = true; q.escenas = []; }); M.jugarJornada(m); }
+  ['flechazo', 'visita', 'clausulas', 'nota'].forEach(id => {
+    const cuando = cuentas.map(q => q.plan[id]).filter(x => x !== undefined);
+    assert.strictEqual(new Set(cuando).size, cuando.length, id);
+  });
+});

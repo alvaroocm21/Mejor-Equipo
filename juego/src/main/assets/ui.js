@@ -319,7 +319,8 @@
         (o.regateada ? '' : boton('Pedir un 15 % más', 'oferta', b.id + ':pedir', 'amarillo ancho')) +
         boton('Rechazar', 'oferta', b.id + ':no', 'rojo ancho') + '</div>';
     });
-    const exige = e.exige && e.plantilla.find(b => b.id === e.exige.id);
+    if (sinRol(e).length) h += `<div class="panel"><h2>🗣 Roles de la plantilla</h2><div class="suave">Negocia con cada uno qué papel tendrá.</div>${botonRoles(e)}</div>`;
+    const exige = e.plantilla.find(b => e.exige && b.id === e.exige.id);
     if (exige) h += `<div class="panel"><h2>🗣 ${esc(exige.nombre)} quiere hablar de su rol</h2><div class="fila">${foto(exige, 56)}<div class="crece"><b>${esc(exige.nombre)}</b><div class="suave">${M.rolDe(exige)} · ${exige.media} · ego ${egoTexto(exige)}</div></div></div>` +
       `<p>Pide ser <b>${M.PAPELES[M.exigencia(e, exige).papel].nombre}</b>.</p>${boton('Negociar', 'rol', exige.id, 'amarillo ancho')}</div>`;
     const pide = e.pide && e.plantilla.find(b => b.id === e.pide.id);
@@ -398,7 +399,7 @@
 
   function vistaPlantilla(e) {
     const lista = e.plantilla.slice().sort((a, b) => b.media - a.media);
-    return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div><br>` +
+    return titulo('plantilla', 'Plantilla') + `<div class="panel"><div class="suave">${e.plantilla.length}/${M.MAX_PLANTILLA} · toca una carta para ver su ficha</div>${botonRoles(e)}<br>` +
       `<div class="rejilla">${lista.map(b => boton(carta(b) + `<div class="suave">${b.papel ? M.PAPELES[b.papel].nombre : 'Pide ' + M.PAPELES[M.papelDe(e, b)].nombre}<br>cobra ${eur(M.sueldo(b))}${b.cedido ? '<br>cedido' : ''}</div>`, 'ficha', b.id, 'sinmarco')).join('')}</div></div>` +
       tablaEstadisticas(e) +
       (M.prestadosDe(mundo, e).length ? `<div class="panel"><h2>Cedidos fuera</h2><div class="suave">Vuelven al acabar la temporada.</div>${M.prestadosDe(mundo, e).map(x => `<div class="fila linea">${foto(x.b, 32)}<span class="crece">${esc(x.b.nombre)} <span class="suave">${esc(x.en.nombre)}</span></span><b>${x.b.media}</b></div>`).join('')}</div>` : '') +
@@ -989,6 +990,7 @@
   }
 
   const NOTAS = [
+    ['118.0', 'Negocia el rol de toda la plantilla (si no ceden, se quedan con lo que piden) y cada cuenta recibe sus propios sucesos.'],
     ['117.0', 'Al jugar Champions u otra copa, en los resultados sale su clasificación o su cuadro, no la de liga.'],
     ['116.0', 'Los roles ya no se ponen a mano: cada jugador tiene su ego, pide un rol y lo negocias con él.'],
     ['115.0', 'Al jugar tu partido se actualizan al momento la clasificación, tu mercado, pujas, cantera, ofertas y copas.'],
@@ -1277,10 +1279,13 @@
       (b.papel ? `Pactado: <b>${nombre(b.papel)}</b>. Espera ${M.PAPELES[b.papel].espera}.` : '<span class="menos">Todavía no habéis pactado su rol.</span>') + '</p>' +
       boton(puede ? 'Negociar su rol' : 'Rol: ya habéis hablado hace poco', 'rol', b.id, 'amarillo ancho', !puede);
   }
+  const sinRol = e => e.plantilla.filter(b => !b.papel).sort((a, b) => b.media - a.media);
+  let enCola = false;
+  const botonRoles = e => { const n = sinRol(e).length; return n ? boton(`🗣 Negociar roles (${n} sin rol)`, 'roles', '', 'amarillo ancho') : ''; };
   function rolModal(e, b) {
     const x = M.exigencia(e, b);
     const ganas = p => p >= 1 ? 'seguro' : p >= 0.6 ? 'probable' : p >= 0.3 ? 'difícil' : 'casi imposible';
-    abrirModal(`<div class="panel"><h2>Rol de ${esc(b.nombre)}</h2><p>Ego: <b>${egoTexto(b)}</b><br>Pide ser <b>${M.PAPELES[x.papel].nombre}</b>: ${x.motivos.join(', ')}.</p>` +
+    abrirModal(`<div class="panel"><h2>Rol de ${esc(b.nombre)}</h2><p>Ego: <b>${egoTexto(b)}</b><br>Pide ser <b>${M.PAPELES[x.papel].nombre}</b>: ${x.motivos.join(', ')}.<br><span class="suave">Si no cede, se queda con lo que pide.</span></p>` +
       Object.entries(M.PAPELES).filter(([k]) => k !== 'promesa' || b.edad <= 21).map(([k, p]) => {
         const sin = M.ganasDeRol(e, b, k), con = M.ganasDeRol(e, b, k, true);
         return boton(`${p.nombre} <small>· ${ganas(sin)}</small>`, 'pactar', `${b.id}:${k}`, 'ancho') +
@@ -1609,10 +1614,17 @@
       case 'pujar': error = M.pujar(mundo, e, id, Number(valorDe('puja' + d))); if (!error) avisar('Puja enviada.'); break;
       case 'especie': especieModal(e, id); return;
       case 'rival': visto = 0; rivalModal(e, mundo.equipos[id]); return;
-      case 'rol': rolModal(e, e.plantilla.find(x => x.id === id)); return;
+      case 'roles': enCola = true; if (sinRol(e).length) rolModal(e, sinRol(e)[0]); return;
+      case 'rol': enCola = false; rolModal(e, e.plantilla.find(x => x.id === id)); return;
       case 'pactar': {
         const [quien, k, s] = d.split(':'), r = M.negociarRol(mundo, e, Number(quien), k, !!s);
-        cerrarModal(); if (r.error) error = r.error; else avisar(r.texto); break;
+        cerrarModal();
+        if (r.error) { error = r.error; break; }
+        if (!enCola) { avisar(r.texto); break; }
+        guardar(); pintar();
+        const quedan = sinRol(e);
+        abrirModal(`<div class="panel" style="text-align:center"><p>${esc(r.texto)}</p>${quedan.length ? boton(`Siguiente (quedan ${quedan.length})`, 'roles', '', 'amarillo ancho') : '<p><b>Todos tienen ya su rol.</b></p>'}${boton('Cerrar', 'cerrar', '', 'ancho')}</div>`);
+        return;
       }
       case 'negociar': sueldoModal(e, e.plantilla.find(x => x.id === id)); return;
       case 'ofrecer': {

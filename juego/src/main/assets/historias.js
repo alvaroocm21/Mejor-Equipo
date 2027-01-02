@@ -154,25 +154,50 @@
         e.titulares = e.titulares.map(id => id === a.id ? null : id);
       }
     }
-    if (def.luego) e.agenda.push({ id: def.luego[0], ids: x.ids, jornada: m.reloj + def.luego[1] });
+    if (def.luego) e.agenda.push({ id: def.luego[0], ids: x.ids, jornada: m.reloj + def.luego[1] + (m.reloj * 7 + (e.id || 0) * 5) % 6 });
     return o.respuesta;
   }
 
   /* Después de cada jornada: lo programado, algo al azar, lesiones y sanciones. */
+  /* En qué partido le llega a cada club cada suceso fijo: a cada uno en uno distinto. */
+  const FIJOS = { flechazo: [2, 2, 12], visita: [3, 2, 16], clausulas: [5, 4, 18], nota: [9, 6, 22] };   // antes salía en, desde, hasta
+  function planDe(m, e, azar) {
+    if (e.plan) return e.plan;
+    const hechos = e.partidos - 1;
+    e.plan = {};
+    Object.entries(FIJOS).forEach(([id, [antes, de, hasta]]) => {
+      if (hechos >= antes) return;                          // ya le salió
+      const ocupados = m.equipos.filter(q => q !== e && q.humano && q.plan).map(q => q.plan[id]);
+      let libres = [];
+      for (let k = Math.max(de, hechos + 1); k <= hasta + hechos; k++) libres.push(k);
+      const sinRepetir = libres.filter(k => !ocupados.includes(k));
+      if (sinRepetir.length) libres = sinRepetir;
+      e.plan[id] = libres[Math.floor(azar() * Math.min(libres.length, hasta - de + 1))];
+    });
+    return e.plan;
+  }
+
   function trasPartido(m, e, dif, azar, valor) {
     e.agenda = e.agenda || []; e.escenas = e.escenas || []; e.partidos = (e.partidos || 0) + 1;
     const elige = l => l[Math.floor(azar() * l.length)];
     const poner = (id, ids, extra) => e.escenas.push(Object.assign({ id, ids: ids || [] }, extra));
     e.agenda = e.agenda.filter(p => { if (p.jornada > m.reloj) return true; poner(p.id, p.ids); return false; });
     if (dif > 0 && !e.debutado) { e.debutado = true; poner('debut'); }
-    if (e.partidos === 5) poner('clausulas');
-    if (e.partidos === 2) poner('flechazo', e.plantilla.slice().sort(() => azar() - 0.5).slice(0, 2).map(b => b.id));
-    if (e.partidos === 3) poner('visita');
-    if (e.partidos === 9) poner('nota', [elige(e.plantilla.filter(b => b.id !== capitan(e).id)).id]);
+    const plan = planDe(m, e, azar);
+    const toca = id => plan[id] === e.partidos;
+    if (toca('flechazo')) poner('flechazo', e.plantilla.slice().sort(() => azar() - 0.5).slice(0, 2).map(b => b.id));
+    if (toca('visita')) poner('visita');
+    if (toca('clausulas')) poner('clausulas');
+    if (toca('nota')) poner('nota', [elige(e.plantilla.filter(b => b.id !== capitan(e).id)).id]);
     // Un suceso cualquiera que no haya salido hace poco.
     const suelto = () => {
       e.vistas = e.vistas || [];
-      const id = elige(SUELTOS.filter(x => !e.vistas.includes(x) && !e.escenas.some(y => y.id === x)));
+      const libres = SUELTOS.filter(x => !e.vistas.includes(x) && !e.escenas.some(y => y.id === x));
+      // Lo que ya le ha tocado a otro club esta jornada, mejor no.
+      if (!m.sucedidos || m.sucedidos.cuando !== m.reloj) m.sucedidos = { cuando: m.reloj, ids: [] };
+      const nuevos = libres.filter(x => !m.sucedidos.ids.includes(x));
+      const id = elige(nuevos.length ? nuevos : libres);
+      if (e.humano) m.sucedidos.ids.push(id);
       e.vistas = e.vistas.concat(id).slice(-14);
       const n = DOS.includes(id) ? 2 : UNO.includes(id) ? 1 : 0;
       poner(id, e.plantilla.slice().sort(() => azar() - 0.5).slice(0, n).map(b => b.id));
@@ -184,8 +209,8 @@
       else if (e.plantilla.length > 12 && azar() < 0.15) {
         const b = elige(e.plantilla.filter(x => !x.cedido)), rival = elige(m.equipos.filter(x => !x.humano && !x.extranjero));
         if (rival) poner('oferta', [b.id], { rival: rival.nombre, cantidad: Math.round(valor(b) * (0.8 + azar() * 0.6)) });
-      } else suelto();
-      if (azar() < 0.35) suelto();
+      } else if (azar() < 0.65) suelto();
+      if (azar() < 0.25) suelto();
     }
     // Cada partido del club descuenta uno a sus bajas, también a las de los guardados en el cofre.
     // Las nuevas se apuntan después (en el relato), así que el primero que se pierde ya cuenta.

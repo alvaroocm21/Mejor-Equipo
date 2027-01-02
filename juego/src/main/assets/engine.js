@@ -747,7 +747,7 @@
     const papel = n === 3 && b.edad <= 21 ? 'promesa' : ORDEN_ROL[n];
     return { papel, ego, motivos };
   }
-  const puedeHablarRol = (m, b) => !b.hablaRol || momento(m) - b.hablaRol >= 3;
+  const puedeHablarRol = (m, b) => !b.papel || !b.hablaRol || momento(m) - b.hablaRol >= 3;
   /* Las posibilidades de que acepte ese rol. Lo que pide o más, siempre. */
   function ganasDeRol(e, b, k, conSubida) {
     const x = exigencia(e, b), baja = altura(k) - altura(x.papel);
@@ -770,11 +770,12 @@
     }
     b.moral = acotar(b.moral - 6 * baja - 2 * Math.max(0, x.ego - 3), 0, 100);
     b.rechazos = (b.rechazos || 0) + 1;
+    b.papel = x.papel;                                     // si no cede, hay que hacerle caso
     if (x.ego >= 4 && b.rechazos >= 2 && !quiereIrse(m, b.id) && !b.cedido) {
       abrirTraspaso(m, b, e, null);
-      return { acepta: false, texto: `«Así no sigo aquí». ${b.nombre} pide el traspaso.` };
+      return { acepta: false, texto: `«Así no sigo aquí». ${b.nombre} se queda como ${PAPELES[x.papel].nombre.toLowerCase()}, pero pide el traspaso.` };
     }
-    return { acepta: false, texto: `«Ni hablar, quiero ser ${PAPELES[x.papel].nombre.toLowerCase()}». ${b.nombre} se va molesto.` };
+    return { acepta: false, texto: `«Ni hablar, quiero ser ${PAPELES[x.papel].nombre.toLowerCase()}». ${b.nombre} no cede: se queda como ${PAPELES[x.papel].nombre.toLowerCase()}.` };
   }
   /* Tras un partido de liga, a veces alguien viene a hablar de su rol. */
   function pedirRol(m, e) {
